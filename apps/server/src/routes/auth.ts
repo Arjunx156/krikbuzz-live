@@ -1,0 +1,34 @@
+import { loginBody, signupBody } from '@krikbuzz/shared';
+import type { FastifyInstance } from 'fastify';
+import type { Tokens } from '../auth/jwt';
+import { hashPassword, verifyPassword } from '../auth/password';
+import type { Users } from '../auth/users';
+import { HttpError } from '../errors';
+
+export function authRoutes(
+  app: FastifyInstance,
+  users: Users,
+  tokens: Tokens,
+  attemptsPerMin: number,
+): void {
+  // counted per address, separately for signup and login
+  const config = { rateLimit: { max: attemptsPerMin, timeWindow: '1 minute' } };
+
+  app.post('/api/auth/signup', { config }, async (request, reply) => {
+    const { email, name, password } = signupBody.parse(request.body);
+    const user = await users.create({ email, name, passwordHash: await hashPassword(password) });
+    if (!user) throw new HttpError(409, 'email_taken', 'That email already has an account.');
+    return reply.code(201).send({ token: await tokens.sign(user), user });
+  });
+
+  app.post('/api/auth/login', { config }, async (request) => {
+    const { email, password } = loginBody.parse(request.body);
+    const found = await users.findForLogin(email);
+    const valid = await verifyPassword(password, found?.passwordHash);
+    // the same answer for a wrong email and a wrong password
+    if (!found || !valid) {
+      throw new HttpError(401, 'invalid_credentials', 'Wrong email or password.');
+    }
+    return { token: await tokens.sign(found.user), user: found.user };
+  });
+}

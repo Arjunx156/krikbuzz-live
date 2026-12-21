@@ -191,7 +191,7 @@ function shotFor(state: EngineState, runs: number, rng: Rng): Shot | null {
   } else {
     angle = rng() < 0.5 ? between(rng, 60, 120) : between(rng, 240, 300);
     const [low, high] = runs === 1 ? [0.3, 0.6] : runs === 2 ? [0.55, 0.85] : [0.8, 0.95];
-    distance = Math.round(between(rng, low!, high!) * 100) / 100;
+    distance = Math.round(between(rng, low, high) * 100) / 100;
   }
   const angleDeg = Math.round(angle) % 360;
   const striker = state.batting.players.find((p) => p.name === state.striker);
