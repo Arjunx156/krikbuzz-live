@@ -127,6 +127,7 @@ export type ServerEvent =
     }
   | { type: 'match_end'; instance: number; result: string }
   | { type: 'status'; viewers: number }
-  | { type: 'pong'; t: number; serverTime: number };
+  | { type: 'pong'; t: number; serverTime: number }
+  | { type: 'closing'; code: number; reason: string };
 
 export type ServerMessage = Ball | ServerEvent;

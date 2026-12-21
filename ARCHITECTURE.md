@@ -102,8 +102,11 @@ REST errors are always `{ "error": "<code>", "message": "<text>" }`.
 | `innings_end`, `match_end` | the score, or the result                           | as they happen                      |
 | `status`                   | `viewers`                                          | every 5 s                           |
 | `pong`                     | `t, serverTime`                                    | reply to `{ "type": "ping", "t" }`  |
+| `closing`                  | `code, reason`                                     | just before the server closes       |
 
 Only `ball` has a top-level `seq`. Close codes: `4000` bad parameters, `4004` unknown match, `4008` too slow to keep up, `4013` server restarting, so reconnect.
+
+The code is also sent in the `closing` message, because Render's proxy does not pass close frames or pings on to the client. A client that hears `closing` should hang up itself. One that waits for the close event gets `1006` about 20 seconds later.
 
 ## Trade-offs
 

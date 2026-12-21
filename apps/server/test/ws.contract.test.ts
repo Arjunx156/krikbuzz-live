@@ -94,9 +94,14 @@ describe('/ws', () => {
     ['a bad since', 'matchId=demo&since=abc', 4000],
     ['a negative since', 'matchId=demo&since=-1', 4000],
     ['an unknown match', 'matchId=nope', 4004],
-  ])('closes on %s', async (_, query, code) => {
-    expect((await server.connect(query).closed).code).toBe(code);
-  });
+  ])(
+    'closes on %s, and says so in a message for clients behind a proxy',
+    async (_, query, code) => {
+      const fan = server.connect(query);
+      expect((await fan.closed).code).toBe(code);
+      expect(fan.messages).toEqual([{ type: 'closing', code, reason: expect.any(String) }]);
+    },
+  );
 
   it('treats a since from the future as live only', async () => {
     const fan = server.connect('matchId=demo&since=999999999');
@@ -113,13 +118,14 @@ describe('shutdown', () => {
     const fan = leaving.connect('matchId=demo');
     const silent = leaving.connect('matchId=demo');
     await Promise.all([fan, silent].map((f) => f.until(() => f.balls.length >= 1)));
-    // like Render's proxy, which stops passing messages along once the new server is live
+    // gone without a word, so its answer never comes
     silent.ws.pause();
 
     const startedAt = performance.now();
     await leaving.close();
     expect(performance.now() - startedAt).toBeLessThan(2_500);
     expect(await fan.closed).toEqual({ code: 4013, reason: 'server_restarting' });
+    expect(fan.messages.at(-1)).toMatchObject({ type: 'closing', code: 4013 });
     silent.ws.terminate();
     await own.drop();
   });

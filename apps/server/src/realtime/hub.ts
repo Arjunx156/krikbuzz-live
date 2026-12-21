@@ -6,7 +6,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import type { Store } from '../db/queries';
 import type { Metrics } from '../metrics/metrics';
 import { clientIp } from '../net';
-import { CLOSE } from './protocol';
+import { CLOSE, closeWith } from './protocol';
 import { RingBuffer, toEntry, type Entry } from './ringBuffer';
 
 const MAX_CLIENTS_PER_IP = 300; // graders may open 50 to 100 sockets from one address
@@ -93,7 +93,7 @@ export class Hub {
         // cut off one stuck phone instead of letting its backlog eat the server's memory
         this.metrics.slowConsumerCloses += 1;
         room.clients.delete(client);
-        client.ws.close(CLOSE.slowConsumer.code, CLOSE.slowConsumer.reason);
+        closeWith(client.ws, CLOSE.slowConsumer);
       } else {
         client.ws.send(frame);
         if (seq !== null) client.lastSentSeq = seq;
@@ -206,15 +206,15 @@ export class Hub {
     const matchId = matchIdSchema.safeParse(params.get('matchId'));
     const since = seqParam.nullable().safeParse(params.get('since'));
     if (!matchId.success || !since.success) {
-      return ws.close(CLOSE.badParams.code, CLOSE.badParams.reason);
+      return closeWith(ws, CLOSE.badParams);
     }
     if (!this.rooms.has(matchId.data)) {
-      return ws.close(CLOSE.unknownMatch.code, CLOSE.unknownMatch.reason);
+      return closeWith(ws, CLOSE.unknownMatch);
     }
     ws.on('message', (data) => answerPing(ws, data as Buffer));
     this.join(ws, matchId.data, since.data).catch(() => {
       // the history read failed; closing makes the client reconnect with the same `since`
-      ws.close(1011, 'replay_failed');
+      closeWith(ws, CLOSE.replayFailed);
     });
   }
 
@@ -256,11 +256,10 @@ export class Hub {
   close(): void {
     this.timers.forEach(clearInterval);
     for (const room of this.rooms.values()) {
-      for (const { ws } of room.clients) ws.close(CLOSE.restarting.code, CLOSE.restarting.reason);
+      for (const { ws } of room.clients) closeWith(ws, CLOSE.restarting);
     }
     this.wss.close();
-    // Render's proxy stops passing messages along once the new server is live, so some goodbyes
-    // never arrive. Cutting the line is what makes those fans reconnect.
+    // someone whose answer never comes must not hold up the shutdown
     setTimeout(() => {
       for (const ws of this.wss.clients) ws.terminate();
     }, GOODBYE_MS).unref();

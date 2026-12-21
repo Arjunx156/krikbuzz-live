@@ -62,12 +62,14 @@ What broke, why, and how it was fixed. Newest last.
 - **Fix.** Nothing to fix on the server. For the web client: if no ball arrives for two beats, reconnect instead of waiting for a stalled connection. The replay fills in what was missed.
 - **Where.** `firstArrival` in `scripts/load-test.ts`.
 
-### 9. A deploy left fans on a dead connection for 12 seconds (Dec 21)
+### 9. The host was hiding our goodbyes (Dec 21)
 
-- **Symptom.** Found by watching a real deploy as a fan. No ball was lost and the match never paused, but the fan's screen stood still for 12.7 s before it reconnected. It closed with 1006, not our 4013.
-- **Cause.** On shutdown the server says goodbye and waits for each client to answer. The logs show it waiting the full 10 s allowed. The likely reason is Render's proxy, which stops passing messages to the old server once the new one is live, so neither the goodbye nor the answer gets through. The rehearsal had no proxy in the middle, so it never showed up.
-- **Fix.** Say goodbye, wait one second, then cut whoever is left. A cut connection is what makes the client reconnect, and the replay does the rest.
-- **Where.** `close()` in `apps/server/src/realtime/hub.ts`, the shutdown test in `apps/server/test/ws.contract.test.ts`.
+- **Symptom.** Found by watching a real deploy as a fan. No ball was lost and the match never paused, but the fan's screen stood still for 12.7 s before it reconnected, and it saw close code 1006 instead of our 4013.
+- **First guess, wrong.** The old server seemed to be waiting for an answer to its goodbye, so it was made to cut everyone off after one second. The next deploy took just as long, 12.9 s.
+- **Cause.** Asking for a match that does not exist, with no deploy involved, also gave 1006 after 20 s instead of 4004 at once. The raw bytes showed the close frame never arriving, and in 110 s not one of the server's pings did either. Render's proxy handles those itself and passes on only ordinary messages. When the client is the one to close, it takes 106 ms.
+- **Fix.** The server says why it is closing in an ordinary `closing` message just before it closes, and the client hangs up. The one-second cut stayed, since a client that vanished should not hold up a shutdown.
+- **Why the tests missed it.** They talk to the server directly, with no proxy in between.
+- **Where.** `closeWith()` in `apps/server/src/realtime/protocol.ts`, `close()` in `apps/server/src/realtime/hub.ts`.
 
 ## Where the answers live
 
