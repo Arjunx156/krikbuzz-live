@@ -21,7 +21,8 @@ const { values: args } = parseArgs({
   },
 });
 
-const LIMITS = { p95: 300, max: 1000, reconnect: 1000, coldJoin: 1000 };
+// ballGap is the contest's rule: a ball at least every 3 seconds
+const LIMITS = { p95: 300, max: 1000, reconnect: 1000, coldJoin: 1000, ballGap: 3000 };
 const COLD_CLIENTS = 5;
 const COLD_BALLS = 50;
 const OFFLINE_MS = 7_500; // three balls at the normal pace
@@ -40,16 +41,26 @@ const percentile = (values: number[], p: number): number => {
   return Math.round(sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)] ?? 0);
 };
 
+/**
+ * How far the server's clock is ahead of ours. A ping only pins this down to within its round
+ * trip, so the fastest one seen by any client wins. Slow ones say more about load than clocks.
+ */
+const clock = { offset: 0, roundTrip: Infinity };
+const PING_EVERY_MS = 5_000;
+
 /** One fan. Survives a disconnect the way the real client does: reconnect with the last seq. */
 class Fan {
   lastSeq: number;
   balls = 0;
   gaps = 0;
   repeats = 0;
-  latencies: number[] = [];
+  /** Our receive time minus the server's send time, before correcting for the clocks. */
+  delays: number[] = [];
+  /** Server send times of live balls, to see whether any were bowled late. */
+  sentAt: number[] = [];
   /** Connect to replay_done, for each connection that had something to replay. */
   replays: { ms: number; balls: number }[] = [];
-  private offsets: number[] = [];
+  private pinger: NodeJS.Timeout | undefined;
   private live = false;
   private ws!: WebSocket;
 
@@ -64,7 +75,8 @@ class Fan {
     const ready = new Promise<void>((resolve, reject) => {
       this.ws.on('open', () => {
         openedAt = performance.now();
-        for (let i = 0; i < 3; i++) setTimeout(() => this.ping(), i * 150);
+        this.ping();
+        this.pinger = setInterval(() => this.ping(), PING_EVERY_MS);
       });
       this.ws.on('message', (data: Buffer) => {
         const message = JSON.parse(data.toString()) as Message;
@@ -76,7 +88,10 @@ class Fan {
         } else this.receive(message);
       });
       this.ws.on('error', reject);
-      this.ws.on('close', () => reject(new Error('closed before replay_done')));
+      this.ws.on('close', () => {
+        clearInterval(this.pinger);
+        reject(new Error('closed before replay_done'));
+      });
     });
     await ready;
   }
@@ -89,15 +104,19 @@ class Fan {
 
   private receive({ type, seq, sentAt, t, serverTime }: Message): void {
     const now = Date.now();
-    if (type === 'pong') this.offsets.push(serverTime! - (t! + now) / 2);
+    if (type === 'pong' && now - t! < clock.roundTrip) {
+      clock.roundTrip = now - t!;
+      clock.offset = serverTime! - (t! + now) / 2;
+    }
     if (type !== 'ball') return;
     this.balls += 1;
     if (seq! <= this.lastSeq) this.repeats += 1;
     else if (seq! > this.lastSeq + 1) this.gaps += 1;
     this.lastSeq = Math.max(this.lastSeq, seq!);
-    // replayed balls are old by design; a latency also needs the clock offset to be known
-    if (this.live && this.offsets.length >= 3) {
-      this.latencies.push(now + percentile(this.offsets, 50) - sentAt!);
+    // replayed balls are old by design, so only live ones count towards latency
+    if (this.live) {
+      this.sentAt.push(sentAt!);
+      this.delays.push(now - sentAt!);
     }
   }
 
@@ -147,10 +166,14 @@ const lastSeqs = new Set(fans.map((fan) => fan.lastSeq));
 fans.forEach((fan) => fan.close());
 
 const everyone = [...fans, ...cold];
-const latencies = fans.flatMap((fan) => fan.latencies);
+const latencies = fans.flatMap((fan) => fan.delays.map((delay) => delay + clock.offset));
 const sum = (pick: (fan: Fan) => number) => everyone.reduce((total, fan) => total + pick(fan), 0);
 const slowest = (list: Fan[]) =>
   Math.round(Math.max(...list.flatMap((f) => f.replays.map((r) => r.ms))));
+
+// the last client is never dropped, so it saw every ball live
+const sentAt = fans.at(-1)!.sentAt;
+const ballGaps = sentAt.slice(1).map((at, i) => at - sentAt[i]!);
 
 const result = {
   date: new Date().toISOString(),
@@ -162,9 +185,11 @@ const result = {
   p95: percentile(latencies, 95),
   p99: percentile(latencies, 99),
   max: percentile(latencies, 100),
+  clockErrorMs: Math.ceil(clock.roundTrip / 2),
   gaps: sum((fan) => fan.gaps),
   repeats: sum((fan) => fan.repeats),
   clientsBehindAtEnd: lastSeqs.size - 1,
+  slowestBallGapMs: Math.max(...ballGaps),
   slowestReconnectMs: slowest(churned),
   slowestColdJoinMs: slowest(cold),
 };
@@ -175,6 +200,7 @@ const checks: [string, boolean][] = [
   ['everyone ends on the same ball', result.clientsBehindAtEnd === 0],
   [`p95 under ${LIMITS.p95} ms`, latencies.length > 0 && result.p95 < LIMITS.p95],
   [`max under ${LIMITS.max} ms`, latencies.length > 0 && result.max < LIMITS.max],
+  [`a ball at least every ${LIMITS.ballGap} ms`, result.slowestBallGapMs <= LIMITS.ballGap],
   [
     `${churned.length} dropped clients got a replay within ${LIMITS.reconnect} ms`,
     churned.every((fan) => fan.replays.length > 0) && result.slowestReconnectMs < LIMITS.reconnect,
