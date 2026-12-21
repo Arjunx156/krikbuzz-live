@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
 
-# esbuild's install script only checks its own binary
+# pnpm refuses to install until every package with an install script is listed here
 allowBuilds:
-  esbuild: true
+  esbuild: true # only checks its own binary
+  bcrypt: false # ships prebuilt binaries, so there is nothing to compile
