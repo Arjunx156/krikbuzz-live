@@ -7,14 +7,14 @@ About ten minutes, all on free plans. The server needs a database first.
 1. [Create a project](https://supabase.com/dashboard/new). Region **Southeast Asia (Singapore)**. Use the generated password and keep a copy.
 2. If the form offers **Enable Data API**, turn it off. The app does not use it. The tables are closed to it either way.
 3. Press **Connect** at the top of the project and copy the **Session pooler** address. It ends in `pooler.supabase.com:5432/postgres`.
-4. Replace `[YOUR-PASSWORD]` in it with the password from step 1.
+4. Delete `:[YOUR-PASSWORD]` from it. The password is stored on its own, so it never has to be escaped to fit in a URL.
 
 Not the direct connection, which is IPv6 only on the free plan, and not port 6543, which does not support prepared statements.
 
 ## 2. Server: Render
 
 1. In the [dashboard](https://dashboard.render.com), choose **New**, then **Blueprint**, and pick this repository. `render.yaml` fills in the rest.
-2. Render asks for one value, `DATABASE_URL`: the address from above.
+2. Render asks for two values: `DATABASE_URL`, the address from above, and `PGPASSWORD`, the database password.
 
 Render makes up the passwords for the two test logins. Read them in the service's **Environment** tab when the README needs them.
 

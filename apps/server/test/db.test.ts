@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { connectionConfig, createPool } from '../src/db/pool';
 import { createTestDb } from './helpers';
 
@@ -45,6 +45,24 @@ describe('database', () => {
     await pool.query(`drop role ${outsider}`);
     await pool.end();
     await db.drop();
+  });
+
+  it('takes the password from PGPASSWORD when the URL has none, as on Render', async () => {
+    const url = new URL(db.url);
+    const password = decodeURIComponent(url.password);
+    url.password = '';
+    const connect = async (value: string) => {
+      vi.stubEnv('PGPASSWORD', value);
+      const other = createPool(url.href);
+      try {
+        await other.query('select 1');
+      } finally {
+        await other.end();
+        vi.unstubAllEnvs();
+      }
+    };
+    await connect(password);
+    await expect(connect('wrong')).rejects.toThrow('password authentication failed');
   });
 
   it('has row level security on every table', async () => {

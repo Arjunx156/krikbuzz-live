@@ -25,7 +25,9 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
-      - key: DATABASE_URL # Supabase, session pooler, port 5432
+      - key: DATABASE_URL # Supabase, session pooler, port 5432, without the password
+        sync: false
+      - key: PGPASSWORD # the pg driver uses it when the URL has no password
         sync: false
       - key: CORS_ORIGINS
         value: http://localhost:3000 # add the Vercel address when the web client is live
