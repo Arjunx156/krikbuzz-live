@@ -1,0 +1,57 @@
+# Walkthrough notes
+
+What broke, why, and how it was fixed. Newest last.
+
+## Bugs and fixes
+
+### 1. The race test passed on a broken hub (Dec 21, `ad2d115`)
+
+- **Symptom.** To check the replay tests, the hub was broken on purpose: clients joined the room after reading history instead of before. Almost every test still passed.
+- **Cause.** The replay loop kept re-reading history until a read came back empty. That extra read happened to cover the gap, so the ordering bug was hidden and every reconnect paid for one more database query.
+- **Fix.** Stop at the first short page. Joining first is now the thing that prevents a gap, and three tests fail if it is moved. A second deliberate break (no de-duplication) also slipped through, so there is now a test where the same ball is in both the queue and the history read.
+- **Where.** `join()` in `apps/server/src/realtime/hub.ts`, `apps/server/test/hub.race.test.ts`.
+
+### 2. Two servers would have bowled the same match (Dec 21, `1515f21`)
+
+- **Symptom.** Found by thinking about deploys, before it happened. Render starts the new server before it stops the old one, so for a while two simulators write to one match.
+- **Cause.** `last_seq + 1` alone keeps seq unique, but each server would add balls that do not follow from the other's score.
+- **Fix.** The insert carries the seq it expects: `where id = $1 and last_seq = $2`. Whoever is second writes nothing, reads the ball that won, and carries on from it. The same clause covers a write that was stored but whose reply was lost, so a retry cannot store a ball twice.
+- **Where.** `INSERT_BALL` in `apps/server/src/db/queries.ts`, `catchUp()` in `apps/server/src/sim/runner.ts`, and the two-server test in `apps/server/test/runner.test.ts`.
+
+### 3. Ten logins stopped the match for 9.8 seconds (Dec 21, `99df974`)
+
+- **Symptom.** In a container limited to the free plan's 0.1 CPU, ten logins at once left a 9.8 s hole between balls. One login also returned a 500. The load test still said "pass".
+- **Cause.** Two separate problems. `bcryptjs` hashes in JavaScript on the main thread, the same one that bowls and broadcasts. And the load test timed each ball from when it was sent, so it could not see that a ball was bowled late.
+- **Fix.** Native `bcrypt`, which hashes on a background thread: down to 3.2 s. Then one hash at a time, because four in parallel used up the CPU allowance: 2.6 to 3.2 s over three runs. The load test now fails if two balls are more than 3 s apart.
+- **Still open.** That burst sits right at the contest's 3 s limit. Measure it on the live host. If it is still close there, lower `SIM_BALL_MS` to 2200.
+- **Where.** `apps/server/src/auth/password.ts`, `scripts/load-test.ts`.
+
+### 4. The load test reported a negative latency (Dec 21, `4c10fb6`)
+
+- **Symptom.** p95 of -102 ms on a busy server.
+- **Cause.** The clock offset came from the median of three pings sent while 100 clients were connecting. Slow pings measure load, not clocks.
+- **Fix.** Ping through the whole run and trust only the fastest round trip. The report now prints the possible clock error next to the latency.
+- **Where.** `clock` in `scripts/load-test.ts`.
+
+### 5. Changing a player's name would have corrupted the live match (Dec 21, `f8a2bee`)
+
+- **Symptom.** One invented player turned out to share a real person's name. Renaming them meant stored balls no longer matched the squad.
+- **Cause.** A restart rebuilds the match by replaying stored balls through the engine. With a different squad it would have put the wrong batters in without noticing.
+- **Fix.** Replay checks batter, partner and score on every ball. If one does not fit, the server logs it and starts a new match. seq carries on.
+- **Where.** `replay()` in `apps/server/src/sim/engine.ts`, `load()` in `apps/server/src/sim/runner.ts`.
+
+### 6. The first Linux build failed (Dec 21, `99df974`)
+
+- **Symptom.** The deploy rehearsal in Docker stopped at `pnpm install`.
+- **Cause.** pnpm refuses to install a package with an install script until someone has approved or declined it.
+- **Fix.** `bcrypt` is declined in `pnpm-workspace.yaml` because it ships prebuilt binaries.
+
+## Where the answers live
+
+| Question                                               | Open this                                                                      |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| How does a reconnecting fan get missed balls?          | `join()` in `apps/server/src/realtime/hub.ts`                                  |
+| What breaks first at 100,000 fans?                     | `docs/SCALING.md`                                                              |
+| How does the simulator keep time and survive failures? | `beat()`, `tick()` and `persist()` in `apps/server/src/sim/runner.ts`          |
+| How is the score kept correct?                         | `apply()` in `apps/server/src/sim/engine.ts`, `packages/shared/src/cricket.ts` |
+| Where are roles enforced?                              | `apps/server/src/auth/guard.ts`                                                |
