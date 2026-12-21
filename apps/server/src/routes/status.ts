@@ -15,7 +15,7 @@ export function statusRoutes(
   app.get('/api/status', (_request, reply) =>
     reply.header('cache-control', 'no-store').send({
       uptimeS: Math.round(process.uptime()),
-      region: process.env.RENDER_REGION ?? 'local',
+      region: process.env.REGION ?? 'local',
       nodeVersion: process.version,
       commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'dev',
       memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),

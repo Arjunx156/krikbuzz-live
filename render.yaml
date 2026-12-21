@@ -23,6 +23,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: REGION # only shown on /api/status; Render does not say where a service runs
+        value: singapore
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL # Supabase, session pooler, port 5432, without the password
