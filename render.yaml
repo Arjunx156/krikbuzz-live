@@ -12,6 +12,14 @@ services:
       node dist/migrate.js && node dist/seed.js
     startCommand: node apps/server/dist/index.js
     healthCheckPath: /api/health
+    # a deploy drops every fan for a moment, so only server changes trigger one
+    buildFilter:
+      paths:
+        - apps/server/**
+        - packages/shared/**
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
     envVars:
       - key: NODE_ENV
         value: production
