@@ -1,4 +1,4 @@
-# local development database; the live link uses Neon
+# local development database; the live server uses Supabase
 services:
   postgres:
     image: postgres:16-alpine

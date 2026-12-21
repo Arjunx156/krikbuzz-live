@@ -7,10 +7,9 @@ services:
     plan: free
     # migrations and seeding are safe to repeat, so every deploy runs them
     buildCommand: >-
-      corepack enable &&
-      pnpm install --frozen-lockfile --prod=false &&
-      pnpm -F server build &&
-      cd apps/server && node dist/migrate.js && node dist/seed.js
+      npx --yes pnpm@12.30.1 install --frozen-lockfile --prod=false &&
+      cd apps/server && npm run build &&
+      node dist/migrate.js && node dist/seed.js
     startCommand: node apps/server/dist/index.js
     healthCheckPath: /api/health
     envVars:
@@ -18,10 +17,10 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
-      - key: DATABASE_URL
+      - key: DATABASE_URL # Supabase, session pooler, port 5432
         sync: false
       - key: CORS_ORIGINS
-        sync: false
+        value: http://localhost:3000 # add the Vercel address when the web client is live
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD

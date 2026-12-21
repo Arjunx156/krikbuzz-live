@@ -1,17 +1,33 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
+import { SUPABASE_ROOT_CA } from './supabaseCa';
 
 // Postgres sends bigint as a string. Our seq values stay far below 2^53, so numbers are safe.
 pg.types.setTypeParser(pg.types.builtins.INT8, Number);
 
-export function createPool(connectionString: string): pg.Pool {
+/** Connection settings for a database URL, with a verified TLS connection to Supabase. */
+export function connectionConfig(databaseUrl: string): pg.ClientConfig {
+  const url = new URL(databaseUrl);
+  if (!/\.supabase\.(com|co)$/.test(url.hostname)) return { connectionString: databaseUrl };
+  // an sslmode in the URL would override the certificate below
+  url.searchParams.delete('sslmode');
+  return { connectionString: url.href, ssl: { ca: SUPABASE_ROOT_CA } };
+}
+
+export function createPool(databaseUrl: string): pg.Pool {
   return new pg.Pool({
-    connectionString,
-    max: 8,
+    ...connectionConfig(databaseUrl),
+    // Supabase's free pooler shares a small number of connections between everyone, and two
+    // servers overlap during a deploy, so each has to leave room for the other
+    max: 5,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
     keepAlive: true,
-    statement_timeout: 2_000,
+    // set by query, because a pooler may ignore it as a connection option
+    // eslint-disable-next-line @typescript-eslint/no-misused-promises -- pg-pool waits for it, its types lag
+    onConnect: async (client) => {
+      await client.query('set statement_timeout = 2000');
+    },
   });
 }
 

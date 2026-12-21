@@ -1,0 +1,79 @@
+import { randomBytes } from 'node:crypto';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { connectionConfig, createPool } from '../src/db/pool';
+import { createTestDb } from './helpers';
+
+const SUPABASE =
+  'postgres://postgres.ref:pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres';
+
+describe('connectionConfig', () => {
+  it('verifies Supabase against its own root certificate, whatever sslmode the URL asks for', () => {
+    for (const url of [SUPABASE, `${SUPABASE}?sslmode=require`, `${SUPABASE}?sslmode=no-verify`]) {
+      const config = connectionConfig(url);
+      expect(config.connectionString).not.toContain('sslmode');
+      expect(config.ssl).toEqual({ ca: expect.stringContaining('BEGIN CERTIFICATE') });
+    }
+  });
+
+  it('leaves other databases alone, including lookalike hosts', () => {
+    for (const host of ['localhost', 'supabase.com.evil.dev', 'notsupabase.com']) {
+      expect(connectionConfig(`postgres://u:p@${host}:5432/db`)).toEqual({
+        connectionString: `postgres://u:p@${host}:5432/db`,
+      });
+    }
+  });
+});
+
+describe('database', () => {
+  let db: Awaited<ReturnType<typeof createTestDb>>;
+  let pool: pg.Pool;
+  // stands in for Supabase's anon role, which is granted everything on public tables
+  const outsider = `outsider_${randomBytes(4).toString('hex')}`;
+
+  beforeAll(async () => {
+    db = await createTestDb();
+    pool = createPool(db.url);
+    await pool.query(`create role ${outsider}`);
+    await pool.query(`grant all on all tables in schema public to ${outsider}`);
+    await pool.query(
+      `insert into users (email, name, password_hash) values ('a@test.dev', 'A', 'secret-hash')`,
+    );
+  });
+  afterAll(async () => {
+    await pool.query(`drop owned by ${outsider}`);
+    await pool.query(`drop role ${outsider}`);
+    await pool.end();
+    await db.drop();
+  });
+
+  it('has row level security on every table', async () => {
+    const { rows } = await pool.query<{ relname: string; relrowsecurity: boolean }>(
+      `select relname, relrowsecurity from pg_class
+       where relkind = 'r' and relnamespace = 'public'::regnamespace`,
+    );
+    expect(rows.length).toBeGreaterThanOrEqual(9);
+    expect(rows.filter((r) => !r.relrowsecurity)).toEqual([]);
+  });
+
+  it('shows an outside role nothing, even with every grant', async () => {
+    const client = await pool.connect();
+    try {
+      expect((await client.query('select * from users')).rowCount).toBe(1);
+      await client.query(`set role ${outsider}`);
+      expect((await client.query('select * from users')).rowCount).toBe(0);
+      await expect(
+        client.query(
+          `insert into users (email, name, password_hash, role) values ('x@y.dev', 'X', 'h', 'admin')`,
+        ),
+      ).rejects.toThrow(/row-level security/);
+    } finally {
+      await client.query('reset role');
+      client.release();
+    }
+  });
+
+  it('gives up on a query that runs past two seconds', async () => {
+    await expect(pool.query('select pg_sleep(5)')).rejects.toThrow(/statement timeout/);
+  });
+});
