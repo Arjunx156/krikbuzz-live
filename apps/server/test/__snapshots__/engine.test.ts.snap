@@ -1,0 +1,36 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`determinism > bowls the same first 30 balls for the same seed 1`] = `
+[
+  "0.1 Arnav Gokhale to Ishaan Thorat: triple 3/0",
+  "0.2 Arnav Gokhale to Neel Vaswani: single 4/0",
+  "0.3 Arnav Gokhale to Ishaan Thorat: dot 4/0",
+  "0.4 Arnav Gokhale to Ishaan Thorat: single 5/0",
+  "0.5 Arnav Gokhale to Neel Vaswani: single 6/0",
+  "1.0 Arnav Gokhale to Ishaan Thorat: dot 6/0",
+  "1.1 Manan Dholakia to Neel Vaswani: single 7/0",
+  "1.2 Manan Dholakia to Ishaan Thorat: four 11/0",
+  "1.3 Manan Dholakia to Ishaan Thorat: double 13/0",
+  "1.4 Manan Dholakia to Ishaan Thorat: dot 13/0",
+  "1.5 Manan Dholakia to Ishaan Thorat: dot 13/0",
+  "2.0 Manan Dholakia to Ishaan Thorat: single 14/0",
+  "2.1 Zaid Contractor to Ishaan Thorat: four 18/0",
+  "2.2 Zaid Contractor to Ishaan Thorat: bye 19/0",
+  "2.2 Zaid Contractor to Neel Vaswani: wide 20/0",
+  "2.3 Zaid Contractor to Neel Vaswani: double 22/0",
+  "2.4 Zaid Contractor to Neel Vaswani: dot 22/0",
+  "2.5 Zaid Contractor to Neel Vaswani: double 24/0",
+  "3.0 Zaid Contractor to Neel Vaswani: single 25/0",
+  "3.1 Yash Kulthe to Neel Vaswani: four 29/0",
+  "3.2 Yash Kulthe to Neel Vaswani: four 33/0",
+  "3.3 Yash Kulthe to Neel Vaswani: dot 33/0",
+  "3.4 Yash Kulthe to Neel Vaswani: four 37/0",
+  "3.5 Yash Kulthe to Neel Vaswani: four 41/0",
+  "4.0 Yash Kulthe to Neel Vaswani: six 47/0",
+  "4.1 Samar Chaudhuri to Ishaan Thorat: wicket 47/1",
+  "4.2 Samar Chaudhuri to Rohan Mirchandani: six 53/1",
+  "4.3 Samar Chaudhuri to Rohan Mirchandani: four 57/1",
+  "4.4 Samar Chaudhuri to Rohan Mirchandani: dot 57/1",
+  "4.5 Samar Chaudhuri to Rohan Mirchandani: dot 57/1",
+]
+`;
