@@ -21,11 +21,12 @@ services:
         sync: false
       - key: CORS_ORIGINS
         value: http://localhost:3000 # add the Vercel address when the web client is live
+      # the two test logins; the passwords are readable in Render's Environment tab
       - key: ADMIN_EMAIL
-        sync: false
+        value: admin@example.com
       - key: ADMIN_PASSWORD
-        sync: false
+        generateValue: true
       - key: FAN_EMAIL
-        sync: false
+        value: fan@example.com
       - key: FAN_PASSWORD
-        sync: false
+        generateValue: true
