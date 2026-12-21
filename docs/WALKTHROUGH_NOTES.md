@@ -54,6 +54,14 @@ What broke, why, and how it was fixed. Newest last.
 - **Why Supabase at all.** Neon's free plan gives 400 compute hours a month and a match that never stops needs 744.
 - **Where.** `apps/server/src/db/pool.ts`, `apps/server/src/db/supabaseCa.ts`, `apps/server/test/db.test.ts`.
 
+### 8. A ball took 9.7 seconds to arrive (Dec 21)
+
+- **Symptom.** The first load test on the live link failed. Nothing was lost, but the p95 was 435 ms and one ball reached one client 9.7 s late.
+- **Cause.** The laptop's connection, not the server. A plain ping lost 1 packet in 40. TCP delivers in order, so when a packet is lost, everything behind it waits for the resend, and each failed resend waits longer than the last.
+- **How we know.** The first run did not record enough to say, so this rests on three checks made after it. The server's own numbers showed under 5 ms to send to everyone. The same test from GitHub's network passed with a slowest delivery of 163 ms. And the load test now records the first client to get each ball: in the next laptop run that was never later than 147 ms, and only 1 client in 100 saw a late ball. A slow server would be late for everyone.
+- **Fix.** Nothing to fix on the server. For the web client: if no ball arrives for two beats, reconnect instead of waiting for a stalled connection. The replay fills in what was missed.
+- **Where.** `firstArrival` in `scripts/load-test.ts`.
+
 ## Where the answers live
 
 | Question                                               | Open this                                                                      |

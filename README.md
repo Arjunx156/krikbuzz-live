@@ -4,22 +4,24 @@ A cricket match that never stops. One ball every 2.5 seconds, sent to every fan 
 
 The match is simulated. Every team and player is invented.
 
-**Where it stands (Dec 21):** the server is built and tested on a laptop. It is not deployed yet, and the web client comes next. This page only claims what runs today.
+**Live API:** [krikbuzz-api-pd23.onrender.com](https://krikbuzz-api-pd23.onrender.com/api/matches) ([status](https://krikbuzz-api-pd23.onrender.com/api/status))
+
+**Where it stands (Dec 21):** the server is live and tested over the internet. The web client comes next. This page only claims what runs today.
 
 ## What works
 
-|       | Feature                                                      | Status              | How to check                                                       |
-| ----- | ------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------ |
-| M1    | Sign up, log in, fan and admin roles                         | Built, not deployed | `pnpm smoke`: a fan gets `403` on `/simulate`, no token gets `401` |
-| M2    | Ball-by-ball feed with a correct score                       | Built, not deployed | `GET /api/matches/demo/balls?since=0`                              |
-| M3    | Every ball to every fan within a second, replay on reconnect | Built, not deployed | `pnpm load --clients 100 --seconds 60`                             |
-| M4    | Predictions and leaderboard                                  | Not started         |                                                                    |
-| M5    | Fan chat with moderation                                     | Not started         |                                                                    |
-| M6    | AI commentary and Ask the match                              | Not started         |                                                                    |
-| M7    | Mobile web client                                            | Not started         |                                                                    |
-| G1    | Two servers with Redis                                       | Not started         |                                                                    |
-| G2    | AI innings summary                                           | Not started         |                                                                    |
-| Bonus | Offline scorecard, wicket notifications, voice Ask           | Not started         |                                                                    |
+|       | Feature                                                      | Status      | How to check                                                                                                    |
+| ----- | ------------------------------------------------------------ | ----------- | --------------------------------------------------------------------------------------------------------------- |
+| M1    | Sign up, log in, fan and admin roles                         | Live        | `pnpm smoke --api https://krikbuzz-api-pd23.onrender.com`: a fan gets `403` on `/simulate`, no token gets `401` |
+| M2    | Ball-by-ball feed with a correct score                       | Live        | [`GET /api/matches/demo/balls?since=0`](https://krikbuzz-api-pd23.onrender.com/api/matches/demo/balls?since=0)  |
+| M3    | Every ball to every fan within a second, replay on reconnect | Live        | `pnpm load --url wss://krikbuzz-api-pd23.onrender.com/ws --clients 100 --seconds 60`                            |
+| M4    | Predictions and leaderboard                                  | Not started |                                                                                                                 |
+| M5    | Fan chat with moderation                                     | Not started |                                                                                                                 |
+| M6    | AI commentary and Ask the match                              | Not started |                                                                                                                 |
+| M7    | Mobile web client                                            | Not started |                                                                                                                 |
+| G1    | Two servers with Redis                                       | Not started |                                                                                                                 |
+| G2    | AI innings summary                                           | Not started |                                                                                                                 |
+| Bonus | Offline scorecard, wicket notifications, voice Ask           | Not started |                                                                                                                 |
 
 ## Run it
 
@@ -50,21 +52,21 @@ The seed creates one admin and one fan, using the emails and passwords in your `
 
 ## How fast it is
 
-100 clients for 60 seconds. At the 20-second mark, 20 of them lose their connection for three balls and come back. The server ran in a container held to 0.1 CPU and 512 MB, the size of the free host it is meant for.
+100 clients for 60 seconds against the live server in Singapore. A third of the way in, 20 of them lose their connection for three balls and come back.
 
-| Measured Dec 21                   | Result         | Limit            |
-| --------------------------------- | -------------- | ---------------- |
-| Balls delivered                   | 2,750          |                  |
-| Missing, repeated or out of order | 0              | 0                |
-| Delivery time, p50 / p95 / p99    | 8 / 64 / 94 ms | p95 under 300 ms |
-| Slowest single delivery           | 95 ms          | 1000 ms          |
-| Longest wait between two balls    | 2.9 s          | 3 s              |
-| Slowest catch-up after a drop     | 3 ms           | 1000 ms          |
-| 50 balls to someone arriving late | 90 ms          | 1000 ms          |
+| Measured Dec 21                   | From GitHub's network | From a laptop in India | Limit            |
+| --------------------------------- | --------------------- | ---------------------- | ---------------- |
+| Balls delivered                   | 2,855                 | 2,950                  |                  |
+| Missing, repeated or out of order | 0                     | 0                      | 0                |
+| Delivery time, p50 / p95 / p99    | 120 / 128 / 138 ms    | 90 / 252 / 422 ms      | p95 under 300 ms |
+| Slowest single delivery           | 163 ms                | **1,522 ms**           | 1000 ms          |
+| Longest wait between two balls    | 2.5 s                 | 2.5 s                  | 3 s              |
+| Slowest catch-up after a drop     | 7 ms                  | 74 ms                  | 1000 ms          |
+| 50 balls to someone arriving late | 242 ms                | 150 ms                 | 1000 ms          |
 
-The clients were on the same machine, so this is the server's share only. Real network time comes on top, and gets measured once it is deployed.
+The laptop misses one limit. Its connection was dropping about 2% of packets, and one client in the hundred waited for a resend. The other clients show the server sent on time: the first of them had every ball within 147 ms. An earlier run from the same laptop was worse, with a p95 of 435 ms and one ball 9.7 s late. [How the two causes were told apart](docs/WALKTHROUGH_NOTES.md#8-a-ball-took-97-seconds-to-arrive-dec-21).
 
-One weak spot, found on purpose: ten people logging in at the same instant on that 0.1 CPU can stretch the gap between two balls to about 3.2 seconds. [The story and the fix so far](docs/WALKTHROUGH_NOTES.md#3-ten-logins-stopped-the-match-for-98-seconds-dec-21-99df974).
+Ten people logging in at the same instant is the heaviest thing a small server is asked to do. On the live one the longest wait between two balls during that was 2.6 s, and the last of the ten logins took 5 s.
 
 ## How it works
 
@@ -90,10 +92,12 @@ A pure cricket engine decides each ball. The simulator stores it in Postgres, an
 | Dec 21 | Claude Code | Write a 100-client load test                                   | `scripts/load-test.ts`                      | It missed late balls and once reported a negative latency. Both were fixed                                              |
 | Dec 21 | Claude Code | Compare free databases and prepare for Supabase                | `apps/server/src/db/pool.ts`, `render.yaml` | Neon was the first plan, but its free hours run out mid-January. Supabase needed a pinned certificate and closed tables |
 | Dec 21 | Claude Code | Check that no player shares a name with a real person          | `apps/server/src/sim/players.ts`            | Two names were replaced                                                                                                 |
+| Dec 21 | Claude Code | Deploy to Render and test the live link                        | `render.yaml`, `scripts/load-test.ts`       | One ball arrived 9.7 s late. The load test now says whether the server or a client's connection was to blame            |
 
 ## Known limits
 
-- Not deployed, so there is no live link yet.
+- On the free host the server sleeps after 15 minutes without a visitor and takes about a minute to wake. The match carries on from the last stored ball.
+- The two test logins are published here once the web client is up.
 - Balls are kept for the newest 50 matches, a little over eight hours of play.
 - One server process. Running several is on the list above as G1.
 
