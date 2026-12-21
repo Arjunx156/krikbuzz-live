@@ -1,4 +1,5 @@
 import type { Ball } from '@krikbuzz/shared';
+import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Store } from '../src/db/queries';
 import { newMatch, replay } from '../src/sim/engine';
@@ -129,6 +130,27 @@ describe('simulator', () => {
       ends.length,
     );
     expectConsistent(await allBalls(server));
+  });
+
+  it('starts a new match when the stored one no longer fits the squads', async () => {
+    const server = await start({ SIM_BALL_MS: '20' });
+    const startedAt = lastSeq(server);
+    await until(() => lastSeq(server) >= startedAt + 3);
+    await server.sims.stopAll();
+    const { instance, lastSeq: stoppedAt } = server.sims.summaries()[0]!;
+    const client = new pg.Client({ connectionString: db.url });
+    await client.connect();
+    await client.query(`update balls set batter = 'Someone Else' where seq = $1`, [stoppedAt]);
+    await client.end();
+
+    const next = await start({ SIM_BALL_MS: '20' });
+    await until(() => lastSeq(next) >= stoppedAt + 3);
+    expect(next.sims.summaries()[0]!.instance).toBeGreaterThan(instance);
+    const [first] = await next.store.ballsSince('demo', stoppedAt, 1);
+    expect(first).toMatchObject({
+      seq: stoppedAt + 1,
+      display: expect.stringMatching(/^0\.[01]$/),
+    });
   });
 
   it('deletes old instances but keeps counting seq from where it was', async () => {

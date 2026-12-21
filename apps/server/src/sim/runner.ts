@@ -64,12 +64,19 @@ export class Simulator {
 
   /** Rebuilds the match from stored balls, so a restart carries on from the same score. */
   async load(rowInstance: number, rowLastSeq: number): Promise<void> {
-    const { store, hub, ringSize, seed } = this.deps;
+    const { store, hub, ringSize, seed, log } = this.deps;
     const recent = await store.recentBalls(this.matchId, ringSize);
     const last = recent.at(-1);
     const instance = last?.instance ?? rowInstance;
     const played = recent.filter((b) => b.instance === instance);
-    this.state = played.reduce(replay, newMatch(this.matchId, instance));
+    try {
+      this.state = played.reduce(replay, newMatch(this.matchId, instance));
+    } catch (err) {
+      // the squads or rules changed in this deploy, so that match cannot be continued
+      log.warn({ err, matchId: this.matchId }, 'sim_match_abandoned');
+      this.state = newMatch(this.matchId, instance);
+      this.restartRequested = true;
+    }
     this.lastSeq = last?.seq ?? rowLastSeq;
     // seeded by match, and by progress so a resumed match does not repeat its opening overs
     this.rng = createRng(seed + instance + played.length * 7919);
@@ -182,8 +189,9 @@ export class Simulator {
     for (const ball of stored) {
       const from =
         ball.instance === this.state.instance ? this.state : newMatch(this.matchId, ball.instance);
+      const state = replay(from, ball);
       hub.publish(ball);
-      this.advance(ball, replay(from, ball));
+      this.advance(ball, state);
     }
   }
 

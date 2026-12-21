@@ -95,10 +95,19 @@ export function next(
   return apply(current, bowler, delivery);
 }
 
-/** Feeds a stored ball back through the same rules. This is how a restart rebuilds the match. */
+/**
+ * Feeds a stored ball back through the same rules. This is how a restart rebuilds the match.
+ * Throws if the ball does not fit, which happens when squads or rules changed since it was bowled.
+ */
 export function replay(state: EngineState, ball: EngineBall): EngineState {
   const current = state.inningsOver ? startChase(state) : state;
-  return apply(current, ball.bowler, ball).state;
+  const rebuilt = apply(current, ball.bowler, ball);
+  const key = ({ batter, nonStriker, score }: EngineBall) =>
+    [batter, nonStriker, score.runs, score.wickets, score.overs].join(' ');
+  if (key(rebuilt.ball) !== key(ball)) {
+    throw new Error(`ball ${ball.display} does not follow from the match so far`);
+  }
+  return rebuilt.state;
 }
 
 /**

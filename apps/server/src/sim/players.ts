@@ -38,7 +38,7 @@ const hawks: Team = {
   players: [
     bat('Ishaan Thorat'),
     bat('Neel Vaswani', true),
-    bat('Rohan Mirchandani'),
+    bat('Rohan Vakharia'),
     keeper('Joel Colaco'),
     bat('Kunal Wadkar'),
     pace('Tejas Bhonsle'),
@@ -58,7 +58,7 @@ const panthers: Team = {
     bat('Aarav Kale', true),
     bat('Vihaan Sardesai'),
     bat('Kabir Luthra'),
-    keeper('Nikhil Tambe'),
+    keeper('Nikhil Kelaskar'),
     spin('Samar Chaudhuri', true),
     pace('Yash Kulthe'),
     spin('Manan Dholakia'),
