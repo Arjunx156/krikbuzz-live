@@ -1,0 +1,32 @@
+# Render blueprint for the API server. The web client deploys to Vercel.
+services:
+  - type: web
+    name: krikbuzz-api
+    runtime: node
+    region: singapore # closest region to India that Render offers
+    plan: free
+    # migrations and seeding are safe to repeat, so every deploy runs them
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile --prod=false &&
+      pnpm -F server build &&
+      cd apps/server && node dist/migrate.js && node dist/seed.js
+    startCommand: node apps/server/dist/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: FAN_EMAIL
+        sync: false
+      - key: FAN_PASSWORD
+        sync: false
