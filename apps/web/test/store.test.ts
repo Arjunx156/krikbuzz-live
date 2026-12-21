@@ -1,0 +1,65 @@
+import type { MatchSummary } from '@krikbuzz/shared';
+import { describe, expect, it } from 'vitest';
+import { createMatchStore, scorelineOf } from '../lib/store';
+import { bowled, dot, innings, runs, wide } from './balls';
+
+describe('match store', () => {
+  it('counts a ball once, however often it arrives', () => {
+    const store = createMatchStore(null);
+    const balls = innings([runs(4), runs(1), wide]);
+    store.getState().addBalls(balls);
+    store.getState().addBalls(balls.slice(1));
+    expect(store.getState().balls.map((b) => b.seq)).toEqual([1, 2, 3]);
+    expect(store.getState().cards[0]).toMatchObject({ runs: 6, legalBalls: 2 });
+  });
+
+  it('builds a card that agrees with the score on the ball', () => {
+    const store = createMatchStore(null);
+    const balls = innings([runs(6), dot, bowled(), wide, runs(3)]);
+    store.getState().addBalls(balls);
+    const [card] = store.getState().cards;
+    const { score } = balls.at(-1)!;
+    expect(card).toMatchObject({ runs: score.runs, wickets: score.wickets });
+    expect(card!.legalBalls).toBe(score.legalBalls);
+  });
+
+  it('keeps both innings and drops the old match when a new one starts', () => {
+    const store = createMatchStore(null);
+    store.getState().addBalls(innings([runs(4)]));
+    store.getState().addBalls(innings([runs(1)], { firstSeq: 2, number: 2, target: 5 }));
+    expect(store.getState().cards.map((c) => c.innings)).toEqual([1, 2]);
+    store.getState().addBalls(innings([runs(6)], { firstSeq: 3, instance: 2 }));
+    expect(store.getState().cards).toHaveLength(1);
+    expect(store.getState().cards[0]).toMatchObject({ instance: 2, runs: 6 });
+    // the feed still shows the end of the last match
+    expect(store.getState().balls).toHaveLength(3);
+  });
+
+  it('never changes a card that a component is already holding', () => {
+    const store = createMatchStore(null);
+    const [first, second] = innings([runs(4), runs(6)]);
+    store.getState().addBalls([first!]);
+    const held = store.getState().cards[0]!;
+    store.getState().addBalls([second!]);
+    expect(held.runs).toBe(4);
+    expect(store.getState().cards[0]!.runs).toBe(10);
+  });
+
+  it('shows the server summary until a ball arrives', () => {
+    const [ball] = innings([runs(4)]);
+    const summary = {
+      battingTeam: 'HAW',
+      teams: { a: 'PAN', b: 'HAW' },
+      innings: 1,
+      score: { runs: 99 },
+    } as MatchSummary;
+    const store = createMatchStore(summary);
+    expect(scorelineOf(store.getState())).toMatchObject({
+      batting: 'HAW',
+      bowling: 'PAN',
+      score: { runs: 99 },
+    });
+    store.getState().addBalls([ball!]);
+    expect(scorelineOf(store.getState())!.score.runs).toBe(4);
+  });
+});

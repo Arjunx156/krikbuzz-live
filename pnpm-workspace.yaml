@@ -6,3 +6,4 @@ packages:
 allowBuilds:
   esbuild: true # only checks its own binary
   bcrypt: false # ships prebuilt binaries, so there is nothing to compile
+  sharp: false # ships prebuilt binaries too

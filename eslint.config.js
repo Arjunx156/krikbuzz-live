@@ -1,3 +1,4 @@
+import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
@@ -17,6 +18,7 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  { files: ['apps/web/**/*.tsx'], extends: [reactHooks.configs.flat.recommended] },
   {
     // tests assert on raw JSON responses, which are `any` by nature
     files: ['**/test/**'],

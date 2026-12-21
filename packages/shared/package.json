@@ -4,6 +4,7 @@
   "private": true,
   "author": "Arjun Krishnan <4rjunkrishnan@gmail.com>",
   "type": "module",
+  "sideEffects": false,
   "exports": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit"
