@@ -31,4 +31,16 @@ pnpm load --url wss://<name>.onrender.com/ws --clients 100 --seconds 60
 
 ## 4. Keep it awake
 
-A free Render service sleeps after 15 minutes without traffic and takes about a minute to wake. Point an uptime monitor at `/api/health`, every 5 minutes. For a fuller daily check use `/api/health/deep`, which fails if the database is down or the match has stopped.
+A free Render service sleeps after 15 minutes without traffic and takes about a minute to wake. The database can visit it every 5 minutes instead of a separate monitoring service. Run this once in Supabase's **SQL Editor**, with your own address:
+
+```sql
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+select cron.schedule('keep-krikbuzz-awake', '*/5 * * * *', $$
+  select net.http_get(url := 'https://<name>.onrender.com/api/health', timeout_milliseconds := 90000)
+$$);
+```
+
+See the last few answers with `select created, status_code from net._http_response order by created desc limit 5;`, and stop it with `select cron.unschedule('keep-krikbuzz-awake');`. It is not a migration, because the local database has neither extension.
+
+This keeps the server up but tells nobody when it is down. For a fuller daily check use `/api/health/deep`, which fails if the database is down or the match has stopped.
