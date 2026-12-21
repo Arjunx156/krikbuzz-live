@@ -6,7 +6,7 @@ import { Metrics } from '../src/metrics/metrics';
 import { Hub, type HistoryStore } from '../src/realtime/hub';
 import { newMatch, next } from '../src/sim/engine';
 import { createRng } from '../src/sim/rng';
-import { Listener, range } from './helpers';
+import { Listener, range, until } from './helpers';
 
 const RING_SIZE = 5;
 
@@ -144,7 +144,8 @@ describe('replay sources', () => {
     vi.spyOn(store, 'ballsSince').mockRejectedValueOnce(new Error('database down'));
     const fan = connect('matchId=demo&since=1');
     expect((await fan.closed).code).toBe(1011);
-    expect(hub.clientCount()).toBe(0);
+    // the server hears about the close slightly after the fan does
+    await until(() => hub.clientCount() === 0);
   });
 });
 
