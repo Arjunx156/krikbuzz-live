@@ -11,7 +11,7 @@ flowchart LR
     sim[Simulator]
     engine[Cricket engine]
   end
-  db[(Postgres, Singapore)]
+  db[(Supabase Postgres, Singapore)]
   fan -->|"/api"| rest
   fan <-->|"/ws"| hub
   sim --> engine
@@ -116,5 +116,7 @@ Only `ball` has a top-level `seq`. Close codes: `4000` bad parameters, `4004` un
 **Memory first, then Postgres.** The last 600 balls live in a ring buffer, so a normal reconnect never touches the database. Anything older is read from Postgres in pages of 500.
 
 **Old matches are deleted.** At 2.5 s a ball, that is about 34,000 rows a day. The newest 50 instances are kept, a little over eight hours of play.
+
+**Supabase, not Neon.** Neon's free plan allows 400 hours of compute a month, and a match that never stops needs 744. Supabase's docs list no hourly cap on its free database. It is used as plain Postgres: its web API sees nothing, because every table has row level security and no policies.
 
 **A token in the response, not a cookie.** The contract asks for Bearer tokens. The role inside the token is only a hint for the client: admin routes check the database.

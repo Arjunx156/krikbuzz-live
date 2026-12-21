@@ -46,6 +46,14 @@ What broke, why, and how it was fixed. Newest last.
 - **Cause.** pnpm refuses to install a package with an install script until someone has approved or declined it.
 - **Fix.** `bcrypt` is declined in `pnpm-workspace.yaml` because it ships prebuilt binaries.
 
+### 7. Supabase would have refused the connection, and published the users table (Dec 21)
+
+- **Symptom.** Found by testing against Supabase's Singapore pooler before creating a project. A normal connection string fails with `SELF_SIGNED_CERT_IN_CHAIN`.
+- **Cause.** Supabase signs its database certificates with its own authority, which Node does not trust. Separately, Supabase serves every table in the `public` schema over a web API unless told not to.
+- **Fix.** The server carries Supabase's public root certificate and checks against it. Turning verification off is the common answer, but it lets anyone in between read the traffic. For the tables, row level security is on everywhere with no policies, so an outside role sees nothing even with full grants.
+- **Why Supabase at all.** Neon's free plan gives 400 compute hours a month and a match that never stops needs 744.
+- **Where.** `apps/server/src/db/pool.ts`, `apps/server/src/db/supabaseCa.ts`, `apps/server/test/db.test.ts`.
+
 ## Where the answers live
 
 | Question                                               | Open this                                                                      |

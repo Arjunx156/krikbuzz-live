@@ -70,7 +70,7 @@ One weak spot, found on purpose: ten people logging in at the same instant on th
 
 A pure cricket engine decides each ball. The simulator stores it in Postgres, and only then does the hub send it to everyone, so nobody sees a ball that a refresh would lose. Reconnecting fans join the room first and read history second, which is what makes the replay exact.
 
-[ARCHITECTURE.md](ARCHITECTURE.md) has the diagrams, the protocol and the trade-offs. [docs/SCALING.md](docs/SCALING.md) covers what breaks first at 100,000 fans.
+[ARCHITECTURE.md](ARCHITECTURE.md) has the diagrams, the protocol and the trade-offs. [docs/SCALING.md](docs/SCALING.md) covers what breaks first at 100,000 fans, and [docs/DEPLOY.md](docs/DEPLOY.md) gets it online.
 
 ## How the brief was read
 
@@ -82,13 +82,14 @@ A pure cricket engine decides each ball. The simulator stores it in Postgres, an
 
 ## AI usage log
 
-| Date   | Tool        | What it was asked to do                                        | What came out                            | What changed along the way, and why                                                                                     |
-| ------ | ----------- | -------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Dec 21 | Claude Code | Build the cricket engine from a written spec of rules and odds | `apps/server/src/sim`, `packages/shared` | Random numbers are reseeded after a restart, so a resumed match does not repeat its opening overs                       |
-| Dec 21 | Claude Code | Write the WebSocket hub with replay                            | `apps/server/src/realtime`               | The first version passed its tests even when broken on purpose. The replay loop was simplified and a missing test added |
-| Dec 21 | Claude Code | Add auth and roles                                             | `apps/server/src/auth`                   | `bcryptjs` was swapped for `bcrypt` after ten logins stopped the match for 9.8 s                                        |
-| Dec 21 | Claude Code | Write a 100-client load test                                   | `scripts/load-test.ts`                   | It missed late balls and once reported a negative latency. Both were fixed                                              |
-| Dec 21 | Claude Code | Check that no player shares a name with a real person          | `apps/server/src/sim/players.ts`         | Two names were replaced                                                                                                 |
+| Date   | Tool        | What it was asked to do                                        | What came out                               | What changed along the way, and why                                                                                     |
+| ------ | ----------- | -------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Dec 21 | Claude Code | Build the cricket engine from a written spec of rules and odds | `apps/server/src/sim`, `packages/shared`    | Random numbers are reseeded after a restart, so a resumed match does not repeat its opening overs                       |
+| Dec 21 | Claude Code | Write the WebSocket hub with replay                            | `apps/server/src/realtime`                  | The first version passed its tests even when broken on purpose. The replay loop was simplified and a missing test added |
+| Dec 21 | Claude Code | Add auth and roles                                             | `apps/server/src/auth`                      | `bcryptjs` was swapped for `bcrypt` after ten logins stopped the match for 9.8 s                                        |
+| Dec 21 | Claude Code | Write a 100-client load test                                   | `scripts/load-test.ts`                      | It missed late balls and once reported a negative latency. Both were fixed                                              |
+| Dec 21 | Claude Code | Compare free databases and prepare for Supabase                | `apps/server/src/db/pool.ts`, `render.yaml` | Neon was the first plan, but its free hours run out mid-January. Supabase needed a pinned certificate and closed tables |
+| Dec 21 | Claude Code | Check that no player shares a name with a real person          | `apps/server/src/sim/players.ts`            | Two names were replaced                                                                                                 |
 
 ## Known limits
 
