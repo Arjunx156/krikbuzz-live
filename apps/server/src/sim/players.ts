@@ -1,3 +1,5 @@
+import { TEAM_NAMES } from '@krikbuzz/shared';
+
 export interface Player {
   name: string;
   leftHanded: boolean;
@@ -34,7 +36,7 @@ const spin = (name: string, leftHanded = false): Player => ({
 // Every team and player here is invented.
 const hawks: Team = {
   code: 'HAW',
-  name: 'Harbour Hawks',
+  name: TEAM_NAMES.HAW!,
   players: [
     bat('Ishaan Thorat'),
     bat('Neel Vaswani', true),
@@ -52,7 +54,7 @@ const hawks: Team = {
 
 const panthers: Team = {
   code: 'PAN',
-  name: 'Plateau Panthers',
+  name: TEAM_NAMES.PAN!,
   players: [
     bat('Ravi Menon'),
     bat('Aarav Kale', true),
@@ -70,7 +72,7 @@ const panthers: Team = {
 
 const drifters: Team = {
   code: 'DEL',
-  name: 'Delta Drifters',
+  name: TEAM_NAMES.DEL!,
   players: [
     bat('Aditya Bhaduri', true),
     bat('Soham Lahiri'),
@@ -88,7 +90,7 @@ const drifters: Team = {
 
 const strikers: Team = {
   code: 'SUM',
-  name: 'Summit Strikers',
+  name: TEAM_NAMES.SUM!,
   players: [
     bat('Lakshya Thapliyal'),
     bat('Dhruv Bisht'),

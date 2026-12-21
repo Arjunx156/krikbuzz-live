@@ -3,6 +3,7 @@ import {
   WICKETS_PER_INNINGS,
   battersCrossed,
   buildScore,
+  describeResult,
   eventOf,
   inningsIsOver,
   isLegal,
@@ -275,17 +276,10 @@ function apply(
       // a wide on a free hit does not use it up
       freeHit: extra?.type === 'noball' || (state.freeHit && !legal),
       inningsOver,
-      result: inningsOver && state.innings === 2 ? describeResult(state, score) : null,
+      result:
+        inningsOver && state.innings === 2
+          ? describeResult(score, state.batting.code, state.bowling.code)
+          : null,
     },
   };
-}
-
-function describeResult(state: EngineState, { runs, wickets, target }: Score): string {
-  const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-  const toDefend = target! - 1;
-  if (runs > toDefend) {
-    return `${state.batting.code} won by ${count(WICKETS_PER_INNINGS - wickets, 'wicket')}`;
-  }
-  if (runs === toDefend) return 'Match tied';
-  return `${state.bowling.code} won by ${count(toDefend - runs, 'run')}`;
 }
