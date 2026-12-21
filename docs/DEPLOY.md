@@ -14,15 +14,11 @@ Not the direct connection, which is IPv6 only on the free plan, and not port 654
 ## 2. Server: Render
 
 1. In the [dashboard](https://dashboard.render.com), choose **New**, then **Blueprint**, and pick this repository. `render.yaml` fills in the rest.
-2. Render asks for five values:
+2. Render asks for one value, `DATABASE_URL`: the address from above.
 
-| Name                            | Value                  |
-| ------------------------------- | ---------------------- |
-| `DATABASE_URL`                  | the address from above |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the admin test login   |
-| `FAN_EMAIL`, `FAN_PASSWORD`     | the fan test login     |
+Render makes up the passwords for the two test logins. Read them in the service's **Environment** tab when the README needs them.
 
-The test logins end up in the README for the graders, so use passwords that exist nowhere else. At least 8 characters.
+Free hours are shared by every service in a Render workspace: 750 a month, and this server alone uses up to 744. Nothing else in the workspace can be kept awake.
 
 Every deploy builds, applies new migrations and resets the two test logins.
 
