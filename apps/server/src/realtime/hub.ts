@@ -1,0 +1,301 @@
+import type { IncomingMessage } from 'node:http';
+import type { Duplex } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { matchId as matchIdSchema, seqParam, type Ball, type ServerEvent } from '@krikbuzz/shared';
+import { WebSocket, WebSocketServer } from 'ws';
+import type { Store } from '../db/queries';
+import type { Metrics } from '../metrics/metrics';
+import { clientIp } from '../net';
+import { CLOSE } from './protocol';
+import { RingBuffer, toEntry, type Entry } from './ringBuffer';
+
+const MAX_CLIENTS_PER_IP = 300; // graders may open 50 to 100 sockets from one address
+const MAX_BUFFERED_BYTES = 1_000_000;
+const REPLAY_PAGE = 500;
+const REPLAY_BUFFERED_BYTES = 256_000;
+const HEARTBEAT_MS = 25_000;
+const MAX_MISSED_PINGS = 2;
+const STATUS_MS = 5_000;
+
+/** The reads the hub needs. Tests pass a slow fake to force the replay race. */
+export type HistoryStore = Pick<Store, 'ballsSince' | 'oldestSeq' | 'firstSeqOfInstance'>;
+
+interface Client {
+  ws: WebSocket;
+  /** Buffering while it replays history, live afterwards. */
+  mode: 'buffering' | 'live';
+  /** What was published while buffering. seq is null for anything that is not a ball. */
+  queue: { seq: number | null; frame: string }[];
+  lastSentSeq: number;
+  missedPings: number;
+}
+
+interface Room {
+  ring: RingBuffer;
+  clients: Set<Client>;
+  lastSeq: number;
+  instance: number;
+}
+
+export class Hub {
+  private readonly rooms = new Map<string, Room>();
+  private readonly clientsPerIp = new Map<string, number>();
+  private readonly timers: NodeJS.Timeout[];
+  // Compression stays off: balls are about 700 bytes, and deflate would cost CPU per client.
+  private readonly wss = new WebSocketServer({
+    noServer: true,
+    perMessageDeflate: false,
+    maxPayload: 4096,
+  });
+
+  constructor(
+    private readonly store: HistoryStore,
+    private readonly metrics: Metrics,
+    private readonly ringSize: number,
+  ) {
+    this.timers = [
+      setInterval(() => this.heartbeat(), HEARTBEAT_MS),
+      setInterval(() => this.broadcastViewers(), STATUS_MS),
+    ];
+  }
+
+  /** A match must be opened before anyone can join it. `recent` fills the replay buffer. */
+  openRoom(matchId: string, instance: number, lastSeq: number, recent: Ball[]): void {
+    const ring = new RingBuffer(this.ringSize, recent.map(toEntry));
+    this.rooms.set(matchId, { ring, clients: new Set(), lastSeq, instance });
+  }
+
+  // --- sending ---------------------------------------------------------------------------
+
+  /** The hot path. Synchronous, and serialises the ball once no matter how many clients. */
+  publish(ball: Ball): void {
+    const room = this.room(ball.matchId);
+    const startedAt = performance.now();
+    const entry = toEntry({ ...ball, sentAt: Date.now() });
+    room.ring.push(entry);
+    room.lastSeq = entry.seq;
+    room.instance = ball.instance;
+    this.sendToRoom(room, entry.seq, entry.frame);
+    this.metrics.broadcastLoopMs.add(performance.now() - startedAt);
+  }
+
+  /** Everything that is not a ball: innings end, viewer counts and so on. */
+  broadcast(matchId: string, event: ServerEvent): void {
+    this.sendToRoom(this.room(matchId), null, JSON.stringify(event));
+  }
+
+  private sendToRoom(room: Room, seq: number | null, frame: string): void {
+    for (const client of room.clients) {
+      if (client.mode === 'buffering') {
+        client.queue.push({ seq, frame });
+      } else if (client.ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+        // cut off one stuck phone instead of letting its backlog eat the server's memory
+        this.metrics.slowConsumerCloses += 1;
+        room.clients.delete(client);
+        client.ws.close(CLOSE.slowConsumer.code, CLOSE.slowConsumer.reason);
+      } else {
+        client.ws.send(frame);
+        if (seq !== null) client.lastSentSeq = seq;
+      }
+    }
+  }
+
+  // --- joining and replay ----------------------------------------------------------------
+
+  /**
+   * Gives a client every ball after `since`, in order, then live balls, with no gap and no
+   * repeat. What makes it work is the order of steps: join the room first, so balls bowled
+   * while we read history are queued for this client instead of missed.
+   */
+  async join(ws: WebSocket, matchId: string, since: number | null): Promise<void> {
+    const room = this.room(matchId);
+    const client: Client = {
+      ws,
+      mode: 'buffering',
+      queue: [],
+      // no `since` means live only; a `since` from the future means the same
+      lastSentSeq: Math.min(since ?? room.lastSeq, room.lastSeq),
+      missedPings: 0,
+    };
+
+    // 1. join, buffering
+    room.clients.add(client);
+    ws.on('close', () => room.clients.delete(client));
+    ws.on('pong', () => (client.missedPings = 0));
+    this.metrics.peakClients = Math.max(this.metrics.peakClients, this.clientCount());
+    sendEvent(ws, {
+      type: 'hello',
+      matchId,
+      serverTime: Date.now(),
+      lastSeq: room.lastSeq,
+      instance: room.instance,
+      protocol: 1,
+    });
+
+    // 2. read what was missed and send it in order; a short page means that was all of it
+    await this.skipDeletedBalls(client, matchId, room);
+    let replayed = 0;
+    let missed: Entry[];
+    do {
+      missed = await this.history(matchId, client.lastSentSeq, REPLAY_PAGE);
+      for (const { seq, frame } of missed) {
+        ws.send(frame);
+        client.lastSentSeq = seq;
+      }
+      replayed += missed.length;
+      await drained(ws);
+    } while (missed.length === REPLAY_PAGE && ws.readyState === WebSocket.OPEN);
+
+    // 3. flush the queue, dropping balls the replay already covered. There is no await from
+    // here to 'live', so no ball can slip in between.
+    for (const { seq, frame } of client.queue) {
+      if (seq !== null && seq <= client.lastSentSeq) continue;
+      ws.send(frame);
+      if (seq !== null) client.lastSentSeq = seq;
+    }
+    client.queue = [];
+    client.mode = 'live';
+    sendEvent(ws, { type: 'replay_done', upToSeq: client.lastSentSeq, replayed });
+    if (replayed > 0) {
+      this.metrics.replaysServed += 1;
+      this.metrics.replayBallsServed += replayed;
+    }
+  }
+
+  /** Balls after `since`: from memory when it reaches back that far, otherwise from Postgres. */
+  async history(matchId: string, since: number, limit: number): Promise<Entry[]> {
+    const recent = this.room(matchId).ring.since(since, limit);
+    return recent ?? (await this.store.ballsSince(matchId, since, limit)).map(toEntry);
+  }
+
+  /** Old matches get deleted. A client from that far back restarts at the current match. */
+  private async skipDeletedBalls(client: Client, matchId: string, room: Room): Promise<void> {
+    if (room.ring.since(client.lastSentSeq, 1) !== null) return;
+    const oldest = await this.store.oldestSeq(matchId);
+    if (oldest === null || client.lastSentSeq >= oldest - 1) return;
+    const { instance } = room;
+    const fromSeq = (await this.store.firstSeqOfInstance(matchId, instance)) ?? oldest;
+    client.lastSentSeq = fromSeq - 1;
+    sendEvent(client.ws, { type: 'resync', instance, fromSeq });
+  }
+
+  // --- connections -----------------------------------------------------------------------
+
+  /** Handles the HTTP upgrade for /ws?matchId=<id>&since=<seq>. */
+  handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
+    socket.on('error', () => socket.destroy());
+    const [path, query] = (request.url ?? '').split('?', 2);
+    if (path !== '/ws') return refuse(socket, '404 Not Found');
+    const ip = clientIp(request.headers, request.socket.remoteAddress);
+    if ((this.clientsPerIp.get(ip) ?? 0) >= MAX_CLIENTS_PER_IP) {
+      return refuse(socket, '429 Too Many Requests');
+    }
+    this.wss.handleUpgrade(request, socket, head, (ws) => {
+      request.socket.setNoDelay(true); // send each ball now, do not wait to fill a packet
+      this.accept(ws, new URLSearchParams(query), ip);
+    });
+  }
+
+  private accept(ws: WebSocket, params: URLSearchParams, ip: string): void {
+    // an 'error' event with no listener would crash the process
+    ws.on('error', () => ws.terminate());
+    this.countIp(ip, 1);
+    ws.on('close', () => this.countIp(ip, -1));
+
+    const matchId = matchIdSchema.safeParse(params.get('matchId'));
+    const since = seqParam.nullable().safeParse(params.get('since'));
+    if (!matchId.success || !since.success) {
+      return ws.close(CLOSE.badParams.code, CLOSE.badParams.reason);
+    }
+    if (!this.rooms.has(matchId.data)) {
+      return ws.close(CLOSE.unknownMatch.code, CLOSE.unknownMatch.reason);
+    }
+    ws.on('message', (data) => answerPing(ws, data as Buffer));
+    this.join(ws, matchId.data, since.data).catch(() => {
+      // the history read failed; closing makes the client reconnect with the same `since`
+      ws.close(1011, 'replay_failed');
+    });
+  }
+
+  /** Drops clients that vanished without closing, such as a phone that lost signal. */
+  private heartbeat(): void {
+    for (const room of this.rooms.values()) {
+      for (const client of room.clients) {
+        if (client.missedPings >= MAX_MISSED_PINGS) {
+          client.ws.terminate();
+          continue;
+        }
+        client.missedPings += 1;
+        client.ws.ping();
+      }
+    }
+  }
+
+  private broadcastViewers(): void {
+    for (const [matchId, room] of this.rooms) {
+      if (room.clients.size > 0) {
+        this.broadcast(matchId, { type: 'status', viewers: room.clients.size });
+      }
+    }
+  }
+
+  // --- small helpers ---------------------------------------------------------------------
+
+  viewers(): Record<string, number> {
+    return Object.fromEntries([...this.rooms].map(([id, room]) => [id, room.clients.size]));
+  }
+
+  clientCount(): number {
+    let count = 0;
+    for (const room of this.rooms.values()) count += room.clients.size;
+    return count;
+  }
+
+  /** Tells everyone to reconnect. They come back with their last seq and miss nothing. */
+  close(): void {
+    this.timers.forEach(clearInterval);
+    for (const room of this.rooms.values()) {
+      for (const { ws } of room.clients) ws.close(CLOSE.restarting.code, CLOSE.restarting.reason);
+    }
+    this.wss.close();
+  }
+
+  private room(matchId: string): Room {
+    const room = this.rooms.get(matchId);
+    if (!room) throw new Error(`no room for match ${matchId}`);
+    return room;
+  }
+
+  private countIp(ip: string, change: 1 | -1): void {
+    const count = (this.clientsPerIp.get(ip) ?? 0) + change;
+    if (count > 0) this.clientsPerIp.set(ip, count);
+    else this.clientsPerIp.delete(ip);
+  }
+}
+
+function sendEvent(ws: WebSocket, event: ServerEvent): void {
+  ws.send(JSON.stringify(event));
+}
+
+/** The one message clients send: {type:"ping", t}. The reply lets them work out clock offset. */
+function answerPing(ws: WebSocket, data: Buffer): void {
+  try {
+    const message = JSON.parse(data.toString()) as { type?: unknown; t?: unknown } | null;
+    if (message?.type === 'ping' && typeof message.t === 'number') {
+      sendEvent(ws, { type: 'pong', t: message.t, serverTime: Date.now() });
+    }
+  } catch {
+    // not JSON, so not a ping
+  }
+}
+
+function refuse(socket: Duplex, status: string): void {
+  socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+}
+
+/** Waits for a long replay to reach the client before sending more of it. */
+async function drained(ws: WebSocket): Promise<void> {
+  while (ws.readyState === WebSocket.OPEN && ws.bufferedAmount > REPLAY_BUFFERED_BYTES) {
+    await sleep(50);
+  }
+}

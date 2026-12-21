@@ -1,0 +1,39 @@
+import type { Ball } from '@krikbuzz/shared';
+
+/** A ball next to its serialised form, so nothing is stringified or parsed twice. */
+export interface Entry {
+  seq: number;
+  ball: Ball;
+  frame: string;
+}
+
+export const toEntry = (ball: Ball): Entry => ({
+  seq: ball.seq,
+  ball,
+  frame: JSON.stringify(ball),
+});
+
+/** The last few hundred balls of one match. Seqs in it are always consecutive. */
+export class RingBuffer {
+  private readonly entries: Entry[];
+
+  constructor(
+    private readonly capacity: number,
+    initial: Entry[] = [],
+  ) {
+    this.entries = initial.slice(-capacity);
+  }
+
+  push(entry: Entry): void {
+    this.entries.push(entry);
+    if (this.entries.length > this.capacity) this.entries.shift();
+  }
+
+  /** Up to `limit` balls after `since`, or null if some of them are too old to be here. */
+  since(since: number, limit: number): Entry[] | null {
+    const oldest = this.entries[0];
+    if (!oldest) return [];
+    const start = since + 1 - oldest.seq;
+    return start < 0 ? null : this.entries.slice(start, start + limit);
+  }
+}
