@@ -18,6 +18,9 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+// Supabase serves the public schema over a web API. Row level security with no policies means that
+// API sees nothing. The server is not affected, because it connects as the tables' owner.
+
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
 export const users = pgTable(
@@ -36,7 +39,7 @@ export const users = pgTable(
     check('users_name_length', sql`char_length(${t.name}) between 1 and 60`),
     check('users_role', sql`${t.role} in ('fan', 'admin')`),
   ],
-);
+).enableRLS();
 
 export const matches = pgTable(
   'matches',
@@ -62,7 +65,7 @@ export const matches = pgTable(
       sql`${t.status} in ('scheduled', 'live', 'innings_break', 'completed')`,
     ),
   ],
-);
+).enableRLS();
 
 export const balls = pgTable(
   'balls',
@@ -106,7 +109,7 @@ export const balls = pgTable(
       sql`${t.wicketKind} in ('bowled', 'caught', 'lbw', 'runout', 'stumped')`,
     ),
   ],
-);
+).enableRLS();
 
 export const commentary = pgTable(
   'commentary',
@@ -127,7 +130,7 @@ export const commentary = pgTable(
     }).onDelete('cascade'),
     check('commentary_source', sql`${t.source} in ('llm', 'cache', 'template')`),
   ],
-);
+).enableRLS();
 
 export const predictions = pgTable(
   'predictions',
@@ -154,7 +157,7 @@ export const predictions = pgTable(
       .where(sql`${t.points} is not null`),
     check('predictions_bucket', sql`${t.bucket} in ('0-5', '6-10', '11+')`),
   ],
-);
+).enableRLS();
 
 export const chatMessages = pgTable(
   'chat_messages',
@@ -173,7 +176,7 @@ export const chatMessages = pgTable(
     index('chat_recent').on(t.matchId, desc(t.id)),
     check('chat_text_length', sql`char_length(${t.text}) between 1 and 280`),
   ],
-);
+).enableRLS();
 
 export const moderationLog = pgTable(
   'moderation_log',
@@ -192,7 +195,7 @@ export const moderationLog = pgTable(
     check('moderation_verdict', sql`${t.verdict} in ('allow', 'block')`),
     check('moderation_layer', sql`${t.layer} in ('local', 'llm', 'failsafe')`),
   ],
-);
+).enableRLS();
 
 export const pushSubscriptions = pgTable('push_subscriptions', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
@@ -202,7 +205,7 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
   auth: text('auth').notNull(),
   matchId: text('match_id').notNull().default('demo'),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const askLog = pgTable('ask_log', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
@@ -214,4 +217,4 @@ export const askLog = pgTable('ask_log', {
   tools: jsonb('tools'),
   latencyMs: integer('latency_ms'),
   createdAt: createdAt(),
-});
+}).enableRLS();
