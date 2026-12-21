@@ -29,6 +29,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Smoke test
+        run: |
+          api="${URL/#ws/http}"
+          pnpm smoke --api "${api%/ws}"
       - run: pnpm load --url "$URL" --clients 100 --seconds "$SECONDS_TO_RUN" --report out/load.json
       - uses: actions/upload-artifact@v7
         if: always()

@@ -55,7 +55,7 @@ class Fan {
   gaps = 0;
   repeats = 0;
   /** Our receive time minus the server's send time, before correcting for the clocks. */
-  delays: number[] = [];
+  delays: { seq: number; ms: number }[] = [];
   /** Server send times of live balls, to see whether any were bowled late. */
   sentAt: number[] = [];
   /** Connect to replay_done, for each connection that had something to replay. */
@@ -116,7 +116,7 @@ class Fan {
     // replayed balls are old by design, so only live ones count towards latency
     if (this.live) {
       this.sentAt.push(sentAt!);
-      this.delays.push(now - sentAt!);
+      this.delays.push({ seq: seq!, ms: now - sentAt! });
     }
   }
 
@@ -166,10 +166,18 @@ const lastSeqs = new Set(fans.map((fan) => fan.lastSeq));
 fans.forEach((fan) => fan.close());
 
 const everyone = [...fans, ...cold];
-const latencies = fans.flatMap((fan) => fan.delays.map((delay) => delay + clock.offset));
+const latencies = fans.flatMap((fan) => fan.delays.map(({ ms }) => ms + clock.offset));
 const sum = (pick: (fan: Fan) => number) => everyone.reduce((total, fan) => total + pick(fan), 0);
 const slowest = (list: Fan[]) =>
   Math.round(Math.max(...list.flatMap((f) => f.replays.map((r) => r.ms))));
+
+// A late ball is the server's fault if it was late for everyone, and the connection's fault if
+// other clients had it on time. The first client to get each ball tells the two apart.
+const firstArrival = new Map<number, number>();
+for (const { seq, ms } of fans.flatMap((fan) => fan.delays)) {
+  firstArrival.set(seq, Math.min(firstArrival.get(seq) ?? Infinity, ms + clock.offset));
+}
+const isLate = (delay: { ms: number }) => delay.ms + clock.offset >= LIMITS.max;
 
 // the last client is never dropped, so it saw every ball live
 const sentAt = fans.at(-1)!.sentAt;
@@ -185,6 +193,8 @@ const result = {
   p95: percentile(latencies, 95),
   p99: percentile(latencies, 99),
   max: percentile(latencies, 100),
+  slowestFirstArrivalMs: Math.round(Math.max(...firstArrival.values())),
+  clientsWithLateBalls: fans.filter((fan) => fan.delays.some(isLate)).length,
   clockErrorMs: Math.ceil(clock.roundTrip / 2),
   gaps: sum((fan) => fan.gaps),
   repeats: sum((fan) => fan.repeats),
