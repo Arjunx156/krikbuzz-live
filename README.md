@@ -97,6 +97,7 @@ A pure cricket engine decides each ball. The simulator stores it in Postgres, an
 ## Known limits
 
 - On the free host the server sleeps after 15 minutes without a visitor and takes about a minute to wake. The match carries on from the last stored ball.
+- A deploy freezes connected fans for about 12 seconds. They then get every ball they missed, so nothing is lost.
 - The two test logins are published here once the web client is up.
 - Balls are kept for the newest 50 matches, a little over eight hours of play.
 - One server process. Running several is on the list above as G1.

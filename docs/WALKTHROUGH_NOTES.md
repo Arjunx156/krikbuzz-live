@@ -64,12 +64,18 @@ What broke, why, and how it was fixed. Newest last.
 
 ### 9. The host was hiding our goodbyes (Dec 21)
 
-- **Symptom.** Found by watching a real deploy as a fan. No ball was lost and the match never paused, but the fan's screen stood still for 12.7 s before it reconnected, and it saw close code 1006 instead of our 4013.
-- **First guess, wrong.** The old server seemed to be waiting for an answer to its goodbye, so it was made to cut everyone off after one second. The next deploy took just as long, 12.9 s.
-- **Cause.** Asking for a match that does not exist, with no deploy involved, also gave 1006 after 20 s instead of 4004 at once. The raw bytes showed the close frame never arriving, and in 110 s not one of the server's pings did either. Render's proxy handles those itself and passes on only ordinary messages. When the client is the one to close, it takes 106 ms.
-- **Fix.** The server says why it is closing in an ordinary `closing` message just before it closes, and the client hangs up. The one-second cut stayed, since a client that vanished should not hold up a shutdown.
+- **Symptom.** Asking the live server for a match that does not exist gave close code 1006 after 20 s. It should be 4004 at once, and on a laptop it is.
+- **Cause.** Render's proxy. The raw bytes showed the close frame never arriving, and in 110 s not one of the server's pings did either. The proxy handles those itself and passes on only ordinary messages. When the client is the one to close, it takes 106 ms.
+- **Fix.** The server says why it is closing in an ordinary `closing` message just before it closes, and the client hangs up. Measured live: the reason arrives in about 120 ms and the connection is gone in under 300 ms.
 - **Why the tests missed it.** They talk to the server directly, with no proxy in between.
-- **Where.** `closeWith()` in `apps/server/src/realtime/protocol.ts`, `close()` in `apps/server/src/realtime/hub.ts`.
+- **Where.** `closeWith()` in `apps/server/src/realtime/protocol.ts`.
+
+### 10. A deploy freezes every fan for about 12 seconds (Dec 21, open)
+
+- **Symptom.** Found by watching real deploys as a fan. No ball is lost or repeated and the match itself never pauses, but the fan sees nothing for 12 to 13 s, then reconnects and gets the missed balls at once.
+- **Two fixes that did not help.** Cutting every connection one second into the shutdown (12.9 s), and the `closing` message from the entry above (12.3 s). Both work when tested without the proxy.
+- **Best explanation so far.** Once the new server is live, Render passes on nothing more from the old one, but keeps the fan's connection open for about 10 s. Nothing the old server sends can help then.
+- **Next.** The web client treats 6 s of silence as a lost connection and reconnects. The server sends something at least every 2.5 s, so silence always means trouble. This also covers the stalled connection in entry 8. Until then, do not deploy while it is being judged.
 
 ## Where the answers live
 
