@@ -105,3 +105,22 @@ describe('/ws', () => {
     await fan.close();
   });
 });
+
+describe('shutdown', () => {
+  it('says goodbye with 4013 and does not wait long for a fan who never answers', async () => {
+    const own = await createTestDb();
+    const leaving = await startTestServer(own.url);
+    const fan = leaving.connect('matchId=demo');
+    const silent = leaving.connect('matchId=demo');
+    await Promise.all([fan, silent].map((f) => f.until(() => f.balls.length >= 1)));
+    // like Render's proxy, which stops passing messages along once the new server is live
+    silent.ws.pause();
+
+    const startedAt = performance.now();
+    await leaving.close();
+    expect(performance.now() - startedAt).toBeLessThan(2_500);
+    expect(await fan.closed).toEqual({ code: 4013, reason: 'server_restarting' });
+    silent.ws.terminate();
+    await own.drop();
+  });
+});

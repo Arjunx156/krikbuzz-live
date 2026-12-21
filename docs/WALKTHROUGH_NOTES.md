@@ -62,6 +62,13 @@ What broke, why, and how it was fixed. Newest last.
 - **Fix.** Nothing to fix on the server. For the web client: if no ball arrives for two beats, reconnect instead of waiting for a stalled connection. The replay fills in what was missed.
 - **Where.** `firstArrival` in `scripts/load-test.ts`.
 
+### 9. A deploy left fans on a dead connection for 12 seconds (Dec 21)
+
+- **Symptom.** Found by watching a real deploy as a fan. No ball was lost and the match never paused, but the fan's screen stood still for 12.7 s before it reconnected. It closed with 1006, not our 4013.
+- **Cause.** On shutdown the server says goodbye and waits for each client to answer. The logs show it waiting the full 10 s allowed. The likely reason is Render's proxy, which stops passing messages to the old server once the new one is live, so neither the goodbye nor the answer gets through. The rehearsal had no proxy in the middle, so it never showed up.
+- **Fix.** Say goodbye, wait one second, then cut whoever is left. A cut connection is what makes the client reconnect, and the replay does the rest.
+- **Where.** `close()` in `apps/server/src/realtime/hub.ts`, the shutdown test in `apps/server/test/ws.contract.test.ts`.
+
 ## Where the answers live
 
 | Question                                               | Open this                                                                      |

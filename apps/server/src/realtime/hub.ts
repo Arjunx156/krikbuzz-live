@@ -16,6 +16,7 @@ const REPLAY_BUFFERED_BYTES = 256_000;
 const HEARTBEAT_MS = 25_000;
 const MAX_MISSED_PINGS = 2;
 const STATUS_MS = 5_000;
+const GOODBYE_MS = 1_000;
 
 /** The reads the hub needs. Tests pass a slow fake to force the replay race. */
 export type HistoryStore = Pick<Store, 'ballsSince' | 'oldestSeq' | 'firstSeqOfInstance'>;
@@ -258,6 +259,11 @@ export class Hub {
       for (const { ws } of room.clients) ws.close(CLOSE.restarting.code, CLOSE.restarting.reason);
     }
     this.wss.close();
+    // Render's proxy stops passing messages along once the new server is live, so some goodbyes
+    // never arrive. Cutting the line is what makes those fans reconnect.
+    setTimeout(() => {
+      for (const ws of this.wss.clients) ws.terminate();
+    }, GOODBYE_MS).unref();
   }
 
   private room(matchId: string): Room {
