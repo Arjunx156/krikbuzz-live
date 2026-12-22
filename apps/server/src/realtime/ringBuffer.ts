@@ -29,6 +29,17 @@ export class RingBuffer {
     if (this.entries.length > this.capacity) this.entries.shift();
   }
 
+  /** Changes a ball that is still in here: its commentary is written after it was sent. */
+  update(seq: number, change: Partial<Ball>): void {
+    const index = seq - (this.entries[0]?.seq ?? seq);
+    const entry = this.entries[index];
+    if (entry) this.entries[index] = toEntry({ ...entry.ball, ...change });
+  }
+
+  balls(): Ball[] {
+    return this.entries.map((entry) => entry.ball);
+  }
+
   /** Up to `limit` balls after `since`, or null if some of them are too old to be here. */
   since(since: number, limit: number): Entry[] | null {
     const oldest = this.entries[0];

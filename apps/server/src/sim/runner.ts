@@ -1,5 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Ball, EngineBall, MatchSummary } from '@krikbuzz/shared';
+import {
+  openOver,
+  type Ball,
+  type EngineBall,
+  type MatchSummary,
+  type OverId,
+} from '@krikbuzz/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { MatchHeader, Store } from '../db/queries';
 import type { Metrics } from '../metrics/metrics';
@@ -20,6 +26,8 @@ export interface SimulatorDeps {
   log: FastifyBaseLogger;
   seed: number;
   ringSize: number;
+  /** Scoring, commentary and so on. Called once a ball is out, so it cannot slow one down. */
+  afterBall?: (ball: Ball) => void;
 }
 
 export function headerFor(instance: number, status: MatchHeader['status']): MatchHeader {
@@ -37,6 +45,7 @@ export class Simulator {
   private state: EngineState;
   private rng: Rng;
   private lastSeq = 0;
+  lastBall: Ball | undefined;
   private lastBallAt: number | null = null;
 
   private running = false;
@@ -78,6 +87,7 @@ export class Simulator {
       this.restartRequested = true;
     }
     this.lastSeq = last?.seq ?? rowLastSeq;
+    this.lastBall = last;
     // seeded by match, and by progress so a resumed match does not repeat its opening overs
     this.rng = createRng(seed + instance + played.length * 7919);
     hub.openRoom(this.matchId, instance, this.lastSeq, recent);
@@ -150,7 +160,14 @@ export class Simulator {
     if (seq === null) return this.catchUp();
 
     // stored first, sent second: no fan ever sees a ball that a reload would lose
-    const stored: Ball = { type: 'ball', seq, ...ball, commentary: null, sentAt: 0 };
+    const stored: Ball = {
+      type: 'ball',
+      seq,
+      ...ball,
+      commentary: null,
+      commentarySource: null,
+      sentAt: 0,
+    };
     hub.publish(stored);
     metrics.tickToSendMs.add(performance.now() - startedAt);
     this.advance(stored, state);
@@ -195,13 +212,18 @@ export class Simulator {
     }
   }
 
-  /** Moves to the state after a published ball and announces the end of an innings or match. */
+  /** Moves to the state after a published ball. */
   private advance(ball: Ball, state: EngineState): void {
-    const { hub } = this.deps;
     this.state = state;
     this.lastSeq = ball.seq;
+    this.lastBall = ball;
     this.lastBallAt = Date.now();
-    if (!state.inningsOver) return;
+    if (state.inningsOver) this.announceEnd(ball, state);
+    this.deps.afterBall?.(ball);
+  }
+
+  private announceEnd(ball: Ball, state: EngineState): void {
+    const { hub } = this.deps;
     const { instance, innings } = ball;
     const { runs, wickets, overs } = ball.score;
     hub.broadcast(this.matchId, { type: 'innings_end', instance, innings, runs, wickets, overs });
@@ -279,9 +301,18 @@ export class Simulator {
     };
   }
 
+  /** The over fans can call now. Before a match has bowled a ball, that is its first over. */
+  openWindow(): OverId {
+    const { instance } = this.state;
+    return this.lastBall?.instance === instance
+      ? openOver(this.lastBall)
+      : { instance, innings: 1, over: 0 };
+  }
+
   summary(): MatchSummary {
     const { instance, innings, score, batting, result } = this.state;
     const { title, teamA, teamB } = headerFor(instance, 'live');
+    const { innings: nextInnings, over } = this.openWindow();
     return {
       id: this.matchId,
       title,
@@ -294,6 +325,7 @@ export class Simulator {
       target: score.target,
       lastSeq: this.lastSeq,
       result,
+      predictionWindow: { innings: nextInnings, over, locksWhen: 'first ball of this over' },
     };
   }
 }

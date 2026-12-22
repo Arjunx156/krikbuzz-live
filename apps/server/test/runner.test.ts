@@ -107,7 +107,8 @@ describe('simulator', () => {
     await Promise.all([old.sims.stopAll(), fresh.sims.stopAll()]);
 
     for (const fan of fans) expect(fan.seqs).toEqual(range(from + 1, from + fan.seqs.length));
-    const bare = (b: Ball) => ({ ...b, sentAt: 0 });
+    // commentary is added after the ball, so whoever hears it later may already have the line
+    const bare = (b: Ball) => ({ ...b, sentAt: 0, commentary: null, commentarySource: null });
     expect(fans[1]!.balls.slice(0, 40).map(bare)).toEqual(fans[0]!.balls.slice(0, 40).map(bare));
     expectConsistent(await allBalls(old));
   });

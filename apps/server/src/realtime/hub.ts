@@ -1,7 +1,13 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { matchId as matchIdSchema, seqParam, type Ball, type ServerEvent } from '@krikbuzz/shared';
+import {
+  matchId as matchIdSchema,
+  seqParam,
+  type Ball,
+  type CommentarySource,
+  type ServerEvent,
+} from '@krikbuzz/shared';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Store } from '../db/queries';
 import type { Metrics } from '../metrics/metrics';
@@ -83,6 +89,12 @@ export class Hub {
   /** Everything that is not a ball: innings end, viewer counts and so on. */
   broadcast(matchId: string, event: ServerEvent): void {
     this.sendToRoom(this.room(matchId), null, JSON.stringify(event));
+  }
+
+  /** Adds a line to a ball that is already out, for fans here now and for later replays. */
+  addCommentary(matchId: string, ballSeq: number, text: string, source: CommentarySource): void {
+    this.room(matchId).ring.update(ballSeq, { commentary: text, commentarySource: source });
+    this.broadcast(matchId, { type: 'commentary', ballSeq, text, source });
   }
 
   private sendToRoom(room: Room, seq: number | null, frame: string): void {
@@ -241,6 +253,15 @@ export class Hub {
   }
 
   // --- small helpers ---------------------------------------------------------------------
+
+  /** The balls in memory, oldest first. Always enough for the whole current match. */
+  recentBalls(matchId: string): Ball[] {
+    return this.room(matchId).ring.balls();
+  }
+
+  isWatched(matchId: string): boolean {
+    return this.room(matchId).clients.size > 0;
+  }
 
   viewers(): Record<string, number> {
     return Object.fromEntries([...this.rooms].map(([id, room]) => [id, room.clients.size]));

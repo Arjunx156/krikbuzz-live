@@ -17,7 +17,7 @@ function makeBalls(count: number): Ball[] {
   return range(1, count).map((seq) => {
     const step = next(state, rng, 'dot');
     state = step.state;
-    return { type: 'ball', seq, ...step.ball, commentary: null, sentAt: 0 };
+    return { type: 'ball', seq, ...step.ball, commentary: null, commentarySource: null, sentAt: 0 };
   });
 }
 

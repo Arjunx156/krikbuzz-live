@@ -1,6 +1,7 @@
 import { buildScore, eventOf, formatOvers } from '@krikbuzz/shared';
 import type {
   Ball,
+  CommentarySource,
   Delivery,
   EngineBall,
   ExtraType,
@@ -21,6 +22,14 @@ export interface MatchRow {
 
 /** What the matches row should say once a ball is stored. Team A bats first. */
 export type MatchHeader = Pick<MatchRow, 'title' | 'status' | 'teamA' | 'teamB'>;
+
+export interface CommentaryLine {
+  seq: number;
+  text: string;
+  source: CommentarySource;
+  provider: string | null;
+  latencyMs: number | null;
+}
 
 interface BallRow {
   match_id: string;
@@ -50,6 +59,7 @@ interface BallRow {
   target: number | null;
   created_at: Date;
   commentary: string | null;
+  commentary_source: CommentarySource | null;
 }
 
 function rowToBall(r: BallRow): Ball {
@@ -86,6 +96,7 @@ function rowToBall(r: BallRow): Ball {
     score: buildScore(r.total_runs, r.total_wkts, r.legal_balls, r.target),
     event: eventOf(delivery),
     commentary: r.commentary,
+    commentarySource: r.commentary_source,
     sentAt: r.created_at.getTime(),
   };
 }
@@ -113,7 +124,7 @@ from bumped
 returning seq`;
 
 const SELECT_BALLS = `
-select b.*, c.text as commentary
+select b.*, c.text as commentary, c.source as commentary_source
 from balls b left join commentary c on c.match_id = b.match_id and c.seq = b.seq`;
 
 export class Store {
@@ -164,6 +175,16 @@ export class Store {
     };
     const { rows } = await this.pool.query<{ seq: number }>(query);
     return rows[0]?.seq ?? null;
+  }
+
+  /** Saves a ball's line of commentary. The first one saved wins. */
+  async addCommentary(matchId: string, line: CommentaryLine): Promise<void> {
+    const { seq, text, source, provider, latencyMs } = line;
+    await this.pool.query(
+      `insert into commentary (match_id, seq, text, source, provider, latency_ms)
+       values ($1, $2, $3, $4, $5, $6) on conflict do nothing`,
+      [matchId, seq, text, source, provider, latencyMs],
+    );
   }
 
   /** Balls after `since`, oldest first. */
