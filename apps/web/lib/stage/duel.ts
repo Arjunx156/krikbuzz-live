@@ -45,20 +45,22 @@ const CARRIES_ON = 1.1;
 function placed({ width, height, ledge }: Poster) {
   const wide = width > height;
   const scale = (height * (wide ? 0.54 : 0.31)) / 1.8;
-  // he lets go far enough back to pull up on his own side of the line
-  const stops = { x: width * (wide ? 0.6 : 0.56), y: wide ? height * 0.93 : ledge };
+  // on a phone he is further away, so he is a little smaller
+  const farScale = wide ? scale : scale * 0.9;
   return {
     batter: { x: width * (wide ? 0.31 : 0.3), y: height * (wide ? 0.93 : 0.9) },
-    bowler: { x: stops.x + CARRIES_ON * scale, y: stops.y },
+    // he lets go far enough back to pull up on his own side of the line
+    bowler: { x: width * 0.6 + CARRIES_ON * farScale, y: wide ? height * 0.93 : ledge },
     scale,
+    farScale,
   };
 }
 
 export function drawDuel(pen: Pen, poster: Poster, shot: Plan, t: number, gap: number): void {
   pen.clearRect(0, 0, poster.width, poster.height);
-  const { batter, bowler, scale } = placed(poster);
+  const { batter, bowler, scale, farScale } = placed(poster);
   const near = fromTheSide(BATTER_Z, batter, scale);
-  const far = fromTheSide(CREASE_Z, bowler, scale);
+  const far = fromTheSide(CREASE_Z, bowler, farScale);
   const scene = sceneTime(shot, t);
 
   drawShadow(pen, near.see([0, 0, BATTER_Z]), scale, poster.batting.shade);
