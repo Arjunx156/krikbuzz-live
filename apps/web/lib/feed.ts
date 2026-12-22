@@ -40,6 +40,11 @@ export function buildFeed(balls: Ball[]): FeedRow[] {
       overStart = i;
       runs = wickets = 0;
     }
+    // an admin can start a new match before the old one has finished
+    if (previous && previous.instance !== ball.instance && !inningsIsOver(previous.score)) {
+      const text = 'Match stopped early';
+      rows.push({ kind: 'result', key: `${previous.seq}-stopped`, ball: previous, text });
+    }
     runs += totalRuns(ball);
     wickets += ball.wicket ? 1 : 0;
     rows.push({ kind: 'ball', key: `${ball.seq}`, ball });

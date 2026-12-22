@@ -36,6 +36,17 @@ describe('buildFeed', () => {
     expect(rows[0]).toMatchObject({ kind: 'result', text: 'PAN won by 10 wickets' });
     expect(rows.find((row) => row.kind === 'innings')).toMatchObject({ target: 5 });
   });
+
+  it('says so when a match is stopped before the end', () => {
+    const stopped = innings([dot, runs(4)]);
+    const next = innings([dot], { firstSeq: 3, instance: 2 });
+    const rows = buildFeed([...stopped, ...next]);
+    expect(rows[1]).toMatchObject({
+      kind: 'result',
+      text: 'Match stopped early',
+      ball: { seq: 2 },
+    });
+  });
 });
 
 it('finds the current over, extras included', () => {
