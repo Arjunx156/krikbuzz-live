@@ -1,0 +1,160 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import Fastify from 'fastify';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { jsonIn, Llm, Provider, type LlmRequest, type ProviderConfig } from '../src/ai/llm';
+
+interface Canned {
+  status?: number;
+  headers?: Record<string, string>;
+  text?: string;
+  delayMs?: number;
+}
+
+/** A small HTTP server that answers like Groq and Gemini do. */
+class FakeProvider {
+  readonly bodies: { model: string }[] = [];
+  readonly keys: (string | undefined)[] = [];
+  next: Canned[] = [];
+  private readonly http: Server = createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+    request.on('end', () => {
+      this.bodies.push(JSON.parse(body) as { model: string });
+      this.keys.push(request.headers.authorization);
+      const { status = 200, headers = {}, text = 'hi', delayMs = 0 } = this.next.shift() ?? {};
+      setTimeout(() => {
+        response.writeHead(status, { 'content-type': 'application/json', ...headers });
+        response.end(JSON.stringify({ choices: [{ message: { content: text } }] }));
+      }, delayMs);
+    });
+  });
+
+  async start(): Promise<string> {
+    await new Promise<void>((resolve) => this.http.listen(0, '127.0.0.1', resolve));
+    return `http://127.0.0.1:${(this.http.address() as AddressInfo).port}`;
+  }
+
+  stop(): void {
+    this.http.closeAllConnections();
+    this.http.close();
+  }
+}
+
+const request = (purpose: LlmRequest['purpose'], timeoutMs = 1_000): LlmRequest => ({
+  purpose,
+  messages: [{ role: 'user', content: 'hello' }],
+  temperature: 0,
+  timeoutMs,
+});
+
+let groq: FakeProvider;
+let gemini: FakeProvider;
+let make: (limits?: Partial<ProviderConfig>) => Llm;
+
+beforeEach(async () => {
+  groq = new FakeProvider();
+  gemini = new FakeProvider();
+  const urls = { groq: await groq.start(), gemini: await gemini.start() };
+  make = (limits = {}) => {
+    const provider = (name: 'groq' | 'gemini') =>
+      new Provider({
+        name,
+        url: urls[name],
+        key: `${name}-key`,
+        model: `${name}-model`,
+        perMinute: 10,
+        perDay: 100,
+        ...limits,
+      });
+    return new Llm([provider('groq'), provider('gemini')], Fastify({ logger: false }).log);
+  };
+});
+afterEach(() => {
+  groq.stop();
+  gemini.stop();
+});
+
+describe('choosing a provider', () => {
+  it('sends people to Groq and commentary to Gemini', async () => {
+    const llm = make();
+    expect((await llm.complete(request('ask')))!.provider).toBe('groq');
+    expect((await llm.complete(request('commentary')))!.provider).toBe('gemini');
+    expect(groq.keys).toEqual(['Bearer groq-key']);
+    expect(gemini.bodies[0]!.model).toBe('gemini-model');
+  });
+
+  it('moves on to the other one when the first says it is busy', async () => {
+    const llm = make();
+    groq.next = [{ status: 429, headers: { 'retry-after': '30' } }];
+    expect((await llm.complete(request('ask')))!.provider).toBe('gemini');
+    // and leaves Groq alone for as long as it asked
+    await llm.complete(request('ask'));
+    expect(groq.bodies).toHaveLength(1);
+    const [first] = llm.providers;
+    expect(first!.rateLimited).toBe(1);
+    expect(first!.hasRoom('ask', Date.now() + 29_000)).toBe(false);
+    expect(first!.hasRoom('ask', Date.now() + 31_000)).toBe(true);
+  });
+
+  it('stops trusting a provider that keeps failing', async () => {
+    const [provider] = make().providers;
+    groq.next = Array.from({ length: 3 }, () => ({ status: 500 }));
+    for (let i = 0; i < 3; i++) await provider!.call(request('ask'), 500).catch(() => {});
+    expect(provider!.hasRoom('ask', Date.now() + 20_000)).toBe(false);
+    expect(provider!.hasRoom('ask', Date.now() + 31_000)).toBe(true);
+  });
+});
+
+describe('when nobody can answer', () => {
+  it('returns null instead of throwing', async () => {
+    groq.next = [{ status: 500 }];
+    gemini.next = [{ status: 401 }];
+    expect(await make().complete(request('ask'))).toBeNull();
+  });
+
+  it('gives up on time, however slow the provider is', async () => {
+    groq.next = [{ delayMs: 2_000 }];
+    const startedAt = Date.now();
+    expect(await make().complete(request('moderation', 300))).toBeNull();
+    expect(Date.now() - startedAt).toBeLessThan(900);
+  });
+});
+
+describe('budgets', () => {
+  it('stops itself before the provider would', async () => {
+    const llm = make({ perMinute: 2 });
+    for (let i = 0; i < 4; i++) expect(await llm.complete(request('ask'))).not.toBeNull();
+    expect(await llm.complete(request('ask'))).toBeNull();
+    expect([groq.bodies.length, gemini.bodies.length]).toEqual([2, 2]);
+  });
+
+  it('keeps some calls back from commentary, for people', async () => {
+    const llm = make({ perMinute: 10 });
+    for (let i = 0; i < 14; i++) await llm.complete(request('commentary'));
+    expect(llm.canTry('commentary')).toBe(false);
+    expect(llm.canTry('ask')).toBe(true);
+  });
+
+  it('gets the calls back as the minute and the day pass', async () => {
+    const [provider] = make({ perMinute: 1, perDay: 2 }).providers;
+    await provider!.call(request('ask'), 500);
+    expect(provider!.hasRoom('ask')).toBe(false);
+    expect(provider!.hasRoom('ask', Date.now() + 61_000)).toBe(true);
+    await provider!.call(request('ask'), 500);
+    expect(provider!.hasRoom('ask', Date.now() + 61_000)).toBe(false);
+    expect(provider!.hasRoom('ask', Date.now() + 25 * 60 * 60_000)).toBe(true);
+  });
+});
+
+describe('jsonIn', () => {
+  it.each([
+    ['{"allow": true}', { allow: true }],
+    ['```json\n[{"id": 1}]\n```', [{ id: 1 }]],
+    ['Sure, here it is: {"a": [1, 2]} Hope that helps', { a: [1, 2] }],
+    ['no json here', null],
+    ['{"cut": "off', null],
+  ])('reads %j', (text, expected) => {
+    expect(jsonIn(text)).toEqual(expected);
+  });
+});

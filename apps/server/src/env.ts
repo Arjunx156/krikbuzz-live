@@ -16,13 +16,26 @@ const schema = z.object({
   SIM_AUTOSTART: z.stringbool().default(true),
   RING_BUFFER_SIZE: z.coerce.number().int().min(300).default(600),
   RETAIN_INSTANCES: z.coerce.number().int().min(2).default(50),
+  // both keys are optional: without them the app answers from its own code and phrases
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_MODEL: z.string().default('openai/gpt-oss-20b'),
+  GROQ_RPM: z.coerce.number().int().min(1).default(10),
+  GROQ_RPD: z.coerce.number().int().min(1).default(100),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+  GEMINI_RPM: z.coerce.number().int().min(1).default(10),
+  GEMINI_RPD: z.coerce.number().int().min(1).default(500),
 });
 
 export type Env = z.infer<typeof schema>;
 
-/** Reads and checks the environment. Names bad variables but never prints their values. */
+/**
+ * Reads and checks the environment. Names bad variables but never prints their values.
+ * A variable left empty, as in .env.example, counts as not set.
+ */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = schema.safeParse(source);
+  const filled = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
+  const parsed = schema.safeParse(filled);
   if (parsed.success) return parsed.data;
   const problems = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`);
   throw new Error(`Bad environment, see .env.example:\n${problems.join('\n')}`);

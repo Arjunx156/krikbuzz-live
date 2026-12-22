@@ -33,6 +33,11 @@ services:
         sync: false
       - key: CORS_ORIGINS
         value: http://localhost:3000 # add the Vercel address when the web client is live
+      # free keys for commentary, Ask and chat moderation; the app also runs without them
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
       # the two test logins; the passwords are readable in Render's Environment tab
       - key: ADMIN_EMAIL
         value: admin@example.com
