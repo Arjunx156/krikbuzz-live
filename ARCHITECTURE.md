@@ -1,10 +1,14 @@
 # Architecture
 
-One Node process does the live work: it bowls the match, stores every ball in Postgres, and sends it to every fan over a plain WebSocket. This page covers what exists today. Predictions, chat, AI and the web client are added here as they land.
+One Node process does the live work: it bowls the match, stores every ball in Postgres, and sends it to every fan over a plain WebSocket. The web client is a separate Next.js app that draws the match from those balls. This page covers what exists today. Predictions, chat and AI are added here as they land.
 
 ```mermaid
 flowchart LR
-  fan[Fan's browser or a test client]
+  subgraph web[Web client, Next.js]
+    socket[MatchSocket]
+    store[Match store]
+    stage[Stage: draws each ball]
+  end
   subgraph server[Node server, Render Singapore]
     rest[Fastify REST]
     hub[WebSocket hub]
@@ -12,8 +16,9 @@ flowchart LR
     engine[Cricket engine]
   end
   db[(Supabase Postgres, Singapore)]
-  fan -->|"/api"| rest
-  fan <-->|"/ws"| hub
+  socket -->|"/api"| rest
+  socket <-->|"/ws"| hub
+  socket --> store --> stage
   sim --> engine
   sim -->|"1. store"| db
   sim -->|"2. publish"| hub
@@ -62,6 +67,14 @@ sequenceDiagram
 ```
 
 Joining before reading is what closes the gap. Skipping any `seq` already sent is what stops repeats. `hub.race.test.ts` breaks if either is removed.
+
+## Drawing a ball
+
+The client gets data, not video. `plan(ball)` turns one ball into a storyboard: where it pitches, which stroke is played, where the ball goes and what the umpire signals. Every frame is then a function of that plan and the time since the ball left the hand. That is why a replay is exact: it is the same call with the clock wound back.
+
+Two canvases sit behind and in front of the score, which stays ordinary text so that it can be read aloud, selected and found. React decides what to play and never runs per frame. The score loads first and the drawing code right after it, so on a slow phone the number is never the thing you wait for.
+
+If a fan asks for less motion, or stops the animation in the menu, each ball becomes one still picture.
 
 ## Data model
 
@@ -121,5 +134,7 @@ The code is also sent in the `closing` message, because Render's proxy does not 
 **Old matches are deleted.** At 2.5 s a ball, that is about 34,000 rows a day. The newest 50 instances are kept, a little over eight hours of play.
 
 **Supabase, not Neon.** Neon's free plan allows 400 hours of compute a month, and a match that never stops needs 744. Supabase's docs list no hourly cap on its free database. It is used as plain Postgres: its web API sees nothing, because every table has row level security and no policies.
+
+**Drawn by code, not images or a game engine.** The players, ground and crowd are canvas drawing written for this project, with no picture files to download. It is more code to maintain, and in return any ball can be shown from its data alone.
 
 **A token in the response, not a cookie.** The contract asks for Bearer tokens. The role inside the token is only a hint for the client: admin routes check the database.

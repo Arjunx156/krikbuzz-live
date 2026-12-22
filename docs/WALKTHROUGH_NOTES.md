@@ -75,14 +75,44 @@ What broke, why, and how it was fixed. Newest last.
 - **Symptom.** Found by watching real deploys as a fan. No ball is lost or repeated and the match itself never pauses, but the fan sees nothing for 12 to 13 s, then reconnects and gets the missed balls at once.
 - **Two fixes that did not help.** Cutting every connection one second into the shutdown (12.9 s), and the `closing` message from the entry above (12.3 s). Both work when tested without the proxy.
 - **Best explanation so far.** Once the new server is live, Render passes on nothing more from the old one, but keeps the fan's connection open for about 10 s. Nothing the old server sends can help then.
-- **Next.** The web client treats 6 s of silence as a lost connection and reconnects. The server sends something at least every 2.5 s, so silence always means trouble. This also covers the stalled connection in entry 8. Until then, do not deploy while it is being judged.
+- **Next.** The web client treats 6 s of silence as a lost connection and reconnects (`390bfc7`). The server sends something at least every 2.5 s, so silence always means trouble. This also covers the stalled connection in entry 8. It still has to be proved against a real deploy, so do not deploy while it is being judged.
+
+### 11. The poster turned into an empty ground (Dec 22, `43da6d4`)
+
+- **Symptom.** Opening a match slides the home poster into the match page. The new page arrived with no players and no live score, and both popped in after the slide.
+- **Cause.** React holds normal effects back until a view transition has finished. The drawing and the socket were both started from effects, so they started late.
+- **Fix.** Start both in layout effects, which run before the browser takes the picture of the new page.
+- **Where.** `Play.tsx` and `apps/web/lib/match.tsx`.
+
+### 12. The player on the login page kept growing (Dec 23, `b80ef50`)
+
+- **Symptom.** On phones the login page got taller by itself, forever.
+- **Cause.** A loop. A canvas has a natural size, which is the size it was last drawn at. The page row stretched to that size, and the code then redrew the canvas to fit the row. On phones it draws two dots for every pixel of layout, so each round came out bigger than the last.
+- **Fix.** The canvas sits inside a plain box and is taken out of the layout. The box sets the size and the canvas only follows.
+- **Where.** `Ticket.tsx`, and `.ticket-player` in `globals.css`.
+
+### 13. The score waited for the drawing code (Dec 23, `7e761cf`)
+
+- **Symptom.** Better players made the match page heavier: 192 KB of JavaScript, up from 178.6 KB, all of it loaded before the score came alive.
+- **Cause.** The words and the drawing were one component, so they loaded together.
+- **Fix.** They are now two. The words load first and the drawing right after. The home page loads the drawing ahead of time, so a match opened from there still has its players in the first picture. The page is back to 178.3 KB.
+- **Where.** `Stage.tsx`, `Play.tsx` and `LazyPlay.tsx`.
+
+### 14. A lost chase still said "PAN need 4 off 0" (Dec 23, `2a570d9`)
+
+- **Symptom.** Seen while watching a recording. The match was over and the panel was still asking for runs.
+- **Cause.** The panel did the subtraction and never asked whether the innings had ended. It only shows for 2.5 s, until the next match starts, so nobody had caught it live.
+- **Fix.** `closing()` gives the words for a finished innings: what the other side needs, or who won. It uses the same `inningsIsOver()` and `describeResult()` as the server.
+- **Where.** `apps/web/lib/feed.ts`, tested in `apps/web/test/feed.test.ts`.
 
 ## Where the answers live
 
-| Question                                               | Open this                                                                      |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| How does a reconnecting fan get missed balls?          | `join()` in `apps/server/src/realtime/hub.ts`                                  |
-| What breaks first at 100,000 fans?                     | `docs/SCALING.md`                                                              |
-| How does the simulator keep time and survive failures? | `beat()`, `tick()` and `persist()` in `apps/server/src/sim/runner.ts`          |
-| How is the score kept correct?                         | `apply()` in `apps/server/src/sim/engine.ts`, `packages/shared/src/cricket.ts` |
-| Where are roles enforced?                              | `apps/server/src/auth/guard.ts`                                                |
+| Question                                               | Open this                                                                       |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| How does a reconnecting fan get missed balls?          | `join()` in `apps/server/src/realtime/hub.ts`                                   |
+| What breaks first at 100,000 fans?                     | `docs/SCALING.md`                                                               |
+| How does the simulator keep time and survive failures? | `beat()`, `tick()` and `persist()` in `apps/server/src/sim/runner.ts`           |
+| How is the score kept correct?                         | `apply()` in `apps/server/src/sim/engine.ts`, `packages/shared/src/cricket.ts`  |
+| Where are roles enforced?                              | `apps/server/src/auth/guard.ts`                                                 |
+| How does the client come back after a drop?            | `MatchSocket` in `apps/web/lib/ws.ts`                                           |
+| How does a ball become a picture?                      | `plan()` in `apps/web/lib/stage/delivery.ts`, then `StagePlayer` in `player.ts` |
