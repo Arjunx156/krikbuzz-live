@@ -3,6 +3,7 @@
 import type { MatchSummary } from '@krikbuzz/shared';
 import { useEffect, useRef } from 'react';
 import { getBalls } from '@/lib/api';
+import { loadPlay } from '@/components/match/LazyPlay';
 import { useStill } from '@/lib/prefs';
 import { plan, type Plan } from '@/lib/stage/delivery';
 import { drawDuel, POSTER_STILL_AT } from '@/lib/stage/duel';
@@ -72,7 +73,9 @@ export function Duel({ match, bowling }: { match: MatchSummary; bowling: string 
         draw(start);
       })
       // the poster still works as a poster without its players
-      .catch(() => undefined);
+      .catch(() => undefined)
+      // whoever is looking at a poster is one tap from the match
+      .finally(() => void loadPlay());
 
     return () => {
       cancelAnimationFrame(frame);

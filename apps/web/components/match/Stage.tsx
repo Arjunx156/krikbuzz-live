@@ -1,19 +1,19 @@
 'use client';
 
 import type { Ball } from '@krikbuzz/shared';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Brand } from '@/components/Brand';
 import { FitText } from '@/components/FitText';
 import { Menu } from '@/components/Menu';
 import { ScoreShift } from '@/components/StageShift';
-import { useMatch, useOnBall } from '@/lib/match';
+import { useMatch } from '@/lib/match';
 import { useStill } from '@/lib/prefs';
 import type { Plan } from '@/lib/stage/delivery';
-import { StagePlayer } from '@/lib/stage/player';
 import { scorelineOf } from '@/lib/store';
-import { coloursOf, worldOf } from '@/lib/teams';
+import { worldOf } from '@/lib/teams';
 import { ConnectionButton } from './Connection';
+import { LazyPlay } from './LazyPlay';
 import { Strap } from './Strap';
 
 const SHOUTS = { four: 'FOUR', six: 'SIX', out: 'OUT', wide: 'WIDE', noball: 'NO BALL' };
@@ -24,8 +24,8 @@ export interface Sides {
 }
 
 /**
- * The match, played in front of you. Two canvases with the score standing between them: the crowd
- * and outfield behind it, the players in front of it.
+ * The match, played in front of you, with the score standing between the crowd and the players.
+ * The words are here and come from the server. The drawing is in Play and follows them.
  */
 export function Stage(props: {
   matchId: string;
@@ -37,53 +37,11 @@ export function Stage(props: {
   onReplayEnd: () => void;
 }) {
   const { matchId, sides, hidden, replay, onReplayEnd } = props;
-  const frame = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLCanvasElement>(null);
-  const front = useRef<HTMLCanvasElement>(null);
-  const player = useRef<StagePlayer>(null);
   const [call, setCall] = useState<Plan | null>(null);
   const still = useStill();
-  const viewers = useMatch((state) => state.viewers);
   const line = useMatch(useShallow(scorelineOf));
   // the score is simply there when the page opens; digits that change after that slam in
   const playing = useMatch((state) => state.animate);
-
-  // Layout effects, because React holds ordinary ones back until the page shift is over. The
-  // first picture has to be on the canvas before the poster starts to wipe away.
-  useLayoutEffect(() => {
-    const stage = new StagePlayer(back.current!, front.current!, setCall);
-    player.current = stage;
-    return () => stage.stop();
-  }, []);
-
-  useLayoutEffect(() => {
-    player.current?.setTeams(coloursOf(sides.batting), coloursOf(sides.bowling));
-  }, [sides]);
-  useLayoutEffect(() => player.current?.setStill(still), [still]);
-  // it has no size until here, so everything above costs nothing and this draws the one picture
-  useLayoutEffect(() => {
-    const box = frame.current!;
-    const fill = () => player.current?.resize(box.clientWidth, box.clientHeight);
-    fill();
-    const resize = new ResizeObserver(fill);
-    resize.observe(box);
-    return () => resize.disconnect();
-  }, []);
-  useEffect(() => {
-    if (player.current) player.current.fans = viewers ?? 0;
-  }, [viewers]);
-  useLayoutEffect(() => {
-    if (hidden) player.current?.stop();
-    else player.current?.start();
-  }, [hidden]);
-
-  const endReplay = useEffectEvent(onReplayEnd);
-  useEffect(() => {
-    if (replay) player.current?.replay(replay, () => endReplay());
-    else player.current?.stopReplay();
-  }, [replay]);
-
-  useOnBall((ball) => player.current?.bowl(ball));
 
   const score = line ? `${line.score.runs}/${line.score.wickets}` : null;
   const shout = call?.call ? SHOUTS[call.call] : null;
@@ -92,11 +50,16 @@ export function Stage(props: {
 
   return (
     <div
-      ref={frame}
       className="stage bg-field text-on"
       style={flooded ? worldOf(sides.bowling, sides.batting) : undefined}
     >
-      <canvas ref={back} aria-hidden className="absolute inset-0 size-full" />
+      <LazyPlay
+        sides={sides}
+        hidden={hidden}
+        replay={replay}
+        onReplayEnd={onReplayEnd}
+        onCall={setCall}
+      />
 
       <div className="stage-top">
         <Brand />
@@ -130,8 +93,6 @@ export function Stage(props: {
           </div>
         </ScoreShift>
       </div>
-
-      <canvas ref={front} aria-hidden className="absolute inset-0 size-full" />
 
       <Strap replay={replay} onLive={onReplayEnd} called={shout !== null} />
     </div>
