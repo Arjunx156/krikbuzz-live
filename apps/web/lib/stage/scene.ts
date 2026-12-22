@@ -27,6 +27,7 @@ import {
   signalOf,
   STANCE,
 } from './poses';
+import { umpireKit } from './umpire';
 
 export interface Moment {
   /** The delivery on screen, or null before the first one arrives. */
@@ -358,7 +359,7 @@ function drawUmpire(pen: Pen, { width, height, batting: home }: Picture, shot: P
     pose: signalOf(shot.call!, since),
     at: [0, (up - 1) * 1.6, 0],
     faces: -1,
-    kit: { shirt: home.sheet, trousers: home.ink, skin: SKIN[2]!, top: home.ink, hat: true },
+    kit: umpireKit(home),
   });
 }
 

@@ -65,8 +65,49 @@ export const login = (body: { email: string; password: string }) =>
 export const signup = (body: { name: string; email: string; password: string }) =>
   api<Session>('/api/auth/signup', { method: 'POST', body });
 
+export interface SimState {
+  status: 'live' | 'completed';
+  instance: number;
+  innings: 1 | 2;
+  lastSeq: number;
+  ballMs: number;
+  paused: boolean;
+  lastBallAgoMs: number | null;
+}
+
+interface Percentiles {
+  p50: number | null;
+  p95: number | null;
+}
+
+/** What `GET /api/status` answers. */
+export interface ServerStatus {
+  uptimeS: number;
+  region: string;
+  nodeVersion: string;
+  commit: string;
+  memoryMb: number;
+  sim: SimState;
+  ws: {
+    connected: number;
+    peak: number;
+    replaysServed: number;
+    replayBallsServed: number;
+    slowConsumerCloses: number;
+  };
+  latency: { broadcastLoopMs: Percentiles; tickToSendMs: Percentiles };
+  db: {
+    insertMs: Percentiles;
+    persistFailures: number;
+    writeConflicts: number;
+    tickOverruns: number;
+  };
+}
+
+export const getStatus = () => api<ServerStatus>('/api/status');
+
 export const simulate = (matchId: string, action: SimulateBody, token: string) =>
-  api<{ ok: true; state: Record<string, unknown> }>(`/api/matches/${matchId}/simulate`, {
+  api<{ ok: true; state: SimState }>(`/api/matches/${matchId}/simulate`, {
     method: 'POST',
     body: action,
     token,

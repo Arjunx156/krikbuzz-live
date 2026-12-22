@@ -515,6 +515,111 @@
   }
 }
 
+/* ---- login and sign-up: a ticket with a stub ---- */
+.ticket {
+  display: grid;
+  min-height: 100svh;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+}
+.ticket-stub {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 1.75rem;
+  align-content: space-between;
+  justify-items: start;
+  min-height: 34svh;
+  padding: 0.25rem 1rem 2rem;
+  transform-origin: 0 0;
+  transition: transform 460ms var(--in);
+}
+/* the perforation between the two halves */
+.ticket-stub::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -5px;
+  height: 10px;
+  background: radial-gradient(circle, var(--shade) 4px, transparent 4.5px) 50% / 18px 10px;
+}
+.ticket-stub > div {
+  width: 100%;
+}
+.ticket-form {
+  padding: 2.25rem 1rem 3rem;
+}
+.ticket[data-torn='true'] .ticket-stub {
+  transform: translate(-12%, -115%) rotate(-9deg);
+}
+@media (min-width: 900px) {
+  .ticket {
+    grid-template: 1fr / 1.35fr minmax(26rem, 1fr);
+  }
+  .ticket-stub {
+    padding: 0.5rem 2.5rem 2.75rem 1.5rem;
+  }
+  .ticket-stub::after {
+    inset: 0 -5px 0 auto;
+    width: 10px;
+    height: auto;
+    background: radial-gradient(circle, var(--shade) 4px, transparent 4.5px) 50% / 10px 18px;
+  }
+  .ticket-form {
+    display: grid;
+    align-content: center;
+    padding: 3rem;
+  }
+  .ticket[data-torn='true'] .ticket-stub {
+    transform: translate(-110%, 6%) rotate(-9deg);
+  }
+}
+.field {
+  display: block;
+  width: 100%;
+  min-height: 3.25rem;
+  margin-top: 0.4rem;
+  padding: 0 0.9rem;
+  border-bottom: 4px solid var(--ink);
+  background: var(--tint);
+  font-size: 1.2rem;
+}
+.field[aria-invalid='true'] {
+  border-color: var(--pop);
+}
+
+/* ---- a page that isn't there ---- */
+.dropped .fit-letter:nth-child(3) {
+  overflow: visible;
+}
+.dropped .fit-letter:nth-child(3) > span {
+  animation: drop 1500ms 500ms both;
+}
+@keyframes drop {
+  0% {
+    transform: none;
+    animation-timing-function: var(--in);
+  }
+  38% {
+    transform: translateY(30svh) rotate(24deg) scaleY(0.82);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  58% {
+    transform: translateY(17svh) rotate(58deg);
+    animation-timing-function: var(--in);
+  }
+  78% {
+    transform: translateY(30svh) rotate(84deg) scaleY(0.94);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  88% {
+    transform: translateY(27svh) rotate(92deg);
+    animation-timing-function: var(--in);
+  }
+  100% {
+    transform: translateY(30svh) rotate(100deg);
+  }
+}
+
 /* ---- match page ---- */
 .match-stage {
   position: sticky;

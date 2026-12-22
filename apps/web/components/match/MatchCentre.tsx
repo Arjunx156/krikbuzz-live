@@ -8,7 +8,8 @@ import { StageShift } from '@/components/StageShift';
 import { MatchProvider, useMatch } from '@/lib/match';
 import { useStill } from '@/lib/prefs';
 import { scorelineOf } from '@/lib/store';
-import { coloursOf, worldOf } from '@/lib/teams';
+import { worldOf } from '@/lib/teams';
+import { usePageColour } from '@/lib/usePageColour';
 import { Announcer } from './Announcer';
 import { BallLog } from './BallLog';
 import { Chase } from './Chase';
@@ -48,13 +49,7 @@ function useSides() {
     return () => clearTimeout(timer);
   }, [batting, bowling, sides, still]);
 
-  // the browser's own bars and the page behind the page join in
-  useEffect(() => {
-    const { field } = coloursOf(sides.batting);
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', field);
-    document.documentElement.style.backgroundColor = field;
-  }, [sides]);
-
+  usePageColour(sides.batting);
   return sides;
 }
 

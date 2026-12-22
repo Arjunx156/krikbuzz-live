@@ -5,10 +5,13 @@ import { Brand } from '@/components/Brand';
 import { Menu } from '@/components/Menu';
 import { getMatches } from '@/lib/api';
 import { useLatest } from '@/lib/useLatest';
+import { usePageColour } from '@/lib/usePageColour';
 import { Poster } from './Poster';
 
 export function Posters({ first }: { first: MatchSummary[] | null }) {
   const { data: matches, failed } = useLatest(() => getMatches(), 3_000, first);
+
+  usePageColour(matches?.[0]?.battingTeam ?? 'HAW');
 
   if (!matches || matches.length === 0) {
     return (
