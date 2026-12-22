@@ -4,8 +4,10 @@ import { plural } from '@krikbuzz/shared';
 import type { ReactNode } from 'react';
 import { Brand } from '@/components/Brand';
 import { Footer } from '@/components/Footer';
+import { Ground } from '@/components/Ground';
 import { Menu } from '@/components/Menu';
 import { getStatus, type ServerStatus } from '@/lib/api';
+import { worldOf } from '@/lib/teams';
 import { duration } from '@/lib/time';
 import { useLatest } from '@/lib/useLatest';
 
@@ -32,22 +34,23 @@ export function StatusBoard({ first }: { first: ServerStatus | null }) {
   const { data: status, failed } = useLatest(() => getStatus(), 2_000, first);
   const { word, line } = stateOf(status, failed);
   return (
-    <>
+    <div className="world" style={worldOf('HAW', 'PAN')}>
+      <Ground />
       {/* a full screen tall, so numbers that arrive late never push the footer around */}
       <main className="wrap min-h-svh">
         <div className="flex min-h-14 items-center justify-between lg:min-h-18">
           <Brand />
           <Menu />
         </div>
-        <h1 className="mt-8 text-lg font-bold lg:mt-14">Server status</h1>
-        <div role="status">
-          <p className="mt-2 title text-6xl lg:text-8xl">{word}</p>
-          <p className="mt-4 text-lg text-soft tabular-nums">{line}</p>
+        <h1 className="mt-6 text-center text-lg font-bold lg:mt-4 lg:text-xl">Server status</h1>
+        <div role="status" className="text-center">
+          <p className="mt-3 score text-[min(7rem,22vw)] lg:text-[11rem]">{word}</p>
+          <p className="mt-8 text-lg tabular-nums lg:mt-12 lg:text-xl">{line}</p>
         </div>
         {status && <Numbers status={status} />}
       </main>
       <Footer />
-    </>
+    </div>
   );
 }
 
@@ -55,16 +58,17 @@ function Numbers({ status }: { status: ServerStatus }) {
   const { ws, latency, db, sim, ai, chat } = status;
   const spent = Math.round(latency.tickToSendMs.p95 ?? 0);
   return (
-    <div className="mt-10 grid gap-4 lg:mt-14 lg:grid-cols-12">
+    <div className="mt-10 grid gap-4 lg:grid-cols-12">
       <section
         aria-labelledby="second"
-        className="arena on-field rounded-2xl p-6 lg:col-span-7 lg:p-9"
+        className="photo rounded-2xl p-6 max-lg:[--at:62%] lg:col-span-7 lg:p-9"
+        data-kind="six"
       >
         <h2 id="second" className="title text-2xl lg:text-3xl">
           What we do with one second
         </h2>
-        <p className="mt-6 num text-8xl lg:text-9xl">{spent} ms</p>
-        <p className="mt-5 max-w-[46ch] text-lg">
+        <p className="mt-6 score text-8xl text-accent lg:text-9xl">{spent} ms</p>
+        <p className="mt-5 max-w-[38ch] text-lg">
           A ball has 1000 ms to reach every fan. This is how much the server uses, for 95 of every
           100 balls. The rest is left for the network.
         </p>
@@ -73,9 +77,9 @@ function Numbers({ status }: { status: ServerStatus }) {
         <h2 id="fans" className="title text-2xl lg:text-3xl">
           Watching now
         </h2>
-        <p className="mt-6 num text-8xl lg:text-9xl">{count(ws.connected)}</p>
+        <p className="mt-6 score text-8xl lg:text-9xl">{count(ws.connected)}</p>
         <p className="mt-5 text-lg text-soft">
-          The most at once was {ws.peak}. People whose connection dropped have been sent
+          The most at once was {ws.peak}. People whose connection dropped have been sent{' '}
           {plural(ws.replayBallsServed, 'missed ball')} again.
         </p>
       </section>
@@ -124,8 +128,8 @@ const ms = (value: number | null) => (value === null ? 'No data yet' : `${value.
 const count = (value: number) => value.toLocaleString('en-IN');
 
 const List = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section aria-label={title} className="mt-4 lg:col-span-6 lg:pr-8">
-    <h2 className="mb-2 text-lg font-bold">{title}</h2>
+  <section aria-label={title} className="panel-box p-5 lg:col-span-6 lg:p-7">
+    <h2 className="mb-2 text-xl font-bold">{title}</h2>
     <dl>{children}</dl>
   </section>
 );

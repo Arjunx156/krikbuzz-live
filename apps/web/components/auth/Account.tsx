@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { Brand } from '@/components/Brand';
-import { Crest } from '@/components/Crest';
 import { ApiError, login, signup } from '@/lib/api';
 import { REPO_URL } from '@/lib/config';
 import { safeNext, useSession } from '@/lib/session';
@@ -78,23 +77,21 @@ export function Account({ isNew, next }: { isNew: boolean; next?: string }) {
   const loggedIn = session && !sending;
 
   return (
-    <main className="grid min-h-svh content-start lg:grid-cols-2 lg:content-stretch">
-      <div className="arena on-field" style={worldOf('HAW', 'PAN')}>
-        <div className="flex h-full flex-col px-(--gutter) pb-8 lg:pb-14">
+    <main
+      className="grid min-h-svh content-start lg:grid-cols-[1.25fr_1fr] lg:content-stretch"
+      style={worldOf('PAN')}
+    >
+      <div className="photo" data-kind="six">
+        <div className="flex h-full min-h-72 flex-col px-(--gutter) pb-7 lg:pb-14">
           <div className="flex min-h-14 items-center lg:min-h-18">
             <Brand />
           </div>
-          <div aria-hidden className="mt-6 flex lg:mt-auto">
-            {['HAW', 'PAN', 'DEL', 'SUM'].map((team) => (
-              <Crest key={team} team={team} className="-mr-2 size-16 lg:size-28" />
-            ))}
-          </div>
-          <p className="mt-4 title text-3xl lg:mt-8 lg:max-w-[14ch] lg:text-6xl">
-            Call the next over, chat, and ask the match
+          <p className="mt-auto max-w-[13ch] title text-3xl lg:text-6xl">
+            Call the next over before it starts
           </p>
         </div>
       </div>
-      <div className="px-(--gutter) pt-8 pb-12 lg:self-center lg:pl-20">
+      <div className="px-(--gutter) pt-8 pb-12 lg:self-center lg:pl-16">
         <h1 className="mb-7 title text-3xl lg:text-4xl">{isNew ? 'Sign up' : 'Log in'}</h1>
         {loggedIn ? (
           <div className="grid max-w-md justify-items-start gap-6">
