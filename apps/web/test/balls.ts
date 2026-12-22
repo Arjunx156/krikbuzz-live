@@ -17,10 +17,17 @@ export const bowled = (playerOut = 'Asha'): Delivery => ({
   wicket: { kind: 'bowled', playerOut, fielder: null },
 });
 
+interface Options {
+  firstSeq?: number;
+  instance?: number;
+  number?: 1 | 2;
+  target?: number | null;
+}
+
 /** Turns a list of deliveries into balls with correct scores, the way the server would. */
 export function innings(
   deliveries: Delivery[],
-  { firstSeq = 1, instance = 1, number = 1, target = null as number | null } = {},
+  { firstSeq = 1, instance = 1, number = 1, target = null }: Options = {},
 ): Ball[] {
   let card: ReturnType<typeof emptyScorecard> | null = null;
   let legalBalls = 0;
