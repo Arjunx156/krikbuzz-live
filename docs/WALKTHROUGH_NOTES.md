@@ -140,6 +140,13 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Fix.** The list scrolls to the end whenever its size changes, which includes the moment it is shown. With no list there is nothing to do.
 - **Where.** `Messages()` in `apps/web/components/chat/ChatPanel.tsx`.
 
+### 20. Every page was wider than a tablet (Dec 23)
+
+- **Symptom.** Between 640 and 1308 px wide, every page scrolled sideways. At 768 px it was 540 px too wide. Phones and big laptops were fine, so it did not show in the first photos.
+- **Cause.** The picture behind the top of the page had a 16:9 shape and a minimum height of 736 px. When the minimum height wins, the browser keeps the shape by making the picture wider: 736 x 16 / 9 is 1308.
+- **Fix.** It now has a height, the larger of the two, and no fixed shape. Seven pages were then measured at ten screen sizes, and none is too wide.
+- **Where.** `.ground` in `apps/web/app/globals.css`.
+
 ## Where the answers live
 
 | Question                                               | Open this                                                                                               |
