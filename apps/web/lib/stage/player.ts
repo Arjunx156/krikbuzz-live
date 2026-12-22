@@ -1,13 +1,21 @@
 import type { Ball } from '@krikbuzz/shared';
-import { coloursOf, type TeamColours } from '../teams';
+import { coloursOf } from '../teams';
 import { CONTACT, plan, RUN_UP_MS, type Plan } from './delivery';
-import { drawBack, drawFront, UMPIRE_MS, type Picture } from './scene';
+import { UMPIRE_MS } from './effects';
+import { drawBack } from './ground';
+import type { Moment, Picture } from './picture';
+import { drawFront } from './scene';
 
 const REPLAY_SPEED = 0.5;
 /** A replay starts just before the ball leaves the hand. */
 const REPLAY_FROM = -320;
 /** More would cost battery for no visible gain. */
 const MAX_PIXELS = 2_600_000;
+
+/** A drawing that takes this long leaves a phone little time to answer a tap. */
+const SLOW_MS = 11;
+
+const NOBODY_YET = { batter: '', nonStriker: '', bowler: '' };
 
 interface Showing {
   shot: Plan | null;
@@ -28,6 +36,9 @@ export class StagePlayer {
   private frame = 0;
   private still = false;
   private calling: Plan | null = null;
+  /** How long a drawing takes, averaged, and whether the last frame was left out. */
+  private cost = 0;
+  private skipped = false;
   private readonly pens: [CanvasRenderingContext2D, CanvasRenderingContext2D];
   private picture: Picture = {
     width: 0,
@@ -35,6 +46,8 @@ export class StagePlayer {
     aim: { x: 0.5, y: 0.66 },
     batting: coloursOf(''),
     bowling: coloursOf(''),
+    kits: { batting: coloursOf(''), bowling: coloursOf('') },
+    names: '',
   };
 
   constructor(
@@ -46,8 +59,14 @@ export class StagePlayer {
     this.pens = [back.getContext('2d')!, front.getContext('2d')!];
   }
 
-  setTeams(batting: TeamColours, bowling: TeamColours): void {
-    this.picture = { ...this.picture, batting, bowling };
+  setTeams(batting: string, bowling: string): void {
+    const kits = { batting: coloursOf(batting), bowling: coloursOf(bowling) };
+    this.picture = {
+      ...this.picture,
+      ...kits,
+      kits,
+      names: `${batting} v ${bowling}`,
+    };
     this.redraw();
   }
 
@@ -60,7 +79,7 @@ export class StagePlayer {
     }
     this.pens.forEach((pen) => pen.setTransform(density, 0, 0, density, 0, 0));
     // a wide stage has room for the score on the left, so the pitch moves to the right
-    const aim = { x: width > height * 1.1 ? 0.66 : 0.5, y: 0.66 };
+    const aim = { x: width > height * 1.1 ? 0.62 : 0.5, y: 0.66 };
     this.picture = { ...this.picture, width, height, aim };
     this.redraw();
   }
@@ -105,7 +124,12 @@ export class StagePlayer {
 
   private readonly tick = (now: number): void => {
     this.frame = requestAnimationFrame(this.tick);
-    if (!this.still) this.draw(now);
+    // a slow phone draws every second frame
+    this.skipped = this.cost > SLOW_MS && !this.skipped;
+    if (this.still || this.skipped) return;
+    const before = performance.now();
+    this.draw(now);
+    this.cost += (performance.now() - before - this.cost) * 0.1;
   };
 
   private redraw(): void {
@@ -126,7 +150,14 @@ export class StagePlayer {
       calling?.call === 'out'
         ? { ...this.picture, batting: bowling, bowling: batting }
         : this.picture;
-    const moment = { plan: t < 0 || t >= interval ? null : shot, t, interval, fans: this.fans };
+    const moment: Moment = {
+      plan: t < 0 || t >= interval ? null : shot,
+      t,
+      interval,
+      fans: this.fans,
+      cast: shot?.ball ?? NOBODY_YET,
+      clock: this.still ? 0 : now,
+    };
     drawBack(this.pens[0], picture, moment);
     drawFront(this.pens[1], picture, moment);
   }

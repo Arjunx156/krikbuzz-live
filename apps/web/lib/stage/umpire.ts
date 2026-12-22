@@ -1,14 +1,18 @@
 import type { TeamColours } from '../teams';
 import { Lens } from './camera';
 import { drawPlayer, type Kit } from './figure';
+import { blend } from './light';
 import { signalOf, type Signal } from './poses';
 
 export const umpireKit = ({ sheet, ink }: TeamColours): Kit => ({
   shirt: sheet,
   trousers: ink,
-  skin: '#6f4026',
-  top: ink,
-  hat: true,
+  trim: blend(sheet, ink, 0.2),
+  night: ink,
+  skin: '#7d4a2c',
+  headgear: 'hat',
+  headColour: ink,
+  beard: true,
 });
 
 const WAIST = 1;

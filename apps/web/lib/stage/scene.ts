@@ -1,19 +1,20 @@
 import type { TeamColours } from '../teams';
-import { add, Lens, mix3, type Vec3 } from './camera';
+import { add, Lens, mix3, type Camera, type Vec3 } from './camera';
 import {
   BATTER_Z,
-  CENTRE,
   CONTACT,
-  ROPE,
+  PUSHED_IN,
   RUN_UP_MS,
   STUMPS_Z,
   ballAt,
-  cameraAt,
   sceneTime,
   type Plan,
 } from './delivery';
-import { clamp, easeIn, easeOut, noise, overshoot, progress } from './ease';
-import { drawPlayer, type Kit } from './figure';
+import { drawFocusLines, drawPaper, drawStar, drawUmpire, halftone, IMPACT_MS } from './effects';
+import { clamp, easeOut, progress } from './ease';
+import { drawPlayer, type Kit, type Player } from './figure';
+import { blend, limb, tonesOf } from './light';
+import { circle, fill, lensFor, type Moment, type Pen, type Picture } from './picture';
 import {
   AT_EASE,
   batting,
@@ -24,203 +25,9 @@ import {
   poseAt,
   RELEASE,
   running,
-  signalOf,
   STANCE,
 } from './poses';
-import { umpireKit } from './umpire';
-
-export interface Moment {
-  /** The delivery on screen, or null before the first one arrives. */
-  plan: Plan | null;
-  /** Milliseconds since it left the hand. */
-  t: number;
-  /** Expected gap between deliveries. */
-  interval: number;
-  /** Fans connected right now. One lit dot in the crowd each. */
-  fans: number;
-}
-
-export interface Picture {
-  width: number;
-  height: number;
-  /** Where the camera aims, as a share of the picture. */
-  aim: { x: number; y: number };
-  batting: TeamColours;
-  bowling: TeamColours;
-}
-
-type Pen = CanvasRenderingContext2D;
-
-const RING = 96;
-const circle = (centre: Vec3, radius: number, points = RING): Vec3[] =>
-  Array.from({ length: points }, (_, i) => {
-    const angle = (i / points) * Math.PI * 2;
-    return [centre[0] + Math.sin(angle) * radius, centre[1], centre[2] + Math.cos(angle) * radius];
-  });
-
-function fill(pen: Pen, lens: Lens, shape: readonly Vec3[], colour: string): void {
-  const [first, ...rest] = lens.outline(shape);
-  if (!first) return;
-  pen.fillStyle = colour;
-  pen.beginPath();
-  pen.moveTo(first.x, first.y);
-  rest.forEach(({ x, y }) => pen.lineTo(x, y));
-  pen.fill();
-}
-
-// --- behind the score: sky, crowd and ground ----------------------------------------------------
-
-const ROWS = 60;
-const COLUMNS = 672;
-const ROW_DEPTH = 0.75;
-const ROW_RISE = 0.75;
-const FRONT_ROW = 70;
-/** Metres between neighbouring seats in the front row. */
-const SEAT = (2 * Math.PI * FRONT_ROW) / COLUMNS;
-
-const seatAt = (column: number, row: number, lift = 0): Vec3 => {
-  const angle = (column / COLUMNS) * Math.PI * 2;
-  const back = FRONT_ROW + row * ROW_DEPTH;
-  return [
-    CENTRE[0] + Math.sin(angle) * back,
-    2.7 + row * ROW_RISE + lift,
-    CENTRE[2] + Math.cos(angle) * back,
-  ];
-};
-
-/**
- * The crowd is a halftone: one dot per seat, smaller towards the back. On the wide camera only
- * every third seat is drawn, so the dots never turn to mush or cost too much.
- */
-function drawCrowd(pen: Pen, lens: Lens, picture: Picture, moment: Moment): void {
-  const { width, height, batting: home, bowling: away } = picture;
-  const { plan, t, fans } = moment;
-  const roar = plan?.call === 'six' ? 1 : plan?.call === 'four' || plan?.call === 'out' ? 0.6 : 0;
-  const since = plan && roar > 0 ? t - plan.callAt + 260 : -1;
-  // a wave starts where the shot went and runs both ways round the ground
-  const middle = plan
-    ? (Math.atan2(plan.lands[0], plan.lands[2] - CENTRE[2]) / (Math.PI * 2)) * COLUMNS
-    : 0;
-  const lift = (column: number): number => {
-    if (since < 0) return 0;
-    const gap = Math.abs(column - middle) % COLUMNS;
-    const phase = (since - Math.min(gap, COLUMNS - gap) * 2.4) / 420;
-    return phase > 0 && phase < 1 ? Math.sin(phase * Math.PI) * roar * 2.2 : 0;
-  };
-  const dot = (column: number, row: number, across: number) => {
-    const { x, y, scale, depth } = lens.see(seatAt(column, row, lift(column)));
-    if (depth < 2 || x < -20 || x > width + 20 || y < -20 || y > height) return;
-    const radius = scale * across;
-    pen.moveTo(x + radius, y);
-    pen.arc(x, y, radius, 0, Math.PI * 2);
-  };
-
-  const step = lens.isWide() ? 3 : 1;
-  pen.fillStyle = home.shade;
-  pen.beginPath();
-  for (let column = 0; column < COLUMNS; column += step) {
-    const front = lens.see(seatAt(column, 0));
-    if (front.depth < 2 || front.x < -40 || front.x > width + 40) continue;
-    for (let row = 0; row < ROWS; row += step) {
-      dot(column, row, SEAT * step * (0.46 - 0.3 * (row / ROWS)));
-    }
-  }
-  pen.fill();
-
-  pen.fillStyle = home.pop;
-  pen.beginPath();
-  for (let fan = 0; fan < Math.min(fans, MAX_LIT); fan++) {
-    const [column, row] = seatOf(fan, step);
-    dot(column, row, SEAT * step * 0.46);
-  }
-  pen.fill();
-
-  // the wall below the stand is the fielding side's colour
-  const wall = (y: number) => circle([CENTRE[0], y, CENTRE[2]], 68);
-  strip(pen, lens, wall(0), wall(1.7), away.field);
-}
-
-const MAX_LIT = 400;
-/** Fans fill the seats behind the batter first, because that is where the camera looks. */
-function seatOf(fan: number, step: number): [column: number, row: number] {
-  const spread = 9 + fan * 1.1;
-  const column = Math.round((noise(fan * 7.3) - 0.5) * 2 * spread);
-  const row = Math.floor(noise(fan * 3.1 + 9) * 14);
-  const onGrid = (seat: number) => Math.round(seat / step) * step;
-  return [(onGrid(column) + COLUMNS) % COLUMNS, onGrid(row)];
-}
-
-/**
- * A band between two rings, drawn piece by piece so the part behind the camera drops out. Each
- * piece is outlined in its own colour to hide the join with the next.
- */
-function strip(pen: Pen, lens: Lens, low: Vec3[], high: Vec3[], colour: string): void {
-  pen.strokeStyle = colour;
-  pen.lineWidth = 1.5;
-  low.forEach((a, i) => {
-    const next = (i + 1) % low.length;
-    fill(pen, lens, [a, low[next]!, high[next]!, high[i]!], colour);
-    pen.stroke();
-  });
-}
-
-const MOWN = 9;
-
-export function drawBack(pen: Pen, picture: Picture, moment: Moment): void {
-  const { width, height, batting: home } = picture;
-  const lens = lensFor(picture, moment);
-  pen.fillStyle = home.field;
-  pen.fillRect(0, 0, width, height);
-  drawCrowd(pen, lens, picture, moment);
-
-  // the outfield, mown in bands across the pitch
-  fill(pen, lens, circle([CENTRE[0], 0, CENTRE[2]], 68), home.field);
-  for (let z = CENTRE[2] - 68 + MOWN / 2; z < CENTRE[2] + 66; z += MOWN * 2) {
-    const half = (at: number) => Math.sqrt(Math.max(0, 66 ** 2 - (at - CENTRE[2]) ** 2));
-    const end = z + MOWN;
-    fill(
-      pen,
-      lens,
-      [
-        [-half(z), 0, z],
-        [half(z), 0, z],
-        [half(end), 0, end],
-        [-half(end), 0, end],
-      ],
-      home.shade,
-    );
-  }
-  drawRope(pen, lens, picture, moment);
-}
-
-function drawRope(pen: Pen, lens: Lens, { batting: home }: Picture, { plan, t }: Moment): void {
-  // the rope jumps where a four goes over it
-  const hit = plan?.call === 'four' ? progress(t, plan.callAt - 40, plan.callAt + 420) : 0;
-  pen.strokeStyle = home.on;
-  pen.lineCap = 'round';
-  pen.lineJoin = 'round';
-  const ring = circle([CENTRE[0], 0, CENTRE[2]], ROPE, 160);
-  ring.forEach((a, i) => {
-    const b = ring[(i + 1) % ring.length]!;
-    const kick = (point: Vec3): Vec3 => {
-      if (hit <= 0 || hit >= 1 || !plan) return point;
-      const away = Math.hypot(point[0] - plan.lands[0], point[2] - plan.lands[2]);
-      return add(point, [
-        0,
-        2.6 * Math.exp(-away / 7) * Math.sin(hit * Math.PI * 3) * (1 - hit),
-        0,
-      ]);
-    };
-    const p = lens.see(kick(a));
-    const q = lens.see(kick(b));
-    if (p.depth < 1 || q.depth < 1) return;
-    pen.lineWidth = clamp(p.scale * 0.32, 1.5, 9);
-    pen.beginPath();
-    pen.moveTo(p.x, p.y);
-    pen.lineTo(q.x, q.y);
-    pen.stroke();
-  });
-}
+import { castShadows } from './shadow';
 
 // --- in front of the score: pitch, players and ball ---------------------------------------------
 
@@ -235,132 +42,167 @@ const FIELD: readonly Vec3[] = [
   [44, 0, 30],
   [-30, 0, 50],
 ];
-/** How long the umpire stays in shot. */
-export const UMPIRE_MS = 900;
-const SKIN = ['#8d5532', '#a5673f', '#6f4026', '#b57a4e'];
+const SKIN = ['#8d5532', '#a8693f', '#6f4026', '#bb8154', '#7d4a2c'];
 
-const kitOf = (shirt: string, ink: string, seat: number, pads?: string): Kit => ({
-  shirt,
-  trousers: shirt,
-  skin: SKIN[seat % SKIN.length]!,
-  top: ink,
-  pads,
+/** A name always gets the same face and shirt number, so fans can learn to recognise a player. */
+function looksOf(name: string): Pick<Kit, 'skin' | 'beard' | 'back'> {
+  const seed = [...name].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7);
+  return {
+    skin: SKIN[seed % SKIN.length]!,
+    beard: seed % 7 > 2,
+    back: { name: name.split(' ').at(-1)!, number: 1 + (seed % 98) },
+  };
+}
+
+/** The side in the field: their own colour on top, their darkest below. */
+export const fieldingKit = (team: TeamColours, name: string, more?: Partial<Kit>): Kit => ({
+  shirt: team.field,
+  trousers: blend(team.ink, team.field, 0.16),
+  trim: team.on === team.ink ? team.ink : team.pop,
+  night: team.ink,
+  headgear: 'cap',
+  headColour: team.ink,
+  ...looksOf(name),
+  ...more,
 });
 
 /** Batters stand on their own team's colour, so they wear the one that shows up on it. */
-export const batterKit = (team: TeamColours, seat: number): Kit =>
-  kitOf(team.on, team.ink === team.on ? team.pop : team.ink, seat, team.sheet);
+export const batterKit = (team: TeamColours, name: string, more?: Partial<Kit>): Kit => ({
+  shirt: team.on,
+  trousers: team.on === team.ink ? blend(team.on, team.field, 0.22) : team.sheet,
+  trim: team.pop,
+  night: team.ink,
+  headgear: 'helmet',
+  headColour: team.on === team.ink ? team.pop : team.ink,
+  pads: team.sheet,
+  ...looksOf(name),
+  ...more,
+});
 
-const lensFor = (picture: Picture, { plan, t, interval }: Moment): Lens => {
-  return new Lens(
-    cameraAt(plan, t, interval),
-    { x: picture.width * picture.aim.x, y: picture.height * picture.aim.y },
-    picture.height,
-  );
-};
+type Actor = (at: Vec3, draw: () => void) => void;
 
 export function drawFront(pen: Pen, picture: Picture, moment: Moment): void {
-  const { width, height, batting: home, bowling: away } = picture;
-  const { plan, t, interval } = moment;
+  const { width, height, batting: home, kits } = picture;
+  const { plan, t, interval, cast } = moment;
   pen.clearRect(0, 0, width, height);
   const lens = lensFor(picture, moment);
   const scene = plan ? sceneTime(plan, t) : 0;
   const untilNext = t - interval;
+  const bat = plan && hitsBat(plan) ? lens.see(ballAt(plan, CONTACT)) : null;
+
+  if (bat && isBig(plan!) && t >= CONTACT && t < CONTACT + IMPACT_MS) {
+    drawImpactFrame(pen, picture, plan!, t);
+    return;
+  }
 
   drawPitch(pen, lens, picture);
+  drawPrint(pen, picture);
   if (plan && scene > CONTACT && untilNext < -RUN_UP_MS) drawPath(pen, lens, plan, scene, home);
-
-  const shadow = (at: Vec3, radius: number) =>
-    fill(pen, lens, circle([at[0], 0.01, at[2]], radius, 14), home.shade);
 
   // far things first
   const actors: { z: number; draw: () => void }[] = [];
-  const actor = (at: Vec3, draw: () => void) => actors.push({ z: lens.see(at).depth, draw });
+  const actor: Actor = (at, draw) => actors.push({ z: lens.see(at).depth, draw });
+  const person = (player: Player) => {
+    const { x, depth, scale } = lens.see(player.at);
+    if (depth < 1 || x < -scale * 2 || x > width + scale * 2) return;
+    // a fielder on the rope is a few pixels tall, and so is his shadow
+    if (scale > 30) castShadows(pen, lens, player, home.ink);
+    else fill(pen, lens, circle([player.at[0] + 0.5, 0.01, player.at[2]], 0.6, 8), home.stand);
+    actor(player.at, () => drawPlayer(pen, lens, player));
+  };
 
   FIELD.forEach((spot, i) => {
-    if (lens.see(spot).depth < 1) return;
-    const chasing = fielderAt(spot, i, plan, scene);
-    actor(chasing.at, () => {
-      shadow(chasing.at, 0.5);
-      drawPlayer(pen, lens, {
-        pose: chasing.moving ? running(scene / 55) : FIELDING,
-        at: chasing.at,
-        faces: chasing.at[2] > BATTER_Z ? -1 : 1,
-        kit: kitOf(away.field, away.ink, i),
-      });
+    const { at, moving } = fielderAt(spot, i, plan, scene);
+    person({
+      pose: moving ? running(scene / 55) : FIELDING,
+      at,
+      faces: at[2] > BATTER_Z ? -1 : 1,
+      kit: fieldingKit(kits.bowling, `fielder ${i}`),
     });
   });
-
-  const keeper: Vec3 = [-0.4, 0, 31.5];
-  actor(keeper, () => {
-    shadow(keeper, 0.5);
-    const pads = away.sheet;
-    drawPlayer(pen, lens, {
-      pose: FIELDING,
-      at: keeper,
-      faces: -1,
-      kit: kitOf(away.field, away.ink, 2, pads),
-    });
+  person({
+    pose: FIELDING,
+    at: [-0.4, 0, 31.5],
+    faces: -1,
+    kit: fieldingKit(kits.bowling, 'keeper', { pads: kits.bowling.sheet }),
   });
 
-  actor([0, 0, STUMPS_Z], () =>
-    drawStumps(
-      pen,
-      lens,
-      STUMPS_Z,
-      home,
-      untilNext < -RUN_UP_MS ? (plan?.bowledAt ?? null) : null,
-      scene,
-    ),
-  );
+  const brokenAt = untilNext < -RUN_UP_MS ? (plan?.bowledAt ?? null) : null;
+  actor([0, 0, STUMPS_Z], () => drawStumps(pen, lens, STUMPS_Z, home, brokenAt, scene));
   actor([0, 0, 0], () => drawStumps(pen, lens, 0, home, null, 0));
 
-  drawBatters(pen, lens, actor, shadow, moment, scene, home);
+  battersOf(moment, scene, kits.batting).forEach(person);
 
   // the bowler: follow-through of this ball, then in again for the next
   const waiting = untilNext > LATE_MS;
   const runningIn = untilNext > -RUN_UP_MS;
-  const bowler = kitOf(away.field, away.ink, 1);
   if (runningIn || plan) {
     const runUp = waiting ? 0 : clamp(1 + untilNext / RUN_UP_MS);
-    const at: Vec3 = runningIn
-      ? [0.45, 0, -7.6 + 6.6 * Math.min(1, runUp / 0.72)]
-      : [0.45, 0, -0.9];
-    const pose = waiting
-      ? AT_EASE
-      : runningIn
-        ? runInPose(untilNext)
-        : poseAt(bowling(plan!.mood), scene);
-    actor(at, () => {
-      shadow([at[0], 0, at[2] + (runningIn ? 0 : 0.6)], 0.55);
-      drawPlayer(pen, lens, { pose, at, faces: 1, kit: bowler });
+    person({
+      pose: waiting
+        ? AT_EASE
+        : runningIn
+          ? runInPose(untilNext)
+          : poseAt(bowling(plan!.mood), scene),
+      at: runningIn ? [0.45, 0, -7.6 + 6.6 * Math.min(1, runUp / 0.72)] : [0.45, 0, -0.9],
+      faces: 1,
+      kit: fieldingKit(kits.bowling, cast.bowler, { headgear: 'hair' }),
     });
   }
 
   if (plan && ballIsVisible(plan, scene, t, interval)) {
-    const at = ballAt(plan, scene);
-    actor(at, () => drawBall(pen, lens, plan, scene, home, away));
+    actor(ballAt(plan, scene), () => drawBall(pen, lens, plan, scene, home, picture.bowling));
   }
   actors.sort((a, b) => b.z - a.z).forEach(({ draw }) => draw());
-  if (plan && t > CONTACT && t < CONTACT + 170 && hitsBat(plan))
-    drawImpact(pen, lens, plan, t, home);
-  if (plan?.call) drawUmpire(pen, picture, plan, t);
+
+  if (bat) {
+    if (isBig(plan!)) drawFocusLines(pen, picture, bat, t, '#ffffff');
+    drawStar(pen, bat, bat.scale * (isBig(plan!) ? 1.1 : 0.5), t, ['#ffffff', home.pop]);
+  }
+  if (!plan?.call) return;
+  drawUmpire(pen, picture, plan, t);
+  if (plan.call === 'six' || plan.call === 'out') drawPaper(pen, picture, t - plan.callAt);
 }
 
-/** The umpire steps up in front of the camera and gives the real signal for what just happened. */
-function drawUmpire(pen: Pen, { width, height, batting: home }: Picture, shot: Plan, t: number) {
-  const since = t - shot.callAt;
-  if (since < 0 || since > UMPIRE_MS) return;
-  const up =
-    overshoot(progress(since, 0, 260)) - easeIn(progress(since, UMPIRE_MS - 200, UMPIRE_MS));
-  const camera = { from: [0, 1.45, -9], at: [0, 1.45, 0], zoom: 3.7 } as const;
-  const lens = new Lens(camera, { x: width * 0.7, y: height * 0.9 }, height);
+const isBig = ({ ball, call }: Plan) => ball.runsBat >= 4 || call === 'out';
+
+/** A few frames of nothing but the blow: the camera jumps in on a cut-out of the batter. */
+function drawImpactFrame(pen: Pen, picture: Picture, plan: Plan, t: number): void {
+  const { width, height, batting: home } = picture;
+  const camera: Camera = { from: PUSHED_IN.from, at: [-0.5, 0.95, BATTER_Z], zoom: 17 };
+  const lens = new Lens(camera, { x: width / 2, y: height * 0.55 }, height);
+  const bat = lens.see(ballAt(plan, CONTACT));
+  pen.fillStyle = home.pop;
+  pen.fillRect(0, 0, width, height);
+  drawFocusLines(pen, picture, bat, t, blend(home.pop, '#ffffff', 0.5));
+  drawStar(pen, bat, bat.scale * 1.15, t, ['#ffffff']);
+  const flat = home.ink;
   drawPlayer(pen, lens, {
-    pose: signalOf(shot.call!, since),
-    at: [0, (up - 1) * 1.6, 0],
+    pose: poseAt(batting(plan.stroke, CONTACT, false), CONTACT),
+    at: [-0.42, 0, BATTER_Z],
     faces: -1,
-    kit: umpireKit(home),
+    sideOn: true,
+    kit: {
+      shirt: flat,
+      trousers: flat,
+      trim: flat,
+      night: flat,
+      skin: flat,
+      headgear: 'helmet',
+      headColour: flat,
+      pads: flat,
+    },
   });
+}
+
+let print: { key: string; canvas: HTMLCanvasElement } | null = null;
+
+/** The printed shading over the ground. It only changes with the size or the colours. */
+function drawPrint(pen: Pen, { width, height, batting: home }: Picture): void {
+  const density = pen.getTransform().a;
+  const key = [width, height, density, home.ink].join();
+  if (print?.key !== key) print = { key, canvas: halftone(width, height, density, home) };
+  pen.drawImage(print.canvas, 0, 0, width, height);
 }
 
 const hitsBat = (plan: Plan) => !['miss', 'leave'].includes(plan.stroke);
@@ -391,32 +233,39 @@ function fielderAt(home: Vec3, i: number, plan: Plan | null, scene: number) {
   return { at: mix3(home, target, plan.call === 'four' ? k * 0.72 : k), moving: k > 0 && k < 1 };
 }
 
+const rectangle = (half: number, from: number, to: number, middle = 0): Vec3[] => [
+  [middle - half, 0, from],
+  [middle + half, 0, from],
+  [middle + half, 0, to],
+  [middle - half, 0, to],
+];
+
 function drawPitch(pen: Pen, lens: Lens, { batting: home }: Picture): void {
-  fill(
-    pen,
-    lens,
-    [
-      [-1.55, 0, -1.6],
-      [1.55, 0, -1.6],
-      [1.55, 0, 21.7],
-      [-1.55, 0, 21.7],
-    ],
-    home.sheet,
-  );
-  const crease = (z: number, half: number) =>
-    fill(
-      pen,
-      lens,
-      [
-        [-half, 0, z],
-        [half, 0, z],
-        [half, 0, z + 0.09],
-        [-half, 0, z + 0.09],
-      ],
-      home.ink,
-    );
-  crease(1.2, 1.55);
-  crease(STUMPS_Z - 1.2, 1.55);
+  const clay = blend(home.sheet, home.shade, 0.3);
+  const worn = blend(clay, home.ink, 0.1);
+  fill(pen, lens, rectangle(1.75, -2.2, 22.3), blend(home.shade, home.ink, 0.12));
+  fill(pen, lens, rectangle(1.55, -2, 22.1), clay);
+  // rolled lighter down the middle, and scuffed where bowlers land and the ball pitches
+  fill(pen, lens, rectangle(0.62, 1.4, STUMPS_Z - 1.4), blend(clay, '#ffffff', 0.18));
+  for (const [x, z, radius] of [
+    [0.7, 0.4, 0.55],
+    [-0.75, 19.8, 0.5],
+    [-0.2, 13.6, 0.42],
+    [0.35, 14.9, 0.3],
+  ] as const) {
+    fill(pen, lens, circle([x, 0, z], radius, 12), worn);
+  }
+  const line = (shape: Vec3[]) => fill(pen, lens, shape, '#ffffff');
+  for (const [stumps, way] of [
+    [0, 1],
+    [STUMPS_Z, -1],
+  ] as const) {
+    line(rectangle(1.32, stumps - 0.05, stumps + 0.05));
+    line(rectangle(1.83, stumps + way * 1.22 - 0.06, stumps + way * 1.22 + 0.06));
+    for (const side of [-1, 1]) {
+      line(rectangle(0.04, stumps - way * 1.2, stumps + way * 1.22, side * 1.32));
+    }
+  }
 }
 
 function drawStumps(
@@ -429,17 +278,9 @@ function drawStumps(
 ): void {
   const since = brokenAt === null ? -1 : (scene - brokenAt) / 1000;
   const flying = since > 0;
-  pen.lineCap = 'round';
   const line = (a: Vec3, b: Vec3, thick: number, colour: string) => {
-    const p = lens.see(a);
-    const q = lens.see(b);
-    if (p.depth < 1) return;
-    pen.strokeStyle = colour;
-    pen.lineWidth = Math.max(1, thick * p.scale);
-    pen.beginPath();
-    pen.moveTo(p.x, p.y);
-    pen.lineTo(q.x, q.y);
-    pen.stroke();
+    if (lens.see(a).depth < 1) return;
+    limb(pen, lens, a, b, thick / 2, thick / 2, tonesOf(colour, colours.ink));
   };
   [-0.12, 0, 0.12].forEach((x, i) => {
     if (!flying) return line([x, 0, z], [x, 0.72, z], 0.055, colours.on);
@@ -465,18 +306,11 @@ function drawStumps(
   });
 }
 
-function drawBatters(
-  pen: Pen,
-  lens: Lens,
-  actor: (at: Vec3, draw: () => void) => void,
-  shadow: (at: Vec3, radius: number) => void,
-  { plan, t, interval }: Moment,
+function battersOf(
+  { plan, t, interval, cast }: Moment,
   scene: number,
   home: TeamColours,
-): void {
-  const striker = batterKit(home, 0);
-  const partner = batterKit(home, 3);
-
+): [striker: Player, partner: Player] {
   // running between the wickets: one trip per run, both ways
   const total = plan && !plan.ball.wicket && plan.call !== 'wide' ? runsRun(plan) : 0;
   const start = CONTACT + 130;
@@ -486,37 +320,27 @@ function drawBatters(
   const settled = t > interval - RUN_UP_MS;
   const along = settled ? 0 : 1 - Math.abs((trips % 2) - 1);
   const turned = Math.floor(trips) % 2 === 1;
-  const ends = (k: number) => BATTER_Z + (1.4 - BATTER_Z) * k;
+  const crossing = isRunning || along > 0;
 
-  const strikerAt: Vec3 = isRunning || along > 0 ? [-0.9, 0, ends(along)] : [-0.42, 0, BATTER_Z];
-  actor(strikerAt, () => {
-    shadow(strikerAt, 0.55);
-    const pose =
-      along > 0 || isRunning
-        ? running(scene / 48, true)
-        : settled || !plan
-          ? STANCE
-          : poseAt(batting(plan.stroke, CONTACT, plan.ball.wicket !== null), scene);
-    const movingUp = isRunning && turned;
-    drawPlayer(pen, lens, {
-      pose,
-      at: strikerAt,
-      faces: movingUp ? 1 : -1,
-      sideOn: !(along > 0 || isRunning),
-      kit: striker,
-    });
-  });
-
-  const partnerAt: Vec3 = [1.5, 0, 1.4 + (BATTER_Z - 1.4) * along];
-  actor(partnerAt, () => {
-    shadow(partnerAt, 0.55);
-    drawPlayer(pen, lens, {
+  const stroke =
+    settled || !plan
+      ? STANCE
+      : poseAt(batting(plan.stroke, CONTACT, plan.ball.wicket !== null), scene);
+  return [
+    {
+      pose: crossing ? running(scene / 48, true) : stroke,
+      at: crossing ? [-0.9, 0, BATTER_Z + (1.4 - BATTER_Z) * along] : [-0.42, 0, BATTER_Z],
+      faces: isRunning && turned ? 1 : -1,
+      sideOn: !crossing,
+      kit: batterKit(home, cast.batter),
+    },
+    {
       pose: isRunning ? running(scene / 48 + 2, true) : { ...running(0.9), bat: [0.1, -0.78, 0.1] },
-      at: partnerAt,
+      at: [1.5, 0, 1.4 + (BATTER_Z - 1.4) * along],
       faces: isRunning && turned ? -1 : 1,
-      kit: partner,
-    });
-  });
+      kit: batterKit(home, cast.nonStriker),
+    },
+  ];
 }
 
 /** Nobody runs a four or a six. */
@@ -627,25 +451,6 @@ function drawPath(pen: Pen, lens: Lens, plan: Plan, scene: number, home: TeamCol
     pen.beginPath();
     pen.moveTo(p.x, p.y);
     pen.lineTo(q.x, q.y);
-    pen.stroke();
-  }
-}
-
-/** A comic-book burst for the few frames the picture is frozen. */
-function drawImpact(pen: Pen, lens: Lens, plan: Plan, t: number, home: TeamColours): void {
-  const k = progress(t, CONTACT, CONTACT + 170);
-  const { x, y, scale } = lens.see(ballAt(plan, CONTACT));
-  const big = plan.ball.runsBat >= 4 ? 1.5 : 0.8;
-  const reach = scale * big * easeOut(k);
-  pen.strokeStyle = home.on;
-  pen.lineCap = 'round';
-  pen.lineWidth = Math.max(2, scale * 0.09 * (1 - k));
-  for (let i = 0; i < 9; i++) {
-    const angle = (i / 9) * Math.PI * 2 + 0.3;
-    const inner = reach * (0.35 + 0.5 * k);
-    pen.beginPath();
-    pen.moveTo(x + Math.cos(angle) * inner, y + Math.sin(angle) * inner);
-    pen.lineTo(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach);
     pen.stroke();
   }
 }
