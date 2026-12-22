@@ -1,8 +1,14 @@
 import {
-  addBall,
-  emptyScorecard,
+  addToCards,
+  bucketOf,
+  pointsFor,
   type Ball,
+  type ChatMessage,
+  type CommentarySource,
+  type LeaderboardRow,
   type MatchSummary,
+  type OverId,
+  type Prediction,
   type Score,
   type Scorecard,
 } from '@krikbuzz/shared';
@@ -10,6 +16,10 @@ import { createStore } from 'zustand/vanilla';
 
 /** Two matches' worth. Older balls drop off so a tab left open all day stays small. */
 const MAX_BALLS = 600;
+const MAX_CHAT = 100;
+
+/** "12-1" is the first innings of match 12. */
+export const inningsKey = (instance: number, innings: number) => `${instance}-${innings}`;
 
 export type Phase = 'connecting' | 'live' | 'catching-up' | 'reconnecting' | 'offline' | 'missing';
 
@@ -37,9 +47,23 @@ export interface MatchState {
   animate: boolean;
   viewers: number | null;
   connection: Connection;
+  /** Best first. Null until it has loaded. */
+  leaderboard: LeaderboardRow[] | null;
+  /** This fan's predictions, newest first. */
+  mine: Prediction[];
+  /** Oldest first. Null until it has loaded. */
+  chat: ChatMessage[] | null;
+  /** Three highlights for each finished innings, by inningsKey. */
+  highlights: Record<string, string[]>;
   addBalls: (incoming: Ball[], options?: { live?: boolean }) => void;
   startOver: () => void;
   setViewers: (viewers: number) => void;
+  addCommentary: (seq: number, text: string, source: CommentarySource) => void;
+  setLeaderboard: (rows: LeaderboardRow[]) => void;
+  setMine: (mine: Prediction[]) => void;
+  settleOver: (over: OverId, runs: number) => void;
+  addChat: (messages: ChatMessage[]) => void;
+  addHighlights: (key: string, lines: string[]) => void;
   setConnection: (change: Partial<Connection>) => void;
 }
 
@@ -61,6 +85,10 @@ export function createMatchStore(summary: MatchSummary | null) {
       latencyMs: null,
       slowestMs: null,
     },
+    leaderboard: null,
+    mine: [],
+    chat: null,
+    highlights: {},
 
     /** Anything already seen is skipped, so a ball can never count twice. */
     addBalls: (incoming, { live = false } = {}) =>
@@ -70,7 +98,7 @@ export function createMatchStore(summary: MatchSummary | null) {
         if (!last) return state;
         return {
           balls: [...state.balls, ...fresh].slice(-MAX_BALLS),
-          cards: fresh.reduce(scoreBall, structuredClone(state.cards)),
+          cards: fresh.reduce(addToCards, structuredClone(state.cards)),
           lastSeq: last.seq,
           lastBallAt: last.sentAt,
           animate: live,
@@ -79,21 +107,36 @@ export function createMatchStore(summary: MatchSummary | null) {
 
     startOver: () => set({ balls: [], cards: [], lastSeq: 0 }),
     setViewers: (viewers) => set({ viewers }),
+
+    addCommentary: (seq, text, source) =>
+      set(({ balls }) => ({
+        balls: balls.map((ball) =>
+          ball.seq === seq ? { ...ball, commentary: text, commentarySource: source } : ball,
+        ),
+      })),
+
+    setLeaderboard: (leaderboard) => set({ leaderboard }),
+    setMine: (mine) => set({ mine }),
+    settleOver: ({ instance, innings, over }, runs) =>
+      set(({ mine }) => ({
+        mine: mine.map((p) =>
+          p.instance === instance && p.innings === innings && p.over === over
+            ? { ...p, points: pointsFor(p.bucket, bucketOf(runs)) }
+            : p,
+        ),
+      })),
+
+    /** History and live messages can overlap, so each id is kept once. */
+    addChat: (messages) =>
+      set(({ chat }) => {
+        const byId = new Map([...(chat ?? []), ...messages].map((m) => [m.id, m]));
+        return { chat: [...byId.values()].sort((a, b) => a.id - b.id).slice(-MAX_CHAT) };
+      }),
+    addHighlights: (key, lines) =>
+      set(({ highlights }) => ({ highlights: { ...highlights, [key]: lines } })),
     setConnection: (change) =>
       set(({ connection }) => ({ connection: { ...connection, ...change } })),
   }));
-}
-
-/** Adds a ball to the right innings card. The first ball of a new match clears the old cards. */
-function scoreBall(cards: Scorecard[], ball: Ball): Scorecard[] {
-  const sameMatch = cards.filter((card) => card.instance === ball.instance);
-  let card = sameMatch.find((c) => c.innings === ball.innings);
-  if (!card) {
-    card = emptyScorecard(ball);
-    sameMatch.push(card);
-  }
-  addBall(card, ball);
-  return sameMatch;
 }
 
 export interface Scoreline {

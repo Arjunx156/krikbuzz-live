@@ -6,22 +6,16 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useState,
   type ReactNode,
 } from 'react';
 import { useStore } from 'zustand';
-import { createStore, type StoreApi } from 'zustand/vanilla';
-import { useStill } from './prefs';
-import { CONTACT } from './stage/delivery';
 import { createMatchStore, type MatchState, type MatchStore } from './store';
 import { MatchSocket } from './ws';
 
 interface MatchContext {
-  /** What we know. Updated the moment a message arrives. */
+  matchId: string;
   store: MatchStore;
-  /** What the page shows: the same thing, held back until bat meets ball on the stage. */
-  shown: StoreApi<MatchState>;
   socket: MatchSocket;
 }
 
@@ -36,33 +30,13 @@ export function MatchProvider(props: {
   const { matchId, summary, children } = props;
   const [context] = useState<MatchContext>(() => {
     const store = createMatchStore(summary);
-    const shown = createStore(() => store.getState());
-    return { store, shown, socket: new MatchSocket(matchId, store) };
+    return { matchId, store, socket: new MatchSocket(matchId, store) };
   });
-  const still = useStill();
 
-  // a layout effect, so it connects while the page shift is still playing
-  useLayoutEffect(() => {
+  useEffect(() => {
     context.socket.start();
     return () => context.socket.stop();
   }, [context]);
-
-  useEffect(() => {
-    const { store, shown } = context;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // always copies the newest state, so however the timers fall nothing can be lost or reordered
-    const show = () => shown.setState(store.getState());
-    show();
-    const stop = store.subscribe((now, before) => {
-      const inTheAir = now.animate && now.lastSeq > before.lastSeq && !still && !document.hidden;
-      if (!inTheAir) return show();
-      timer = setTimeout(show, CONTACT);
-    });
-    return () => {
-      stop();
-      clearTimeout(timer);
-    };
-  }, [context, still]);
 
   return <Context value={context}>{children}</Context>;
 }
@@ -73,9 +47,11 @@ function useMatchContext(): MatchContext {
   return context;
 }
 
+export const useMatchId = () => useMatchContext().matchId;
+
 /** Pick only what a component shows, so a ball does not re-render the whole page. */
 export function useMatch<T>(pick: (state: MatchState) => T): T {
-  return useStore(useMatchContext().shown, pick);
+  return useStore(useMatchContext().store, pick);
 }
 
 /** Reconnects now instead of waiting for the next attempt. */

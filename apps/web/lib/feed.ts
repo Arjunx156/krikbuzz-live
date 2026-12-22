@@ -3,23 +3,60 @@ import {
   describeResult,
   howOut,
   inningsIsOver,
+  plural,
+  TEAM_NAMES,
   totalRuns,
   type Ball,
   type Score,
 } from '@krikbuzz/shared';
 import type { Scoreline } from './store';
 
-/** "1 run", "2 runs". */
-export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-export type FeedRow =
-  | { kind: 'ball'; key: string; ball: Ball }
-  | { kind: 'over'; key: string; over: number; runs: number; wickets: number; ball: Ball }
-  | { kind: 'innings'; key: string; ball: Ball; target: number }
-  | { kind: 'result'; key: string; ball: Ball; text: string };
-
 const sameOver = (a: Ball, b: Ball) =>
   a.over === b.over && a.innings === b.innings && a.instance === b.instance;
+
+/** One over of the feed. */
+export interface FeedOver {
+  key: string;
+  /** Oldest first. */
+  balls: Ball[];
+  last: Ball;
+  runs: number;
+  wickets: number;
+  /** What happened after it, if it was the last over of an innings or a match. */
+  ending: string | null;
+}
+
+/** The feed, grouped into overs, newest over first. */
+export function groupOvers(balls: Ball[]): FeedOver[] {
+  const overs: FeedOver[] = [];
+  for (const ball of balls) {
+    let over = overs.at(-1);
+    if (!over || !sameOver(over.last, ball)) {
+      // an admin can start a new match before the old one has finished
+      if (over && over.last.instance !== ball.instance) over.ending ??= 'Match stopped early';
+      over = { key: `${ball.seq}`, balls: [], last: ball, runs: 0, wickets: 0, ending: null };
+      overs.push(over);
+    }
+    over.balls.push(ball);
+    over.last = ball;
+    over.runs += totalRuns(ball);
+    over.wickets += ball.wicket ? 1 : 0;
+    over.ending = endingOf(ball);
+  }
+  return overs.reverse();
+}
+
+/** "Delta Drifters need 176 to win" after a first innings, the result after a second. */
+function endingOf({ score, innings, battingTeam, bowlingTeam }: Ball): string | null {
+  if (!inningsIsOver(score)) return null;
+  if (innings === 1)
+    return `${TEAM_NAMES[bowlingTeam] ?? bowlingTeam} need ${score.runs + 1} to win`;
+  return resultOf(score, battingTeam, bowlingTeam);
+}
+
+/** "Plateau Panthers won by 3 wickets". */
+const resultOf = (score: Score, batting: string, bowling: string) =>
+  describeResult(score, TEAM_NAMES[batting] ?? batting, TEAM_NAMES[bowling] ?? bowling);
 
 export const overIsDone = (ball: Ball) => ball.isLegal && ball.ballInOver === 6;
 
@@ -30,49 +67,6 @@ export function currentOver(balls: Ball[]): Ball[] {
   let start = balls.length - 1;
   while (start > 0 && sameOver(balls[start - 1]!, last)) start -= 1;
   return balls.slice(start);
-}
-
-/** Balls plus what a scorer would write between them, newest first. */
-export function buildFeed(balls: Ball[]): FeedRow[] {
-  const rows: FeedRow[] = [];
-  let runs = 0;
-  let wickets = 0;
-  let overStart = 0;
-  balls.forEach((ball, i) => {
-    const previous = balls[i - 1];
-    if (previous && !sameOver(previous, ball)) {
-      overStart = i;
-      runs = wickets = 0;
-    }
-    // an admin can start a new match before the old one has finished
-    if (previous && previous.instance !== ball.instance && !inningsIsOver(previous.score)) {
-      const text = 'Match stopped early';
-      rows.push({ kind: 'result', key: `${previous.seq}-stopped`, ball: previous, text });
-    }
-    runs += totalRuns(ball);
-    wickets += ball.wicket ? 1 : 0;
-    rows.push({ kind: 'ball', key: `${ball.seq}`, ball });
-
-    // the oldest over we hold may be missing its first balls, so its total cannot be trusted
-    if (overIsDone(ball) && overStart > 0) {
-      rows.push({
-        kind: 'over',
-        key: `${ball.seq}-over`,
-        over: ball.over + 1,
-        runs,
-        wickets,
-        ball,
-      });
-    }
-    if (!inningsIsOver(ball.score)) return;
-    if (ball.innings === 1) {
-      rows.push({ kind: 'innings', key: `${ball.seq}-end`, ball, target: ball.score.runs + 1 });
-    } else {
-      const text = describeResult(ball.score, ball.battingTeam, ball.bowlingTeam);
-      rows.push({ kind: 'result', key: `${ball.seq}-end`, ball, text });
-    }
-  });
-  return rows.reverse();
 }
 
 /** What happened, in as few words as a scoreboard uses. */
@@ -126,9 +120,11 @@ export function beadText(ball: Ball): string {
   }
 }
 
+/** "Aarav Kale" to "Kale". There is only room for one name on most screens. */
+export const surname = (name: string): string => name.slice(name.lastIndexOf(' ') + 1);
+
 /** "Ranade to Menon". Surnames only, so the line fits a phone. */
 export function whoToWhom({ bowler, batter }: Ball): string {
-  const surname = (name: string) => name.slice(name.lastIndexOf(' ') + 1);
   return `${surname(bowler)} to ${surname(batter)}`;
 }
 
@@ -156,25 +152,14 @@ export function chase({ target, runs, ballsLeft }: Score) {
   return target === null ? null : { runs: Math.max(0, target - runs), balls: ballsLeft };
 }
 
-/** What the panel says between the last ball of an innings and the next one. Null while it is on. */
-export function closing({
-  score,
-  batting,
-  bowling,
-}: Pick<Scoreline, 'score' | 'batting' | 'bowling'>) {
-  if (!inningsIsOver(score)) return null;
-  if (score.target === null) {
-    const target = `${score.runs + 1}`;
-    return {
-      title: `${bowling} need`,
-      big: target,
-      note: 'to win.',
-      short: `${bowling} need ${target}`,
-    };
+/** The one thing the score means right now, in a sentence. */
+export function situation({ score, batting, bowling, innings }: Scoreline): string {
+  if (inningsIsOver(score)) {
+    return innings === 1
+      ? `${TEAM_NAMES[bowling] ?? bowling} need ${score.runs + 1} to win`
+      : resultOf(score, batting, bowling);
   }
-  const note = `${describeResult(score, batting, bowling)}.`;
-  const level = score.runs === score.target - 1;
-  const winner = score.runs >= score.target ? batting : bowling;
-  const big = level ? 'TIED' : `${winner} WIN`;
-  return { title: 'Match over', big, note, short: big };
+  const need = chase(score);
+  if (need) return `Need ${plural(need.runs, 'run')} from ${plural(need.balls, 'ball')}`;
+  return 'Batting first';
 }

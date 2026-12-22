@@ -62,4 +62,33 @@ describe('match store', () => {
     store.getState().addBalls([ball!]);
     expect(scorelineOf(store.getState())!.score.runs).toBe(4);
   });
+
+  it('adds commentary to its ball when it arrives, and to no other', () => {
+    const store = createMatchStore(null);
+    store.getState().addBalls(innings([runs(4), dot]));
+    store.getState().addCommentary(1, 'Cracked away.', 'llm');
+    expect(store.getState().balls.map((ball) => [ball.commentary, ball.commentarySource])).toEqual([
+      ['Cracked away.', 'llm'],
+      [null, null],
+    ]);
+  });
+
+  it('gives a prediction its points when its over ends', () => {
+    const store = createMatchStore(null);
+    const call = { id: 1, matchId: 'demo', instance: 1, innings: 1 as const, createdAt: '' };
+    store.getState().setMine([
+      { ...call, over: 3, bucket: '6-10', points: null },
+      { ...call, id: 2, over: 4, bucket: '6-10', points: null },
+    ]);
+    store.getState().settleOver({ instance: 1, innings: 1, over: 3 }, 12);
+    expect(store.getState().mine.map((p) => p.points)).toEqual([3, null]);
+  });
+
+  it('keeps chat in order and each message once', () => {
+    const store = createMatchStore(null);
+    const message = (id: number) => ({ id, userId: 'u', name: 'Asha', text: 'Hi', createdAt: '' });
+    store.getState().addChat([message(3)]);
+    store.getState().addChat([message(1), message(2), message(3)]);
+    expect(store.getState().chat!.map((m) => m.id)).toEqual([1, 2, 3]);
+  });
 });

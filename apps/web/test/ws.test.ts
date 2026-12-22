@@ -61,9 +61,11 @@ beforeEach(async () => {
   vi.stubGlobal('window', browser);
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
   vi.stubGlobal('navigator', { onLine: true });
-  vi.stubGlobal('fetch', (url: string) =>
-    Promise.resolve(Response.json(url.includes('/balls') ? { balls: stored } : { matches })),
-  );
+  vi.stubGlobal('fetch', (url: string) => {
+    const highlights = [{ instance: 1, innings: 1, highlights: ['A', 'B', 'C'] }];
+    if (url.endsWith('/highlights')) return Promise.resolve(Response.json({ innings: highlights }));
+    return Promise.resolve(Response.json(url.includes('/balls') ? { balls: stored } : { matches }));
+  });
   store = createMatchStore(null);
   socket = new MatchSocket('demo', store);
   socket.start();

@@ -1,60 +1,45 @@
-import { buildScore, type Ball, type Delivery } from '@krikbuzz/shared';
+import type { Ball, Delivery } from '@krikbuzz/shared';
+import { buildScore } from '@krikbuzz/shared';
 import { describe, expect, it } from 'vitest';
 import {
   beadText,
-  buildFeed,
-  closing,
   currentOver,
+  groupOvers,
   onStrike,
   outcome,
-  plural,
+  situation,
   spoken,
 } from '../lib/feed';
 import { bowled, dot, innings, runs, wide } from './balls';
 
 const one = (delivery: Partial<Delivery>): Ball => innings([{ ...dot, ...delivery }])[0]!;
 
-describe('buildFeed', () => {
-  it('is newest first and closes each over with its total', () => {
-    const balls = innings([
-      ...Array<Delivery>(6).fill(dot),
-      runs(4),
-      wide,
-      runs(1),
-      bowled(),
-      dot,
-      dot,
-      dot,
-    ]);
-    const rows = buildFeed(balls);
-    expect(rows[0]).toMatchObject({ kind: 'over', over: 2, runs: 6, wickets: 1 });
-    expect(rows[1]).toMatchObject({ kind: 'ball', ball: { seq: 13 } });
-  });
-
-  it('leaves out the total of an over it only saw part of', () => {
-    const balls = innings(Array<Delivery>(12).fill(runs(1))).slice(3);
-    const overs = buildFeed(balls).filter((row) => row.kind === 'over');
-    expect(overs.map((row) => row.over)).toEqual([2]);
+describe('groupOvers', () => {
+  it('puts the newest over first, each with its own total', () => {
+    const over = Array<Delivery>(6).fill(dot);
+    const overs = groupOvers(innings([...over, runs(4), wide, runs(1), bowled(), dot]));
+    expect(overs).toHaveLength(2);
+    expect(overs[0]).toMatchObject({ runs: 6, wickets: 1, ending: null, last: { over: 1 } });
+    expect(overs[0]!.balls.map((ball) => ball.seq)).toEqual([7, 8, 9, 10, 11]);
+    expect(overs[1]).toMatchObject({ runs: 0, wickets: 0 });
   });
 
   it('marks the end of an innings and of a match', () => {
     const allOut = Array<Delivery>(10).fill(bowled());
     const first = innings([runs(4), ...allOut]);
     const chase = innings([runs(6)], { firstSeq: 12, number: 2, target: 5 });
-    const rows = buildFeed([...first, ...chase]);
-    expect(rows[0]).toMatchObject({ kind: 'result', text: 'PAN won by 10 wickets' });
-    expect(rows.find((row) => row.kind === 'innings')).toMatchObject({ target: 5 });
+    const endings = groupOvers([...first, ...chase]).map((over) => over.ending);
+    expect(endings).toEqual([
+      'Plateau Panthers won by 10 wickets',
+      'Plateau Panthers need 5 to win',
+      null,
+    ]);
   });
 
   it('says so when a match is stopped before the end', () => {
     const stopped = innings([dot, runs(4)]);
     const next = innings([dot], { firstSeq: 3, instance: 2 });
-    const rows = buildFeed([...stopped, ...next]);
-    expect(rows[1]).toMatchObject({
-      kind: 'result',
-      text: 'Match stopped early',
-      ball: { seq: 2 },
-    });
+    expect(groupOvers([...stopped, ...next])[1]!.ending).toBe('Match stopped early');
   });
 });
 
@@ -98,29 +83,23 @@ it('reads a wicket out as one sentence', () => {
   );
 });
 
-it('never says "1 runs"', () => {
-  expect([0, 1, 2].map((n) => plural(n, 'run'))).toEqual(['0 runs', '1 run', '2 runs']);
-});
-
-describe('closing', () => {
+describe('situation', () => {
   const after = (runs: number, wickets: number, legalBalls: number, target: number | null) =>
-    closing({
+    situation({
       score: buildScore(runs, wickets, legalBalls, target),
       batting: 'PAN',
       bowling: 'HAW',
+      innings: target === null ? 1 : 2,
     });
 
-  it('says nothing while the innings is on', () => {
-    expect(after(150, 9, 119, null)).toBeNull();
-    expect(after(150, 9, 119, 152)).toBeNull();
-  });
-
   it.each([
-    ['all out in the first innings', after(150, 10, 90, null), 'HAW need', '151', 'to win.'],
-    ['out of balls', after(147, 6, 120, 151), 'Match over', 'HAW WIN', 'HAW won by 3 runs.'],
-    ['target reached', after(153, 4, 100, 151), 'Match over', 'PAN WIN', 'PAN won by 6 wickets.'],
-    ['scores level', after(150, 6, 120, 151), 'Match over', 'TIED', 'Match tied.'],
-  ])('%s', (_name, got, title, big, note) => {
-    expect(got).toMatchObject({ title, big, note });
+    ['the first innings is on', after(50, 1, 40, null), 'Batting first'],
+    ['the first innings is over', after(150, 10, 90, null), 'Harbour Hawks need 151 to win'],
+    ['a chase is on', after(150, 9, 119, 152), 'Need 2 runs from 1 ball'],
+    ['it runs out of balls', after(147, 6, 120, 151), 'Harbour Hawks won by 3 runs'],
+    ['it reaches the target', after(153, 4, 100, 151), 'Plateau Panthers won by 6 wickets'],
+    ['the scores finish level', after(150, 6, 120, 151), 'Match tied'],
+  ])('when %s', (_name, got, expected) => {
+    expect(got).toBe(expected);
   });
 });

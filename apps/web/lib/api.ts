@@ -1,4 +1,13 @@
-import type { Ball, MatchSummary, PublicUser, SimulateBody } from '@krikbuzz/shared';
+import type {
+  Ball,
+  Bucket,
+  ChatMessage,
+  LeaderboardRow,
+  MatchSummary,
+  Prediction,
+  PublicUser,
+  SimulateBody,
+} from '@krikbuzz/shared';
 import { API_URL } from './config';
 
 /** An error the server explained. `message` is written for people. */
@@ -8,6 +17,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly field?: string,
+    /** Set when the answer was "slow down". */
+    readonly retryAfterMs?: number,
   ) {
     super(message);
   }
@@ -39,12 +50,18 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   }
   const json: unknown = await response.json().catch(() => ({}));
   if (response.ok) return json as T;
-  const problem = json as { error?: string; message?: string; field?: string };
+  const problem = json as {
+    error?: string;
+    message?: string;
+    field?: string;
+    retryAfterMs?: number;
+  };
   throw new ApiError(
     response.status,
     problem.error ?? 'unknown',
     problem.message ?? 'Something broke on our side. Try again.',
     problem.field,
+    problem.retryAfterMs,
   );
 }
 
@@ -53,6 +70,57 @@ export const getMatches = (signal?: AbortSignal) =>
 
 export const getBalls = (matchId: string, since: number) =>
   api<{ balls: Ball[] }>(`/api/matches/${matchId}/balls?since=${since}`).then((r) => r.balls);
+
+const matchPath = (matchId: string, what: string) => `/api/matches/${matchId}/${what}`;
+
+export const getLeaderboard = (matchId: string) =>
+  api<{ leaderboard: LeaderboardRow[] }>(matchPath(matchId, 'leaderboard')).then(
+    (r) => r.leaderboard,
+  );
+
+export const getPredictions = (matchId: string, token: string) =>
+  api<{ predictions: Prediction[] }>(matchPath(matchId, 'predictions'), { token }).then(
+    (r) => r.predictions,
+  );
+
+export const predict = (
+  matchId: string,
+  body: { innings: 1 | 2; over: number; bucket: Bucket },
+  token: string,
+) =>
+  api<{ prediction: Prediction }>(matchPath(matchId, 'predictions'), {
+    method: 'POST',
+    body,
+    token,
+  }).then((r) => r.prediction);
+
+export const getChat = (matchId: string) =>
+  api<{ messages: ChatMessage[] }>(matchPath(matchId, 'chat')).then((r) => r.messages);
+
+export const sendChat = (matchId: string, text: string, token: string) =>
+  api<{ message: ChatMessage }>(matchPath(matchId, 'chat'), {
+    method: 'POST',
+    body: { text },
+    token,
+  }).then((r) => r.message);
+
+/** Three lines about each innings that has already finished. */
+export const getHighlights = (matchId: string) =>
+  api<{ innings: { instance: number; innings: 1 | 2; highlights: string[] }[] }>(
+    matchPath(matchId, 'highlights'),
+  ).then((r) => r.innings);
+
+export interface Answer {
+  answer: string;
+  refused: boolean;
+  /** The lookups the answer was built from. */
+  sources: { tool: string; args: Record<string, unknown>; result: unknown }[];
+  /** The ball the answer was true at, such as "15.3". */
+  asOf: string | null;
+}
+
+export const ask = (matchId: string, question: string, token: string) =>
+  api<Answer>(matchPath(matchId, 'ask'), { method: 'POST', body: { question }, token });
 
 export interface Session {
   token: string;
@@ -101,6 +169,20 @@ export interface ServerStatus {
     persistFailures: number;
     writeConflicts: number;
     tickOverruns: number;
+  };
+  chat: { messages: number; rateLimited: number };
+  ai: {
+    commentary: { llm: number; template: number; rejected: number };
+    ask: { answered: number; refused: number; rejected: number };
+    moderation: { allowed: number; blocked: number; failsafe: number };
+    providers: {
+      name: string;
+      model: string;
+      calls: number;
+      rateLimited: number;
+      failures: number;
+      latencyMs: Percentiles;
+    }[];
   };
 }
 

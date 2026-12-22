@@ -54,6 +54,7 @@ export function innings(
       event: eventOf(delivery),
       score: buildScore(0, 0, 0, target),
       commentary: null,
+      commentarySource: null,
       sentAt: 1_000 * (firstSeq + i),
     };
     card ??= emptyScorecard(ball);

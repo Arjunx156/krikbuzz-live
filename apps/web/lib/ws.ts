@@ -1,7 +1,7 @@
 import type { Ball, ServerMessage } from '@krikbuzz/shared';
-import { getBalls, getMatches } from './api';
+import { getBalls, getHighlights, getMatches } from './api';
 import { WS_URL } from './config';
-import type { Connection, MatchStore } from './store';
+import { inningsKey, type Connection, type MatchStore } from './store';
 
 /** Longer than the longest match, so the whole scorecard can be built. */
 const HISTORY_BALLS = 320;
@@ -70,6 +70,7 @@ export class MatchSocket {
       if (history === 'missing') return this.giveUp();
       startOver();
       addBalls(history);
+      this.fetchHighlights();
     }
     this.connect();
   }
@@ -78,6 +79,18 @@ export class MatchSocket {
     const match = (await getMatches()).find((m) => m.id === this.matchId);
     if (!match) return 'missing';
     return getBalls(this.matchId, Math.max(0, match.lastSeq - HISTORY_BALLS));
+  }
+
+  /** A nice extra, so the match carries on without it when it fails. */
+  private fetchHighlights(): void {
+    getHighlights(this.matchId).then(
+      (finished) => {
+        for (const { instance, innings, highlights } of finished) {
+          this.store.getState().addHighlights(inningsKey(instance, innings), highlights);
+        }
+      },
+      () => {},
+    );
   }
 
   private connect(): void {
@@ -127,7 +140,8 @@ export class MatchSocket {
   // --- listening -------------------------------------------------------------------------
 
   private receive(message: ServerMessage): void {
-    const { addBalls, startOver, setViewers, lastSeq } = this.store.getState();
+    const state = this.store.getState();
+    const { addBalls, startOver, setViewers, lastSeq } = state;
     switch (message.type) {
       case 'hello': {
         this.replay = [];
@@ -161,6 +175,19 @@ export class MatchSocket {
         return this.setClock(message.t, message.serverTime);
       case 'status':
         return setViewers(message.viewers);
+      case 'commentary':
+        return state.addCommentary(message.ballSeq, message.text, message.source);
+      case 'over_result':
+        return state.settleOver(message, message.runs);
+      case 'leaderboard':
+        return state.setLeaderboard(message.top);
+      case 'chat':
+        return state.addChat([message]);
+      case 'innings_summary':
+        return state.addHighlights(
+          inningsKey(message.instance, message.innings),
+          message.highlights,
+        );
       case 'innings_end':
       case 'match_end':
         return; // the feed works these out from the balls
