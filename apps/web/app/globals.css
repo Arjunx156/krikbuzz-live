@@ -1,38 +1,31 @@
 @import 'tailwindcss';
 
 /*
- * A page follows the phone's light or dark setting. The one strong colour is the batting side's,
- * set by worldOf in lib/teams.ts; red only ever means a wicket or a problem.
+ * A night match. The page is dark, and the light comes from the two sides: the batting side's
+ * floodlights on the left, the bowling side's on the right (worldOf in lib/teams.ts sets both).
+ * Red only ever means a wicket or a problem.
  *
- * Corners: 16 px on panels, 12 px on buttons and inputs, 8 px on ball tiles.
+ * Corners: 16 px on panels, 12 px on buttons and inputs. Balls are round.
  */
 :root {
-  --field: #12348f;
-  --accent: #9dbcff;
-  --on-accent: #0a1c4d;
-  --rival: #12348f;
+  /* the batting side: the light it throws, and the bright metal of its crest */
+  --glow: #2f6bff;
+  --accent: #86aeff;
+  --on-accent: #071535;
+  /* the light from the other end */
+  --rival: #2f6bff;
+
+  --page: #07090d;
+  --panel: #131821;
+  --raised: rgb(255 255 255 / 0.08);
+  --line: rgb(255 255 255 / 0.11);
+  --text: #f4f6fa;
+  --soft: #a9b3c3;
+  --out: #ff7a6c;
+  --good: #63e0a8;
+
   --gutter: 1rem;
   --ease-land: cubic-bezier(0.16, 1, 0.3, 1);
-}
-/* A variable is worked out where it is set, so anything that changes the theme or the team sets
-   these again for itself. */
-:root,
-.world,
-.on-field {
-  --page: light-dark(#f1f3f6, #0b0f16);
-  --panel: light-dark(#ffffff, #151b27);
-  --edge: light-dark(rgb(16 21 31 / 0.07), rgb(255 255 255 / 0.09));
-  --lift: light-dark(rgb(16 21 31 / 0.16), rgb(0 0 0 / 0.55));
-  --raised: light-dark(#e8ecf2, rgb(255 255 255 / 0.1));
-  --line: light-dark(#d9dfe8, rgb(255 255 255 / 0.13));
-  --text: light-dark(#10151f, #f4f6fa);
-  --soft: light-dark(#4f5b6d, #aab5c6);
-  --out: light-dark(#c21f16, #ff8478);
-  --good: light-dark(#0b6b45, #6fe3b0);
-
-  /* the team's colour as text or a shape on the page */
-  --team: light-dark(var(--field), var(--accent));
-  --on-team: light-dark(#ffffff, var(--on-accent));
 }
 @media (min-width: 40rem) {
   :root {
@@ -54,11 +47,8 @@
   --color-soft: var(--soft);
   --color-out: var(--out);
   --color-good: var(--good);
-  --color-field: var(--field);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
-  --color-team: var(--team);
-  --color-on-team: var(--on-team);
   --font-sans: var(--font-archivo), system-ui, sans-serif;
   --ease-out: var(--ease-land);
 }
@@ -69,7 +59,7 @@
     /* past 2000 px everything grows a little, or it gets lost on a big screen */
     font-size: max(100%, 0.8vw);
     background: var(--page);
-    color-scheme: light dark;
+    color-scheme: dark;
   }
   body {
     color: var(--text);
@@ -85,33 +75,39 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 3px solid var(--team);
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
     border-radius: 4px;
   }
-  .on-field :focus-visible {
-    outline-color: #fff;
-  }
   ::selection {
-    background: var(--text);
-    color: var(--page);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 }
 
-/* Archivo has a width axis: headlines are set wide like stadium lettering, scores a little narrow. */
+/* Archivo has a width axis: headlines are set wide like stadium lettering, numbers tall and narrow
+   like the score on a broadcast. */
 @utility title {
   font-weight: 800;
-  font-stretch: 112%;
-  letter-spacing: -0.015em;
+  font-stretch: 116%;
+  letter-spacing: -0.02em;
   line-height: 1.1;
   text-wrap: balance;
 }
 @utility num {
   font-weight: 800;
-  font-stretch: 86%;
+  font-stretch: 72%;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   line-height: 1;
+}
+@utility score {
+  font-weight: 900;
+  font-stretch: 62%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  word-spacing: 0.1em;
+  line-height: 0.86;
 }
 @utility wrap {
   width: 100%;
@@ -119,66 +115,159 @@
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
+/* Lit from above, like everything else at a night match. */
 @utility panel-box {
   border-radius: 1rem;
-  background: var(--panel);
+  background: linear-gradient(
+    color-mix(in oklab, var(--glow) 7%, #181e29),
+    color-mix(in oklab, var(--glow) 3%, #10141c) 9rem
+  );
   box-shadow:
-    0 0 0 1px var(--edge),
-    0 14px 30px -18px var(--lift);
+    inset 0 1px 0 rgb(255 255 255 / 0.13),
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    0 24px 40px -28px #000;
 }
 
-/* The batting side's colour. Everything on it uses the dark theme, whatever the phone is set to. */
-.on-field {
-  color-scheme: dark;
-  background: var(--field);
-  color: var(--text);
-}
-/* The same colour under floodlights, running into the other side's. The picture is black and white:
-   it is tinted with the bright colour, and only its light is added. */
+/* ---- the ground at night ---- */
+
+/* The picture is lit in plain white. The two lights over it only change its colour, so what is
+   bright in the picture turns into the team's light and what is black stays black. */
 .arena {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  background: linear-gradient(100deg, var(--field) 48%, var(--rival) 108%);
+  background: #04060a;
 }
-.arena::before {
+.arena::before,
+.arena::after {
   content: '';
   position: absolute;
-  top: 0;
-  left: 50%;
-  z-index: -1;
-  width: max(128%, 40rem);
-  aspect-ratio: 16 / 9;
-  background: url('/ground-small.webp') center / cover var(--accent);
-  background-blend-mode: multiply;
-  mask-image: linear-gradient(#000 25%, transparent 92%);
-  mix-blend-mode: screen;
-  transform: translateX(-50%);
+  inset: 0;
+  pointer-events: none;
 }
-@media (min-width: 64rem) {
-  .arena::before {
-    width: max(104%, 60rem);
-    background-image: url('/ground.webp');
+.arena::before {
+  z-index: -2;
+  background:
+    linear-gradient(rgb(4 6 10 / 0) 34%, rgb(4 6 10 / 0.6) 62%),
+    url('/ground-tall.webp') top / cover no-repeat;
+}
+.arena::after {
+  z-index: -1;
+  background:
+    radial-gradient(80% 58% at 2% 12%, var(--glow) 35%, transparent),
+    radial-gradient(80% 58% at 98% 12%, var(--rival) 35%, transparent);
+  mix-blend-mode: color;
+}
+/* A panel that is a ground of its own, except on a phone, where it would be the second one. */
+@media (max-width: 63.99rem) {
+  .arena-lg {
+    background: none;
+    overflow: visible;
+  }
+  .arena-lg::before,
+  .arena-lg::after {
+    content: none;
   }
 }
-/* A sheet of glass, for the one card that sits on the picture. */
-.glass {
-  background: rgb(8 12 22 / 0.42);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.14),
-    0 30px 60px -30px rgb(0 0 0 / 0.6);
-  backdrop-filter: blur(14px) saturate(1.3);
+@media (min-width: 64rem) {
+  /* Darker in the middle, so a line of text never ends inside a beam. */
+  .arena-lg::before {
+    background:
+      radial-gradient(42% 46% at 50% 34%, rgb(4 6 10 / 0.75) 50%, transparent),
+      linear-gradient(rgb(4 6 10 / 0) 34%, rgb(4 6 10 / 0.7) 62%),
+      url('/ground-tall.webp') top / cover no-repeat;
+  }
+}
+/* A result in the feed. On a tablet it is wide, and so is its picture, or the words land on a lamp. */
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .arena-result::before {
+    background:
+      linear-gradient(rgb(4 6 10 / 0) 25%, rgb(4 6 10 / 0.65) 55%),
+      url('/ground.webp') top / cover no-repeat;
+  }
+}
+/* Behind the top of a whole page. The grass runs out under whatever comes next. */
+.ground {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  aspect-ratio: 2 / 3;
+  mask-image: linear-gradient(#000 66%, transparent);
+}
+@media (min-width: 40rem) {
+  .ground {
+    /* not aspect-ratio: with a min-height it would grow wider than the page */
+    aspect-ratio: auto;
+    height: max(56.25vw, 46rem);
+  }
+  .ground::before {
+    background:
+      linear-gradient(rgb(4 6 10 / 0) 34%, rgb(4 6 10 / 0.5) 58%),
+      url('/ground.webp') top / cover no-repeat;
+  }
+  .ground::after {
+    background:
+      radial-gradient(50% 62% at 4% 8%, var(--glow) 35%, transparent),
+      radial-gradient(50% 62% at 96% 8%, var(--rival) 35%, transparent);
+  }
+}
+/* A page with the ground behind it, and what is left of the light further down. */
+.world {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  background:
+    radial-gradient(
+      min(46rem, 70vw) 52rem at -6% 74rem,
+      color-mix(in oklab, var(--glow) 14%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      min(46rem, 70vw) 52rem at 106% 74rem,
+      color-mix(in oklab, var(--rival) 12%, transparent),
+      transparent
+    );
+}
+/* The whole ground lights up for a moment on a six, and turns red on a wicket. */
+.bloom {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(70% 70% at 50% 30%, var(--accent), transparent);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+  animation: bloom 1.8s ease-in-out;
+}
+.bloom[data-kind='wicket'] {
+  background: radial-gradient(90% 90% at 50% 30%, #ff2a1a, transparent);
+  mix-blend-mode: color;
+}
+@keyframes bloom {
+  35% {
+    opacity: 1;
+  }
 }
 
-.arena-quiet::before {
-  opacity: 0.55;
+.crest {
+  filter: drop-shadow(0 1.1rem 1.4rem rgb(0 0 0 / 0.65));
 }
-/* A crest, large and faint, running off the edge of what it is on. */
-.watermark {
-  position: absolute;
-  z-index: -1;
-  opacity: 0.3;
-  pointer-events: none;
+
+/* ---- the bar across the bottom of a broadcast ---- */
+.strap {
+  border-radius: 1rem;
+  background: linear-gradient(rgb(34 40 53 / 0.86), rgb(13 16 23 / 0.94));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 30px 50px -24px #000;
+  backdrop-filter: blur(16px) saturate(1.4);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .strap {
+    background: #161b25;
+    backdrop-filter: none;
+  }
 }
 
 /* ---- buttons ---- */
@@ -190,16 +279,19 @@
   gap: 0.6rem;
   padding: 0 1.4rem;
   border-radius: 0.75rem;
-  background: var(--team);
-  color: var(--on-team);
-  font-weight: 700;
+  background: linear-gradient(color-mix(in oklab, var(--accent) 78%, #fff), var(--accent));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    0 14px 28px -16px var(--glow);
+  color: var(--on-accent);
+  font-weight: 750;
   white-space: nowrap;
   transition:
     transform 160ms var(--ease-land),
-    opacity 160ms;
+    filter 160ms;
 }
 .button:hover {
-  opacity: 0.88;
+  filter: brightness(1.08);
 }
 .button:active {
   transform: scale(0.97);
@@ -209,6 +301,7 @@
 }
 .button-quiet {
   background: var(--raised);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
   color: var(--text);
 }
 .press {
@@ -246,64 +339,141 @@
   background: currentColor;
 }
 
-/* ---- one ball ---- */
-.tile {
+/* ---- one ball: a real one, dyed by what it was worth ---- */
+.ball {
+  --leather: #fff;
   display: grid;
   flex: none;
   place-items: center;
-  border-radius: 0.5rem;
-  background: var(--raised);
+  /* the seam is on the left, so the number sits a little to the right */
+  padding-left: 0.28em;
+  border-radius: 50%;
+  background: url('/ball.webp') center / 102% var(--leather);
+  background-blend-mode: multiply;
+  box-shadow: 0 0.35em 0.5em -0.2em rgb(0 0 0 / 0.8);
+  color: #0d1118;
 }
-.tile[data-kind='four'] {
-  background: light-dark(
-    color-mix(in oklab, var(--field) 20%, #fff),
-    color-mix(in oklab, var(--accent) 32%, var(--panel))
-  );
-  color: light-dark(var(--field), #fff);
-}
-.tile[data-kind='six'] {
-  background: var(--team);
-  color: var(--on-team);
-}
-.tile[data-kind='wicket'] {
-  background: #c9271b;
+.ball[data-kind='dot'] {
+  --leather: #59637a;
   color: #fff;
 }
-.tile[data-kind='extra'] {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--soft);
+.ball[data-kind='four'] {
+  --leather: color-mix(in oklab, var(--accent) 38%, #fff);
 }
-.tile[data-kind='empty'] {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--line);
+.ball[data-kind='six'] {
+  --leather: color-mix(in oklab, var(--accent) 74%, #fff);
+}
+.ball[data-kind='wicket'] {
+  --leather: #e3231a;
+  color: #fff;
+}
+.ball[data-kind='extra'] {
+  --leather: #b9c2d0;
+}
+.ball[data-kind='empty'] {
+  background: rgb(255 255 255 / 0.05);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
 }
 
-/* A four, a six or a wicket takes the whole width of the feed. */
-.moment {
+/* ---- the big moments, in pictures ---- */
+
+/* Every picture is dark on the left, for words, and lit in plain white from the right. */
+.photo {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  margin-inline: -0.5rem;
-  padding: 0.9rem 1rem;
-  border-radius: 0.75rem;
+  background: #04060a;
 }
-.moment[data-kind='four'] {
-  background: linear-gradient(
-    100deg,
-    var(--field) 30%,
-    color-mix(in oklab, var(--field) 78%, var(--accent))
+.photo::before,
+.photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.photo::before {
+  background:
+    var(--shade, linear-gradient(90deg, rgb(4 6 10 / 0.6), rgb(4 6 10 / 0) 70%)),
+    var(--picture) var(--at, 82%) 50% / cover no-repeat;
+}
+/* the light in it takes the team's colour */
+.photo::after {
+  background: radial-gradient(
+    70% 130% at 96% 10%,
+    color-mix(in oklab, var(--glow) 80%, transparent) 20%,
+    transparent
   );
+  mix-blend-mode: color;
 }
-/* the biggest hit gets the bright colour */
-.moment[data-kind='six'] {
-  background: var(--accent);
-  color: var(--on-accent);
+.photo[data-kind='four'] {
+  --picture: url('/four.webp');
 }
-.moment[data-kind='wicket'] {
-  background: linear-gradient(100deg, #8e1410 30%, #d5382a);
+.photo[data-kind='six'] {
+  --picture: url('/six.webp');
+}
+.photo[data-kind='wicket'] {
+  --picture: url('/out.webp');
+}
+.photo[data-kind='wicket']::after {
+  content: none;
 }
 
-/* ---- calling an over: how big a score each choice is, and how long is left ---- */
+/* In the feed it takes the whole width. */
+.moment {
+  min-height: 10.5rem;
+  border-radius: 0.75rem;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+.moment::before {
+  background-position: left, right;
+  background-size:
+    auto,
+    auto 122%;
+}
+/* wider than its picture: fade the edge where the picture starts */
+@media (min-width: 40rem) {
+  .moment::before {
+    inset: -11% 0 -11% auto;
+    aspect-ratio: 16 / 9;
+    background-size: auto, cover;
+    mask-image: linear-gradient(90deg, transparent, #000 40%);
+  }
+}
+@media (max-width: 39.99rem) {
+  /* on a phone the words run closer to the light */
+  .moment {
+    --shade: linear-gradient(90deg, rgb(4 6 10 / 0.7) 48%, rgb(4 6 10 / 0) 74%);
+  }
+  /* three stumps need more room than one ball does */
+  .moment[data-kind='wicket']::before {
+    background-position:
+      left,
+      right -2.4rem bottom;
+    background-size:
+      auto,
+      auto 15rem;
+  }
+}
+/* On a tall screen the picture keeps to the lower half and the words get the dark above it. */
+@media (max-width: 63.99rem) {
+  .photo-low::before {
+    top: auto;
+    height: 64svh;
+    mask-image: linear-gradient(transparent, #000 25%);
+  }
+}
+.moment.arrive::before {
+  animation: settle 900ms var(--ease-land);
+}
+@keyframes settle {
+  from {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+}
+
+/* ---- calling an over: how big a score each choice is ---- */
 .level {
   display: flex;
   align-items: flex-end;
@@ -335,7 +505,9 @@
 .digits {
   display: inline-flex;
   overflow: hidden;
-  padding-block: 0.06em;
+  /* room for the ends of the outer digits, which stick out of their boxes */
+  margin-inline: -0.06em;
+  padding: 0.06em;
 }
 .digits > span {
   animation: roll 260ms var(--ease-land) both;
@@ -358,6 +530,16 @@
     opacity: 0;
   }
 }
+/* the newest ball drops into its place */
+.drop {
+  animation: drop 420ms var(--ease-land) both;
+}
+@keyframes drop {
+  from {
+    transform: translateY(-1.1rem) rotate(-50deg);
+    opacity: 0;
+  }
+}
 .wait {
   animation: wait 1.4s ease-in-out infinite;
 }
@@ -366,7 +548,6 @@
     opacity: 0.45;
   }
 }
-
 /* The switch in the menu and the system setting do the same thing. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -394,10 +575,11 @@
   margin-inline: auto;
   padding: 0.3rem;
   border-radius: 1.25rem;
-  background: color-mix(in oklab, var(--panel) 82%, transparent);
+  background: rgb(20 25 35 / 0.82);
   box-shadow:
-    0 0 0 1px var(--edge),
-    0 16px 36px -10px var(--lift);
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 16px 36px -10px #000;
   backdrop-filter: blur(18px) saturate(1.6);
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -421,8 +603,8 @@
     color 200ms;
 }
 .section-nav > button[aria-current='true'] {
-  background: var(--team);
-  color: var(--on-team);
+  background: linear-gradient(color-mix(in oklab, var(--accent) 78%, #fff), var(--accent));
+  color: var(--on-accent);
 }
 @media (min-width: 64rem) {
   .section-nav {
@@ -439,7 +621,7 @@
 }
 @media (min-width: 64rem) {
   .chat {
-    height: 40rem;
+    height: 43rem;
   }
 }
 
@@ -457,7 +639,7 @@
   animation: drawer-up 300ms var(--ease-land);
 }
 .drawer::backdrop {
-  background: rgb(6 9 16 / 0.6);
+  background: rgb(3 5 8 / 0.72);
 }
 @keyframes drawer-up {
   from {
@@ -488,7 +670,7 @@
   height: 1.875rem;
   margin-top: 0.2rem;
   border-radius: 1rem;
-  background: light-dark(#7c889b, #56637a);
+  background: #56637a;
   cursor: pointer;
   transition: background 160ms;
 }
@@ -506,7 +688,7 @@
   background: var(--good);
 }
 .switch:checked::before {
-  background: light-dark(#fff, #0b0f16);
+  background: #0b0f16;
   transform: translateX(1.375rem);
 }
 
@@ -515,9 +697,9 @@
   width: 100%;
   min-height: 3rem;
   padding: 0 0.9rem;
-  border: 1px solid light-dark(#7c889b, #6b7890);
+  border: 1px solid #6b7890;
   border-radius: 0.75rem;
-  background: var(--panel);
+  background: rgb(4 6 10 / 0.55);
   font-size: 1.0625rem;
 }
 .field::placeholder {

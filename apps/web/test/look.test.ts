@@ -16,9 +16,9 @@ function contrast(a: string, b: string): number {
 
 describe('team colours', () => {
   it.each(['PAN', 'HAW', 'DEL', 'SUM'])('%s can be read everywhere it is used', (code) => {
-    const { field, accent, onAccent } = coloursOf(code);
-    expect(contrast('#ffffff', field)).toBeGreaterThan(7);
-    expect(contrast(accent, field)).toBeGreaterThan(4.5);
+    const { accent, onAccent } = coloursOf(code);
+    // the lightest panel on the page
+    expect(contrast(accent, '#1c2330')).toBeGreaterThan(7);
     expect(contrast(onAccent, accent)).toBeGreaterThan(4.5);
   });
 });

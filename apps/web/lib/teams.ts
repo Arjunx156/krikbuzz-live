@@ -1,19 +1,19 @@
 import { TEAM_NAMES } from '@krikbuzz/shared';
 import type { CSSProperties } from 'react';
 
-/** A team is one deep colour, with white text on it, and one bright colour that stands out on it. */
+/** The colour of a team's floodlights, and the bright metal of its crest for text and buttons. */
 export interface TeamColours {
-  field: string;
+  glow: string;
   accent: string;
-  /** Text on the bright colour. */
+  /** Text on the accent. */
   onAccent: string;
 }
 
 const TEAMS: Record<string, TeamColours> = {
-  HAW: { field: '#12348f', accent: '#9dbcff', onAccent: '#0a1c4d' },
-  PAN: { field: '#4b1a5e', accent: '#ffc247', onAccent: '#2c0d38' },
-  DEL: { field: '#07553b', accent: '#74e3b3', onAccent: '#04301f' },
-  SUM: { field: '#86153a', accent: '#ffa3ba', onAccent: '#3e0a1b' },
+  HAW: { glow: '#2f6bff', accent: '#86aeff', onAccent: '#071535' },
+  PAN: { glow: '#ff9d0a', accent: '#ffc64a', onAccent: '#2a1700' },
+  DEL: { glow: '#00b8a0', accent: '#58e6cd', onAccent: '#00231d' },
+  SUM: { glow: '#ff8a55', accent: '#ffb594', onAccent: '#331003' },
 };
 
 export const coloursOf = (code: string): TeamColours => TEAMS[code] ?? TEAMS.HAW!;
@@ -25,11 +25,11 @@ export const crestOf = (code: string): string =>
 
 /** One team's colours as CSS variables, for everything inside the element that gets them. */
 export function worldOf(code: string, rival = code): CSSProperties {
-  const { field, accent, onAccent } = coloursOf(code);
+  const { glow, accent, onAccent } = coloursOf(code);
   return {
-    '--field': field,
+    '--glow': glow,
     '--accent': accent,
     '--on-accent': onAccent,
-    '--rival': coloursOf(rival).field,
+    '--rival': coloursOf(rival).glow,
   } as CSSProperties;
 }
