@@ -1,4 +1,6 @@
-import type { CSSProperties } from 'react';
+'use client';
+
+import { useState, type CSSProperties } from 'react';
 import { fit } from '@/lib/type';
 
 /**
@@ -16,12 +18,25 @@ export function FitText({ text, size, still }: { text: string; size: number; sti
       <span className="fit-line" style={style}>
         {[...text].map((letter, i) => (
           <span key={`${i}${letter}`} className="fit-letter">
-            <span className={still ? '' : 'slam'} style={{ animationDelay: `${i * 35}ms` }}>
+            <Letter still={still} place={i}>
               {letter}
-            </span>
+            </Letter>
           </span>
         ))}
       </span>
+    </span>
+  );
+}
+
+/** Decides once, when it first appears, whether to make an entrance. */
+function Letter(props: { children: string; still?: boolean; place: number }) {
+  const [enters] = useState(!props.still);
+  return (
+    <span
+      className={enters ? 'slam' : undefined}
+      style={{ animationDelay: `${props.place * 35}ms` }}
+    >
+      {props.children}
     </span>
   );
 }

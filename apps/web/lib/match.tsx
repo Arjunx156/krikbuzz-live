@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useState,
   type ReactNode,
 } from 'react';
@@ -40,7 +41,8 @@ export function MatchProvider(props: {
   });
   const still = useStill();
 
-  useEffect(() => {
+  // a layout effect, so it connects while the page shift is still playing
+  useLayoutEffect(() => {
     context.socket.start();
     return () => context.socket.stop();
   }, [context]);

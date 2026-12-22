@@ -1,7 +1,7 @@
 'use client';
 
 import type { Ball } from '@krikbuzz/shared';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Brand } from '@/components/Brand';
 import { FitText } from '@/components/FitText';
@@ -45,28 +45,33 @@ export function Stage(props: {
   const still = useStill();
   const viewers = useMatch((state) => state.viewers);
   const line = useMatch(useShallow(scorelineOf));
+  // the score is simply there when the page opens; digits that change after that slam in
+  const playing = useMatch((state) => state.animate);
 
-  useEffect(() => {
+  // Layout effects, because React holds ordinary ones back until the page shift is over. The
+  // first picture has to be on the canvas before the poster starts to wipe away.
+  useLayoutEffect(() => {
+    const box = frame.current!;
     const stage = new StagePlayer(back.current!, front.current!, setCall);
     player.current = stage;
-    const resize = new ResizeObserver(([entry]) => {
-      stage.resize(entry!.contentRect.width, entry!.contentRect.height);
-    });
-    resize.observe(frame.current!);
+    const fill = () => stage.resize(box.clientWidth, box.clientHeight);
+    fill();
+    const resize = new ResizeObserver(fill);
+    resize.observe(box);
     return () => {
       resize.disconnect();
       stage.stop();
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     player.current?.setTeams(coloursOf(sides.batting), coloursOf(sides.bowling));
   }, [sides]);
-  useEffect(() => player.current?.setStill(still), [still]);
+  useLayoutEffect(() => player.current?.setStill(still), [still]);
   useEffect(() => {
     if (player.current) player.current.fans = viewers ?? 0;
   }, [viewers]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hidden) player.current?.stop();
     else player.current?.start();
   }, [hidden]);
@@ -119,7 +124,7 @@ export function Stage(props: {
             {shout ? (
               <FitText key={`call-${call!.ball.seq}`} text={shout} size={54} />
             ) : (
-              score && <FitText key="score" text={score} size={54} still={still} />
+              score && <FitText key="score" text={score} size={54} still={still || !playing} />
             )}
           </div>
         </ScoreShift>

@@ -1,6 +1,6 @@
 'use client';
 
-import type { Ball } from '@krikbuzz/shared';
+import { BALLS_PER_OVER, type Ball } from '@krikbuzz/shared';
 import { useShallow } from 'zustand/react/shallow';
 import { beadText, currentOver, outcome, plural } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
@@ -18,7 +18,9 @@ export function toneOf(ball: Ball): string {
 export function OverTiles() {
   const balls = useMatch(useShallow((state) => currentOver(state.balls)));
   const legal = balls.filter((ball) => ball.isLegal).length;
-  const over = (balls.at(-1)?.over ?? 0) + 1;
+  // until the balls arrive, the server's summary knows which over it is
+  const bowledSoFar = useMatch((state) => state.summary?.score.legalBalls ?? 0);
+  const over = (balls.at(-1)?.over ?? Math.floor(bowledSoFar / BALLS_PER_OVER)) + 1;
   const runs = totalOf(balls);
 
   return (
@@ -27,7 +29,7 @@ export function OverTiles() {
         <h2 id="over-title" className="heading">
           Over {over}
         </h2>
-        <p className="text-2xl big-narrow">{plural(runs, 'run')}</p>
+        <p className="text-2xl big-narrow">{balls.length > 0 && plural(runs, 'run')}</p>
       </div>
       {/* wider than the screen on both sides, so the lean never shows a gap */}
       <ol className="-mx-3 flex h-[4.75rem] gap-1">
@@ -41,7 +43,7 @@ export function OverTiles() {
             </span>
           </li>
         ))}
-        {Array.from({ length: Math.max(0, 6 - legal) }, (_, i) => (
+        {Array.from({ length: Math.max(0, BALLS_PER_OVER - legal) }, (_, i) => (
           <li
             key={`left-${i}`}
             aria-hidden

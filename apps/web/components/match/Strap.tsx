@@ -15,15 +15,17 @@ export function Strap(props: {
   const { replay, onLive, called } = props;
   const last = useMatch((state) => state.balls.at(-1));
   const phase = useMatch((state) => state.connection.phase);
+  const started = useMatch((state) => (state.summary?.lastSeq ?? 0) > 0);
   const retry = useRetry();
   const ball = replay ?? last;
 
   if (!ball) {
     const stuck = phase === 'reconnecting' || phase === 'offline';
+    const waiting = started ? 'Catching up' : 'First ball coming up';
     return (
       <div className="strap">
         <Slab className="bg-on px-4 py-2 font-semibold text-field">
-          {stuck ? "Can't reach the match. Retrying." : 'First ball coming up'}
+          {stuck ? "Can't reach the match. Retrying." : waiting}
         </Slab>
         {phase === 'reconnecting' && (
           <button type="button" onClick={retry} className="button mt-1 min-h-11!">
