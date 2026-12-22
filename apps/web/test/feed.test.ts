@@ -1,6 +1,6 @@
 import type { Ball, Delivery } from '@krikbuzz/shared';
 import { describe, expect, it } from 'vitest';
-import { beadText, buildFeed, currentOver, onStrike, outcome, spoken } from '../lib/feed';
+import { beadText, buildFeed, currentOver, onStrike, outcome, plural, spoken } from '../lib/feed';
 import { bowled, dot, innings, runs, wide } from './balls';
 
 const one = (delivery: Partial<Delivery>): Ball => innings([{ ...dot, ...delivery }])[0]!;
@@ -87,4 +87,8 @@ it('reads a wicket out as one sentence', () => {
   expect(spoken(innings([runs(4), bowled()]).at(-1)!)).toBe(
     'Out. Asha b Chand. HAW 4 for 1 after 0.2 overs.',
   );
+});
+
+it('never says "1 runs"', () => {
+  expect([0, 1, 2].map((n) => plural(n, 'run'))).toEqual(['0 runs', '1 run', '2 runs']);
 });

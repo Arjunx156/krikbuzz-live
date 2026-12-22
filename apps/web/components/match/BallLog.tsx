@@ -3,7 +3,7 @@
 import { TEAM_NAMES, type Ball } from '@krikbuzz/shared';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { buildFeed, dismissal, outcome, whoToWhom, type FeedRow } from '@/lib/feed';
+import { buildFeed, dismissal, outcome, plural, whoToWhom, type FeedRow } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { useStill } from '@/lib/prefs';
 import { worldOf } from '@/lib/teams';
@@ -130,7 +130,8 @@ function Divider({ row }: { row: Exclude<FeedRow, { kind: 'ball' }> }) {
     return (
       <p className="flex items-baseline justify-between gap-4 bg-ink px-4 py-3 font-semibold text-sheet sm:px-6">
         <span>
-          End of over {row.over}: {row.runs} runs{wickets}
+          End of over {row.over}: {plural(row.runs, 'run')}
+          {wickets}
         </span>
         <span className="text-xl big-narrow">
           {score.runs}/{score.wickets}

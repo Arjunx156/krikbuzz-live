@@ -2,7 +2,7 @@
 
 import type { Ball } from '@krikbuzz/shared';
 import { useShallow } from 'zustand/react/shallow';
-import { beadText, currentOver, outcome } from '@/lib/feed';
+import { beadText, currentOver, outcome, plural } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { totalOf } from '@/lib/overs';
 
@@ -27,9 +27,7 @@ export function OverTiles() {
         <h2 id="over-title" className="heading">
           Over {over}
         </h2>
-        <p className="text-2xl big-narrow">
-          {runs} {runs === 1 ? 'run' : 'runs'}
-        </p>
+        <p className="text-2xl big-narrow">{plural(runs, 'run')}</p>
       </div>
       {/* wider than the screen on both sides, so the lean never shows a gap */}
       <ol className="-mx-3 flex h-[4.75rem] gap-1">

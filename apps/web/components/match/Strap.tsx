@@ -51,7 +51,8 @@ export function Strap(props: {
         <button
           type="button"
           onClick={onLive}
-          className="button absolute right-4 bottom-0 min-h-11!"
+          // level with the outcome, which is short, and never over the names
+          className="button absolute top-0 right-4 min-h-11!"
         >
           <span>Back to live</span>
         </button>

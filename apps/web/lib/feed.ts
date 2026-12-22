@@ -8,6 +8,9 @@ import {
   type Score,
 } from '@krikbuzz/shared';
 
+/** "1 run", "2 runs". */
+export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
 export type FeedRow =
   | { kind: 'ball'; key: string; ball: Ball }
   | { kind: 'over'; key: string; over: number; runs: number; wickets: number; ball: Ball }

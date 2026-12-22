@@ -3,7 +3,7 @@
 import { BALLS_PER_INNINGS, projectedScore } from '@krikbuzz/shared';
 import { useShallow } from 'zustand/react/shallow';
 import { FitText } from '@/components/FitText';
-import { chase } from '@/lib/feed';
+import { chase, plural } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { scorelineOf } from '@/lib/store';
 
@@ -54,7 +54,7 @@ export function Chase() {
       </h2>
       <p className="mt-4">
         <span className="sr-only">
-          {need.runs} runs from {need.balls} balls
+          {plural(need.runs, 'run')} from {plural(need.balls, 'ball')}
         </span>
         <FitText text={`${need.runs} OFF ${need.balls}`} size={30} />
       </p>

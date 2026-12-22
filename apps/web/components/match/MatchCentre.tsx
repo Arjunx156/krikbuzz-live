@@ -30,6 +30,9 @@ export function MatchCentre(props: { matchId: string; summary: MatchSummary | nu
   );
 }
 
+/** Same width as the two columns in globals.css. */
+const SIDE_BY_SIDE = '(min-width: 1024px)';
+
 const BEFORE_THE_TOSS: Sides = { batting: 'HAW', bowling: 'PAN' };
 
 /** Whose colours the page wears. They change behind the stinger, not in front of everybody. */
@@ -58,6 +61,7 @@ function Match({ matchId }: { matchId: string }) {
   const [replay, setReplay] = useState<Ball | null>(null);
   const [scrolledPast, setScrolledPast] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  const still = useStill();
 
   // on a phone the page slides over the stage; notice when it has covered it
   useEffect(() => {
@@ -69,10 +73,15 @@ function Match({ matchId }: { matchId: string }) {
     return () => watcher.disconnect();
   }, []);
 
-  const watch = useCallback((ball: Ball) => {
-    setReplay(ball);
-    scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const watch = useCallback(
+    (ball: Ball) => {
+      setReplay(ball);
+      // side by side, the stage is already in view and the fan keeps their place in the list
+      if (matchMedia(SIDE_BY_SIDE).matches) return;
+      scrollTo({ top: 0, behavior: still ? 'instant' : 'smooth' });
+    },
+    [still],
+  );
   const backToLive = useCallback(() => setReplay(null), []);
 
   return (

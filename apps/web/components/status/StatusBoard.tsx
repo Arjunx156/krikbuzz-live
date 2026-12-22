@@ -6,6 +6,7 @@ import { FitText } from '@/components/FitText';
 import { Footer } from '@/components/Footer';
 import { Menu } from '@/components/Menu';
 import { getStatus, type ServerStatus } from '@/lib/api';
+import { plural } from '@/lib/feed';
 import { worldOf } from '@/lib/teams';
 import { duration } from '@/lib/time';
 import { useLatest } from '@/lib/useLatest';
@@ -67,7 +68,7 @@ function Numbers({ status }: { status: ServerStatus }) {
     <>
       <section aria-labelledby="fans" className="bg-shade px-4 pt-10 pb-8 text-on sm:px-6">
         <h2 id="fans" className="heading">
-          {ws.connected} {ws.connected === 1 ? 'fan' : 'fans'} connected
+          {plural(ws.connected, 'fan')} connected
         </h2>
         <p className="mt-1">One lit seat each. The most at once was {ws.peak}.</p>
         <Crowd lit={ws.connected} />
