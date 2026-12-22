@@ -3,7 +3,7 @@
 import { BALLS_PER_INNINGS, projectedScore } from '@krikbuzz/shared';
 import { useShallow } from 'zustand/react/shallow';
 import { FitText } from '@/components/FitText';
-import { chase, plural } from '@/lib/feed';
+import { chase, closing, plural } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { scorelineOf } from '@/lib/store';
 
@@ -16,6 +16,26 @@ export function Chase() {
   if (!line) return null;
   const { score, batting } = line;
   const need = chase(score);
+  const over = closing(line);
+
+  if (over) {
+    return (
+      <section
+        aria-labelledby="chase-title"
+        data-team={batting}
+        className="weave bg-field px-4 pt-8 pb-7 text-on sm:px-6"
+      >
+        <h2 id="chase-title" className="heading">
+          {over.title}
+        </h2>
+        <p className="mt-4">
+          <span className="sr-only">{over.big}</span>
+          <FitText text={over.big} size={over.big.length > 4 ? 28 : 46} />
+        </p>
+        <p className="mt-4 text-lg">{over.note}</p>
+      </section>
+    );
+  }
 
   if (!need) {
     const early = score.legalBalls < ENOUGH_BALLS;
@@ -55,7 +75,7 @@ export function Chase() {
       className="weave overflow-hidden bg-field px-4 pt-8 pb-7 text-on sm:px-6"
     >
       <h2 id="chase-title" className="heading">
-        {need.runs === 0 ? `${batting} have won` : `${batting} need`}
+        {batting} need
       </h2>
       <p className="mt-4">
         <span className="sr-only">

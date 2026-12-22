@@ -1,7 +1,7 @@
 'use client';
 
 import { useShallow } from 'zustand/react/shallow';
-import { chase } from '@/lib/feed';
+import { chase, closing } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { useStill } from '@/lib/prefs';
 import { scorelineOf } from '@/lib/store';
@@ -13,6 +13,7 @@ export function ScoreBug({ show }: { show: boolean }) {
   if (!line) return null;
   const { score, batting } = line;
   const need = chase(score);
+  const over = closing(line);
   return (
     <button
       type="button"
@@ -29,7 +30,8 @@ export function ScoreBug({ show }: { show: boolean }) {
         <span>{score.overs}</span>
       </span>
       <span className="font-semibold">
-        {need ? `${need.runs} off ${need.balls}` : `${score.runRate.toFixed(2)} an over`}
+        {over?.short ??
+          (need ? `${need.runs} off ${need.balls}` : `${score.runRate.toFixed(2)} an over`)}
       </span>
     </button>
   );

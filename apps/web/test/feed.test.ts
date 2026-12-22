@@ -1,6 +1,15 @@
-import type { Ball, Delivery } from '@krikbuzz/shared';
+import { buildScore, type Ball, type Delivery } from '@krikbuzz/shared';
 import { describe, expect, it } from 'vitest';
-import { beadText, buildFeed, currentOver, onStrike, outcome, plural, spoken } from '../lib/feed';
+import {
+  beadText,
+  buildFeed,
+  closing,
+  currentOver,
+  onStrike,
+  outcome,
+  plural,
+  spoken,
+} from '../lib/feed';
 import { bowled, dot, innings, runs, wide } from './balls';
 
 const one = (delivery: Partial<Delivery>): Ball => innings([{ ...dot, ...delivery }])[0]!;
@@ -91,4 +100,27 @@ it('reads a wicket out as one sentence', () => {
 
 it('never says "1 runs"', () => {
   expect([0, 1, 2].map((n) => plural(n, 'run'))).toEqual(['0 runs', '1 run', '2 runs']);
+});
+
+describe('closing', () => {
+  const after = (runs: number, wickets: number, legalBalls: number, target: number | null) =>
+    closing({
+      score: buildScore(runs, wickets, legalBalls, target),
+      batting: 'PAN',
+      bowling: 'HAW',
+    });
+
+  it('says nothing while the innings is on', () => {
+    expect(after(150, 9, 119, null)).toBeNull();
+    expect(after(150, 9, 119, 152)).toBeNull();
+  });
+
+  it.each([
+    ['all out in the first innings', after(150, 10, 90, null), 'HAW need', '151', 'to win.'],
+    ['out of balls', after(147, 6, 120, 151), 'Match over', 'HAW WIN', 'HAW won by 3 runs.'],
+    ['target reached', after(153, 4, 100, 151), 'Match over', 'PAN WIN', 'PAN won by 6 wickets.'],
+    ['scores level', after(150, 6, 120, 151), 'Match over', 'TIED', 'Match tied.'],
+  ])('%s', (_name, got, title, big, note) => {
+    expect(got).toMatchObject({ title, big, note });
+  });
 });

@@ -7,6 +7,7 @@ import {
   type Ball,
   type Score,
 } from '@krikbuzz/shared';
+import type { Scoreline } from './store';
 
 /** "1 run", "2 runs". */
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -153,4 +154,27 @@ export function spoken(ball: Ball): string {
 /** What the side batting second still has to do. Null in the first innings. */
 export function chase({ target, runs, ballsLeft }: Score) {
   return target === null ? null : { runs: Math.max(0, target - runs), balls: ballsLeft };
+}
+
+/** What the panel says between the last ball of an innings and the next one. Null while it is on. */
+export function closing({
+  score,
+  batting,
+  bowling,
+}: Pick<Scoreline, 'score' | 'batting' | 'bowling'>) {
+  if (!inningsIsOver(score)) return null;
+  if (score.target === null) {
+    const target = `${score.runs + 1}`;
+    return {
+      title: `${bowling} need`,
+      big: target,
+      note: 'to win.',
+      short: `${bowling} need ${target}`,
+    };
+  }
+  const note = `${describeResult(score, batting, bowling)}.`;
+  const level = score.runs === score.target - 1;
+  const winner = score.runs >= score.target ? batting : bowling;
+  const big = level ? 'TIED' : `${winner} WIN`;
+  return { title: 'Match over', big, note, short: big };
 }
