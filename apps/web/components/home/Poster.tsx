@@ -69,7 +69,10 @@ export function Poster({ match, first }: { match: MatchSummary; first: boolean }
           transitionTypes={['nav-forward']}
           className="poster-link text-on-away"
         >
-          <span className="poster-small max-w-[14em]">{headline(match)}</span>
+          {/* two short lines on a phone, clear of the batter's front foot */}
+          <span className="poster-small -mr-2 max-w-[8em] text-right text-balance landscape:max-w-[14em]">
+            {headline(match)}
+          </span>
           <span className="button">
             <span>Watch live</span>
           </span>
