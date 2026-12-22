@@ -1,4 +1,4 @@
-// Calls every endpoint that exists so far on a deployed server and checks status and shape.
+// Calls every endpoint on a deployed server and checks status and shape.
 //
 //   pnpm smoke --api https://host
 //
@@ -62,6 +62,42 @@ check(
   seqs.length >= lastSeq - since && seqs.every((seq, i) => seq === since + 1 + i),
   seqs,
 );
+
+type Window = { innings: number; over: number };
+/** Predicts the over that is open now. The window can move between the two calls. */
+async function predict(token?: string) {
+  const { matches } = (await call('GET', '/api/matches')).body as { matches: Json[] };
+  const { innings, over } = matches.find((m) => m.id === 'demo')!.predictionWindow as Window;
+  return call('POST', '/api/matches/demo/predictions', { innings, over, bucket: '6-10' }, token);
+}
+let guess = await predict(fanToken);
+if (guess.status !== 201) guess = await predict(fanToken);
+check('POST /predictions is 201', guess.status === 201 && !!guess.body.prediction, guess);
+check('predictions without a token is 401', (await predict()).status === 401);
+const started = { innings: 1, over: 25, bucket: '0-5' };
+const closed = await call('POST', '/api/matches/demo/predictions', started, fanToken);
+check('an over that is not open is refused', closed.status >= 400 && closed.status < 500, closed);
+const board = await call('GET', '/api/matches/demo/leaderboard');
+check('GET /leaderboard is 200', board.status === 200 && Array.isArray(board.body.leaderboard));
+
+const say = (text: string, token?: string) =>
+  call('POST', '/api/matches/demo/chat', { text }, token);
+const said = await say('What a shot', fanToken);
+check('POST /chat is 201', said.status === 201 && !!said.body.message, said);
+check('chat without a token is 401', (await say('hello')).status === 401);
+const abuse = await say('you stupid idiot', fanToken);
+check('abusive chat is 422', abuse.status === 422, abuse);
+const statuses = [];
+for (let i = 3; i <= 6; i += 1) statuses.push((await say(`Good over ${i}`, fanToken)).status);
+check('the sixth message in 10 seconds is 429', statuses.at(-1) === 429, statuses);
+
+const ask = (question: string, token?: string) =>
+  call('POST', '/api/matches/demo/ask', { question }, token);
+const answer = await ask('What is the score?', fanToken);
+check('POST /ask is 200', answer.status === 200 && /\d/.test(String(answer.body.answer)), answer);
+const refusal = await ask('Who will win the World Cup?', fanToken);
+check('a question outside the match is refused', refusal.body.refused === true, refusal);
+check('ask without a token is 401', (await ask('What is the score?')).status === 401);
 
 const simulate = (token?: string, body?: Json) =>
   call('POST', '/api/matches/demo/simulate', body, token);
