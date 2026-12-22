@@ -48,7 +48,6 @@
     scrollbar-color: rgb(0 0 0 / 0.45) transparent;
   }
   body {
-    background: var(--field);
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: 17px;
@@ -123,11 +122,39 @@
   transform-origin: 50% 100%;
 }
 
-/* ---- page shift: the poster on the home page grows into the match ---- */
+/* ---- page shift: the poster on the home page wipes away and the match is behind it ---- */
 ::view-transition-group(.stage),
+::view-transition-group(.stage-back),
 ::view-transition-group(.score) {
-  animation-duration: 520ms;
+  animation-duration: 560ms;
   animation-timing-function: var(--out);
+}
+::view-transition-image-pair(.stage),
+::view-transition-image-pair(.stage-back) {
+  isolation: auto;
+}
+::view-transition-old(.stage),
+::view-transition-new(.stage-back) {
+  z-index: 1;
+  animation: wipe-along-the-slash 560ms cubic-bezier(0.7, 0, 0.2, 1) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(.stage-back) {
+  animation-direction: reverse;
+}
+::view-transition-new(.stage),
+::view-transition-old(.stage-back) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* the edge is as steep as the cut in the poster: 12 degrees over the height of the screen */
+@keyframes wipe-along-the-slash {
+  from {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, -21svh 100%);
+  }
+  to {
+    clip-path: polygon(calc(100% + 21svh) 0, calc(100% + 21svh) 0, 100% 100%, 100% 100%);
+  }
 }
 ::view-transition-old(.score),
 ::view-transition-new(.score) {
@@ -391,6 +418,100 @@
     from {
       transform: translateX(100%);
     }
+  }
+}
+
+/* ---- home page: a fixture poster, cut by the stroke from "142/3" ---- */
+.poster {
+  /* how far the cut travels sideways from top to bottom: height x tan(12deg) */
+  --height: max(100svh, 40rem);
+  --half-cut: calc(var(--height) * 0.1063);
+  position: relative;
+  height: var(--height);
+  overflow: hidden;
+  container-type: inline-size;
+}
+.poster + .poster {
+  margin-top: 0.25rem;
+}
+.poster-away {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    calc(50% + var(--half-cut)) 0,
+    100% 0,
+    100% 100%,
+    calc(50% - var(--half-cut)) 100%
+  );
+  animation: cut-in 700ms var(--out) both;
+}
+@keyframes cut-in {
+  from {
+    transform: translateX(60%);
+  }
+}
+.poster-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(0.25rem, env(safe-area-inset-top)) 1rem 0;
+}
+.poster-home-text,
+.poster-away-text {
+  position: absolute;
+}
+.poster-home-text {
+  top: 4.25rem;
+  left: 1rem;
+  width: 66cqw;
+}
+.poster-score {
+  margin-top: 0.85rem;
+  font-size: 19cqw;
+}
+.poster-away-text {
+  right: 1rem;
+  bottom: 9.5rem;
+  width: 54.5cqw;
+  text-align: right;
+}
+.poster-link {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  text-align: right;
+}
+.poster-link:focus-visible {
+  outline-offset: -6px;
+}
+.poster-link:hover .button {
+  transform: skewX(-20deg) translateX(-3px);
+}
+@media (min-aspect-ratio: 1/1) {
+  .poster-home-text {
+    left: 1.5rem;
+    width: 46cqw;
+  }
+  .poster-score {
+    font-size: 8cqw;
+  }
+  .poster-away-text {
+    top: 4.25rem;
+    right: 1.5rem;
+    bottom: auto;
+    width: 38cqw;
+  }
+  .poster-link {
+    padding: 2.25rem 2rem;
   }
 }
 

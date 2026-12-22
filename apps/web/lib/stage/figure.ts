@@ -140,7 +140,7 @@ export function drawPlayer(pen: CanvasRenderingContext2D, lens: Lens, player: Pl
 
   const head = place(pose.head);
   part(add(head, times(front, 0.02)), () => {
-    limb(pen, lens, chest, head, 0.06, 0.06, kit.skin);
+    limb(pen, lens, mix3(chest, head, 0.42), head, 0.062, 0.062, kit.skin);
     const { x, y, scale } = lens.see(head);
     const looksAway =
       lens.see(add(head, times(sideOn ? [0, 0, faces] : front, 0.1))).depth > lens.see(head).depth;

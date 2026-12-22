@@ -1,9 +1,10 @@
 'use client';
 
 import type { Ball, MatchSummary } from '@krikbuzz/shared';
-import { useCallback, useEffect, useRef, useState, ViewTransition } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Footer } from '@/components/Footer';
+import { StageShift } from '@/components/StageShift';
 import { MatchProvider, useMatch } from '@/lib/match';
 import { useStill } from '@/lib/prefs';
 import { scorelineOf } from '@/lib/store';
@@ -87,11 +88,17 @@ function Match({ matchId }: { matchId: string }) {
       <Announcer />
       <ScoreBug show={scrolledPast} />
       <main className="match">
-        <ViewTransition name={`stage-${matchId}`} share="stage" default="none">
+        <StageShift matchId={matchId}>
           <div className="match-stage">
-            <Stage sides={sides} hidden={scrolledPast} replay={replay} onReplayEnd={backToLive} />
+            <Stage
+              matchId={matchId}
+              sides={sides}
+              hidden={scrolledPast}
+              replay={replay}
+              onReplayEnd={backToLive}
+            />
           </div>
-        </ViewTransition>
+        </StageShift>
         <div className="match-page">
           <div ref={top} aria-hidden className="absolute top-0 h-px w-full lg:hidden" />
           <OverTiles />

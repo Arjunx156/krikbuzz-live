@@ -246,6 +246,10 @@ const kitOf = (shirt: string, ink: string, seat: number, pads?: string): Kit => 
   pads,
 });
 
+/** Batters stand on their own team's colour, so they wear the one that shows up on it. */
+export const batterKit = (team: TeamColours, seat: number): Kit =>
+  kitOf(team.on, team.ink === team.on ? team.pop : team.ink, seat, team.sheet);
+
 const lensFor = (picture: Picture, { plan, t, interval }: Moment): Lens => {
   return new Lens(
     cameraAt(plan, t, interval),
@@ -366,7 +370,7 @@ const ballIsVisible = (plan: Plan, scene: number, t: number, interval: number) =
 export const LATE_MS = 700;
 
 /** Running, then the jump, then the arm comes over. If the ball is late, he waits in the air. */
-function runInPose(untilNext: number) {
+export function runInPose(untilNext: number) {
   if (untilNext < -300) return running((untilNext + RUN_UP_MS) / 58);
   if (untilNext < 0) return poseAt(bowling('steady'), untilNext);
   return mixPose(RELEASE, GATHER, clamp(untilNext / 200));
@@ -469,10 +473,8 @@ function drawBatters(
   scene: number,
   home: TeamColours,
 ): void {
-  const kit = (seat: number) =>
-    kitOf(home.on, home.ink === home.on ? home.pop : home.ink, seat, home.sheet);
-  const striker = kit(0);
-  const partner = kit(3);
+  const striker = batterKit(home, 0);
+  const partner = batterKit(home, 3);
 
   // running between the wickets: one trip per run, both ways
   const total = plan && !plan.ball.wicket && plan.call !== 'wide' ? runsRun(plan) : 0;

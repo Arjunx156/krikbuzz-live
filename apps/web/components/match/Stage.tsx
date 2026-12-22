@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { Brand } from '@/components/Brand';
 import { FitText } from '@/components/FitText';
 import { Menu } from '@/components/Menu';
+import { ScoreShift } from '@/components/StageShift';
 import { useMatch, useOnBall } from '@/lib/match';
 import { useStill } from '@/lib/prefs';
 import type { Plan } from '@/lib/stage/delivery';
@@ -27,6 +28,7 @@ export interface Sides {
  * and outfield behind it, the players in front of it.
  */
 export function Stage(props: {
+  matchId: string;
   sides: Sides;
   /** Scrolled out of sight, so drawing would only waste battery. */
   hidden: boolean;
@@ -34,7 +36,7 @@ export function Stage(props: {
   replay: Ball | null;
   onReplayEnd: () => void;
 }) {
-  const { sides, hidden, replay, onReplayEnd } = props;
+  const { matchId, sides, hidden, replay, onReplayEnd } = props;
   const frame = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLCanvasElement>(null);
   const front = useRef<HTMLCanvasElement>(null);
@@ -112,11 +114,15 @@ export function Stage(props: {
           {line ? `${sides.batting} ${line.score.runs} for ${line.score.wickets}` : 'Live match'}
         </h1>
         {/* the call and the score take turns in the same window, so the new score arrives fresh */}
-        {shout ? (
-          <FitText key={`call-${call!.ball.seq}`} text={shout} size={54} />
-        ) : (
-          score && <FitText key="score" text={score} size={54} still={still} />
-        )}
+        <ScoreShift matchId={matchId}>
+          <div>
+            {shout ? (
+              <FitText key={`call-${call!.ball.seq}`} text={shout} size={54} />
+            ) : (
+              score && <FitText key="score" text={score} size={54} still={still} />
+            )}
+          </div>
+        </ScoreShift>
       </div>
 
       <canvas ref={front} aria-hidden className="absolute inset-0 size-full" />
