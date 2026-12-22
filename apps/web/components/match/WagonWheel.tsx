@@ -69,10 +69,25 @@ export function WagonWheel() {
           aria-label={shown.length === 0 ? 'No scoring shots yet' : summary}
           className="absolute inset-0 size-full overflow-visible"
         >
-          <circle r={ROPE} fill="var(--shade)" />
-          <circle r={ROPE} fill="none" stroke="var(--on)" strokeWidth="1.6" />
-          <circle r="42" fill="none" stroke="var(--field)" strokeWidth="1.4" />
-          <rect x="-3.4" y="-15" width="6.8" height="24" fill="var(--sheet)" />
+          <defs>
+            <pattern id="mown" width="208" height="26" patternUnits="userSpaceOnUse">
+              <rect width="208" height="13" fill="var(--field)" fillOpacity="0.5" />
+            </pattern>
+          </defs>
+          {/* the boards, the mown grass, the rope, the inner circle and the pitch */}
+          <circle r={ROPE + 6} fill="var(--away)" />
+          <circle r={ROPE + 2} fill="var(--shade)" />
+          <circle r={ROPE} fill="url(#mown)" stroke="var(--on)" strokeWidth="1.6" />
+          <circle
+            r="42"
+            fill="none"
+            stroke="var(--on)"
+            strokeOpacity="0.5"
+            strokeWidth="1"
+            strokeDasharray="3 4"
+          />
+          <rect x="-3.6" y="-16" width="7.2" height="26" fill="var(--sheet)" />
+          <path d="M-6-12.5H6M-6 6.5H6" stroke="var(--on)" strokeWidth="0.9" />
           {shown.map((ball) => {
             const [x, y] = endOf(ball);
             const six = ball.runsBat === 6;
