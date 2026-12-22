@@ -435,6 +435,32 @@
   }
 }
 
+/* ---- every team has a pattern: hawk feathers, panther spots, a delta's channels, a summit ---- */
+.weave {
+  position: relative;
+  isolation: isolate;
+}
+.weave::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--weave-colour, var(--shade));
+  mask: var(--weave) 0 0 / var(--weave-size, auto);
+}
+.weave[data-team='HAW'] {
+  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='56'%3E%3Cpath d='M0 0l48 28L96 0v20L48 48 0 20z'/%3E%3C/svg%3E");
+}
+.weave[data-team='PAN'] {
+  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='130'%3E%3Cg fill='none' stroke='%23000' stroke-width='12' stroke-linecap='round'%3E%3Cpath d='M24 40c-10-14 2-30 18-26M56 22c8 10 4 24-8 30M34 56l-2 0M96 34c-4-16 14-26 26-16M132 34c2 12-10 22-22 18M50 92c-4-14 14-24 26-14M84 94c0 12-14 18-26 14M8 104c-6-8-2-20 8-22M120 88c12-8 26 2 24 16M134 118c-10 4-20-2-22-12'/%3E%3C/g%3E%3Cg%3E%3Cellipse cx='40' cy='34' rx='6' ry='5'/%3E%3Cellipse cx='114' cy='36' rx='6' ry='5'/%3E%3Cellipse cx='66' cy='94' rx='6' ry='5'/%3E%3Cellipse cx='126' cy='104' rx='5' ry='5'/%3E%3C/g%3E%3C/svg%3E");
+}
+.weave[data-team='DEL'] {
+  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='44'%3E%3Cpath d='M-30 22q30-26 60 0t60 0 60 0' fill='none' stroke='%23000' stroke-width='14'/%3E%3C/svg%3E");
+}
+.weave[data-team='SUM'] {
+  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='168'%3E%3Cdefs%3E%3Cpath id='a' d='M0 76l23-41 9 9 10-12 11 12 10-12 9 6L95 76zM27 28L46 0l19 24-8 6-9-9-9 10z'/%3E%3C/defs%3E%3Cuse href='%23a' x='-4'/%3E%3Cuse href='%23a' x='84' y='84'/%3E%3Cuse href='%23a' x='-92' y='84'/%3E%3C/svg%3E");
+}
+
 /* ---- home page: a fixture poster, cut by the stroke from "142/3" ---- */
 .poster {
   /* how far the cut travels sideways from top to bottom: height x tan(12deg) */
@@ -448,7 +474,12 @@
 .poster + .poster {
   margin-top: 0.25rem;
 }
+.poster-home {
+  position: absolute;
+  inset: 0;
+}
 .poster-away {
+  --weave-colour: var(--away-shade);
   position: absolute;
   inset: 0;
   clip-path: polygon(
@@ -485,6 +516,11 @@
 .poster-score {
   margin-top: 0.85rem;
   font-size: 19cqw;
+}
+.poster-small {
+  font-size: clamp(1.125rem, 1.7cqw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.3;
 }
 .poster-away-text {
   right: 1rem;
@@ -558,6 +594,23 @@
 }
 .ticket-stub > div {
   width: 100%;
+  max-width: 30rem;
+}
+/* he walks out along the top of the letters, as big as the space above them allows */
+.ticket-player {
+  display: none;
+  position: relative;
+  align-self: stretch;
+  margin-bottom: -1.75rem;
+}
+@media (min-height: 700px) {
+  .ticket-stub {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-height: 50svh;
+  }
+  .ticket-player {
+    display: block;
+  }
 }
 .ticket-form {
   padding: 2.25rem 1rem 3rem;
@@ -571,6 +624,9 @@
   }
   .ticket-stub {
     padding: 0.5rem 2.5rem 2.75rem 1.5rem;
+  }
+  .ticket-stub > div {
+    max-width: none;
   }
   .ticket-stub::after {
     inset: 0 -5px 0 auto;
@@ -602,6 +658,14 @@
 }
 
 /* ---- a page that isn't there ---- */
+.dropped {
+  --drop: 25svh;
+}
+@media (min-aspect-ratio: 1/1) {
+  .dropped {
+    --drop: 19svh;
+  }
+}
 .dropped .fit-letter:nth-child(3) {
   overflow: visible;
 }
@@ -614,23 +678,23 @@
     animation-timing-function: var(--in);
   }
   38% {
-    transform: translateY(30svh) rotate(24deg) scaleY(0.82);
+    transform: translateY(var(--drop)) rotate(24deg) scaleY(0.82);
     animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
   }
   58% {
-    transform: translateY(17svh) rotate(58deg);
+    transform: translateY(calc(var(--drop) * 0.57)) rotate(58deg);
     animation-timing-function: var(--in);
   }
   78% {
-    transform: translateY(30svh) rotate(84deg) scaleY(0.94);
+    transform: translateY(var(--drop)) rotate(84deg) scaleY(0.94);
     animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
   }
   88% {
-    transform: translateY(27svh) rotate(92deg);
+    transform: translateY(calc(var(--drop) * 0.9)) rotate(92deg);
     animation-timing-function: var(--in);
   }
   100% {
-    transform: translateY(30svh) rotate(100deg);
+    transform: translateY(var(--drop)) rotate(100deg);
   }
 }
 
@@ -663,6 +727,7 @@
 /* The score is as wide as the stage, unless that would make it too tall to leave room for play. */
 .stage-score {
   position: absolute;
+  z-index: 1;
   top: calc(3.5rem + env(safe-area-inset-top));
   left: 1rem;
   width: min(100cqw - 2rem, 88cqh);

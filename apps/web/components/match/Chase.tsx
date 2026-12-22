@@ -22,7 +22,11 @@ export function Chase() {
     const left = BALLS_PER_INNINGS - score.legalBalls;
     const projected = projectedScore(score.runs, score.legalBalls);
     return (
-      <section aria-labelledby="chase-title" className="bg-field px-4 pt-8 pb-7 text-on sm:px-6">
+      <section
+        aria-labelledby="chase-title"
+        data-team={batting}
+        className="weave bg-field px-4 pt-8 pb-7 text-on sm:px-6"
+      >
         <h2 id="chase-title" className="heading">
           {early ? `${batting} have` : 'Projected at current rate'}
         </h2>
@@ -47,7 +51,8 @@ export function Chase() {
   return (
     <section
       aria-labelledby="chase-title"
-      className="overflow-hidden bg-field px-4 pt-8 pb-7 text-on sm:px-6"
+      data-team={batting}
+      className="weave overflow-hidden bg-field px-4 pt-8 pb-7 text-on sm:px-6"
     >
       <h2 id="chase-title" className="heading">
         {need.runs === 0 ? `${batting} have won` : `${batting} need`}

@@ -16,7 +16,10 @@ export function Stinger({ sides, line }: { sides: Sides; line: string }) {
     <div aria-hidden className="stinger" style={worldOf(sides.batting, sides.bowling)}>
       <span className="stinger-block bg-away" />
       <span className="stinger-block bg-pop [animation-delay:60ms]" />
-      <span className="stinger-block bg-field [animation-delay:120ms]" />
+      <span
+        data-team={sides.batting}
+        className="stinger-block weave bg-field [animation-delay:120ms]"
+      />
       <div className="stinger-text">
         <FitText text={sides.batting} size={46} />
         <p className="mt-6 heading">{line}</p>
