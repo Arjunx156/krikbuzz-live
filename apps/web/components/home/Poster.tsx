@@ -32,7 +32,8 @@ export function Poster({ match, first }: { match: MatchSummary; first: boolean }
         style={worldOf(battingTeam, bowling)}
         aria-labelledby={`poster-${id}`}
       >
-        <div aria-hidden className="poster-away bg-away" />
+        <div aria-hidden data-team={battingTeam} className="poster-home weave" />
+        <div aria-hidden data-team={bowling} className="poster-away weave bg-away" />
         {first && (
           <div className="poster-bar">
             <Brand />
@@ -52,14 +53,12 @@ export function Poster({ match, first }: { match: MatchSummary; first: boolean }
               {score.runs}/{score.wickets}
             </p>
           </ScoreShift>
-          <p className="mt-2 font-semibold">{score.overs} overs</p>
+          <p className="poster-small mt-2">{score.overs} overs</p>
         </div>
         <div className="poster-away-text text-on-away">
           <FitText key={bowling} text={bowling} size={55.7} />
           {score.target !== null && <p className="poster-score big-narrow">{score.target - 1}</p>}
-          <p className="mt-2 font-semibold">
-            {score.target === null ? 'bowling first' : 'to beat'}
-          </p>
+          <p className="poster-small mt-2">{score.target === null ? 'bowling first' : 'to beat'}</p>
         </div>
 
         <Duel match={match} bowling={bowling} />
@@ -70,7 +69,7 @@ export function Poster({ match, first }: { match: MatchSummary; first: boolean }
           transitionTypes={['nav-forward']}
           className="poster-link text-on-away"
         >
-          <span className="max-w-60 text-lg leading-snug font-semibold">{headline(match)}</span>
+          <span className="poster-small max-w-[14em]">{headline(match)}</span>
           <span className="button">
             <span>Watch live</span>
           </span>

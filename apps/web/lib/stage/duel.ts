@@ -1,10 +1,12 @@
 import type { TeamColours } from '../teams';
-import { add, Lens, mix, type Vec3 } from './camera';
+import { Lens, mix } from './camera';
 import { BATTER_Z, CONTACT, RUN_UP_MS, sceneTime, type Plan } from './delivery';
 import { clamp, easeIn } from './ease';
-import { drawPlayer } from './figure';
+import { drawBeams, drawStar } from './effects';
+import { drawPlayer, type Player } from './figure';
 import { batting, bowling, poseAt, running, STANCE } from './poses';
 import { batterKit, runInPose } from './scene';
+import { castShadows } from './shadow';
 
 /**
  * The home page poster: bowler against batter, seen from the side, each standing on their own
@@ -27,16 +29,17 @@ interface Point {
 type Pen = CanvasRenderingContext2D;
 
 const CAMERA_AWAY = 30;
+/** High enough to see the shadows on the ground. */
+const CAMERA_UP = 6;
 /** Where the back foot of the bowler lands. */
 const CREASE_Z = -0.9;
 
 /** Looks across the pitch, with the ground at `z` on `spot` and `scale` pixels to the metre. */
-const fromTheSide = (z: number, spot: Point, scale: number): Lens =>
-  new Lens(
-    { from: [-CAMERA_AWAY, 1, z], at: [0, 1, z], zoom: scale * CAMERA_AWAY },
-    { x: spot.x, y: spot.y - scale },
-    1,
-  );
+function fromTheSide(z: number, spot: Point, scale: number): Lens {
+  const zoom = scale * Math.hypot(CAMERA_AWAY, CAMERA_UP);
+  const camera = { from: [-CAMERA_AWAY, CAMERA_UP, z], at: [0, 0, z], zoom } as const;
+  return new Lens(camera, spot, 1);
+}
 
 /** How far the bowler's follow-through carries him past the crease, in metres. */
 const CARRIES_ON = 1.1;
@@ -44,13 +47,16 @@ const CARRIES_ON = 1.1;
 /** Side by side when there is room, on a diagonal when there is not. */
 function placed({ width, height, ledge }: Poster) {
   const wide = width > height;
-  const scale = (height * (wide ? 0.54 : 0.31)) / 1.8;
+  const scale = (height * (wide ? 0.62 : 0.32)) / 1.8;
   // on a phone he is further away, so he is a little smaller
-  const farScale = wide ? scale : scale * 0.9;
+  const farScale = wide ? scale : scale * 0.84;
   return {
-    batter: { x: width * (wide ? 0.31 : 0.3), y: height * (wide ? 0.93 : 0.9) },
+    batter: { x: width * (wide ? 0.31 : 0.26), y: height * (wide ? 0.94 : 0.9) },
     // he lets go far enough back to pull up on his own side of the line
-    bowler: { x: width * 0.6 + CARRIES_ON * farScale, y: wide ? height * 0.93 : ledge },
+    bowler: {
+      x: width * (wide ? 0.62 : 0.76) + CARRIES_ON * farScale,
+      y: wide ? height * 0.94 : ledge,
+    },
     scale,
     farScale,
   };
@@ -58,52 +64,58 @@ function placed({ width, height, ledge }: Poster) {
 
 export function drawDuel(pen: Pen, poster: Poster, shot: Plan, t: number, gap: number): void {
   pen.clearRect(0, 0, poster.width, poster.height);
-  const { batter, bowler, scale, farScale } = placed(poster);
-  const near = fromTheSide(BATTER_Z, batter, scale);
-  const far = fromTheSide(CREASE_Z, bowler, farScale);
+  const spots = placed(poster);
+  const near = fromTheSide(BATTER_Z, spots.batter, spots.scale);
+  const far = fromTheSide(CREASE_Z, spots.bowler, spots.farScale);
   const scene = sceneTime(shot, t);
 
-  drawShadow(pen, near.see([0, 0, BATTER_Z]), scale, poster.batting.shade);
-  drawStumps(pen, near, poster.batting, shot.bowledAt === null ? -1 : scene - shot.bowledAt);
+  const called = shot.call && t >= shot.callAt ? t - shot.callAt : -1;
+  drawBeams(pen, poster, performance.now(), called);
   const out = shot.ball.wicket !== null;
-  drawPlayer(pen, near, {
+  const batter: Player = {
     pose: t < 0 ? STANCE : poseAt(batting(shot.stroke, CONTACT, out), scene),
     at: [0, 0, BATTER_Z],
     faces: -1,
     sideOn: true,
-    kit: batterKit(poster.batting, 0),
-  });
+    kit: batterKit(poster.batting, shot.ball.batter),
+  };
+  castShadows(pen, near, batter, poster.batting.ink);
+  drawStumps(pen, near, poster.batting, shot.bowledAt === null ? -1 : scene - shot.bowledAt);
+  drawPlayer(pen, near, batter);
 
-  // the bowler reacts to this ball, then turns up again for the next one
-  const untilNext = t - gap;
-  const runningIn = untilNext > -RUN_UP_MS;
-  const runUp = clamp(1 + untilNext / RUN_UP_MS);
-  const z = runningIn ? CREASE_Z - 6.6 * (1 - Math.min(1, runUp / 0.72)) : CREASE_Z;
-  const pose = runningIn
-    ? runInPose(untilNext)
-    : t < 0
-      ? running(0)
-      : poseAt(bowling(shot.mood), scene);
-  const at: Vec3 = [0, 0, z];
+  const bowler: Player = {
+    ...bowlerAt(shot, t, scene, t - gap),
+    kit: batterKit(poster.bowling, shot.ball.bowler, { pads: undefined, headgear: 'hair' }),
+  };
   // there is no ground to throw a shadow on when he is up on the letters
-  if (poster.width > poster.height)
-    drawShadow(pen, far.see(add(at, [0, 0, 0.5])), scale, poster.bowling.shade);
-  drawPlayer(pen, far, {
-    pose,
-    at,
-    faces: 1,
-    kit: { ...batterKit(poster.bowling, 1), pads: undefined },
-  });
+  if (poster.width > poster.height) castShadows(pen, far, bowler, poster.bowling.ink);
+  drawPlayer(pen, far, bowler);
 
   const hand = far.see([0, 1.98, CREASE_Z + 0.62]);
   drawBall(pen, hand, near, shot, scene, poster);
+  const hit = shot.stroke !== 'miss' && shot.stroke !== 'leave';
+  const { x, y } = near.see([0, 0.5, BATTER_Z - 0.75]);
+  const reach = spots.scale * (shot.ball.runsBat >= 4 ? 0.8 : 0.35);
+  if (hit) drawStar(pen, { x, y }, reach, t, ['#ffffff', poster.batting.pop]);
 }
 
-function drawShadow(pen: Pen, { x, y }: Point, scale: number, colour: string): void {
-  pen.fillStyle = colour;
-  pen.beginPath();
-  pen.ellipse(x, y, scale * 0.5, scale * 0.06, 0, 0, Math.PI * 2);
-  pen.fill();
+/** When he turns to go back, and how long before the next ball he is running in again. */
+const TURNS_AT = 1300;
+const COMES_BACK = 650;
+
+/** He bowls, reacts, and jogs back out of the picture in time to run in for the next ball. */
+function bowlerAt(shot: Plan, t: number, scene: number, untilNext: number) {
+  if (untilNext > -COMES_BACK) {
+    const runUp = Math.min(1, clamp(1 + untilNext / RUN_UP_MS) / 0.72);
+    const z = CREASE_Z - 6.6 * (1 - runUp);
+    return { pose: runInPose(untilNext), at: [0, 0, z], faces: 1 } as const;
+  }
+  if (t > TURNS_AT) {
+    const since = (t - TURNS_AT) / 1000;
+    const z = CREASE_Z + CARRIES_ON - 1.6 * since - 5 * since ** 2;
+    return { pose: running(since * 15), at: [0, 0, z], faces: -1 } as const;
+  }
+  return { pose: poseAt(bowling(shot.mood), scene), at: [0, 0, CREASE_Z], faces: 1 } as const;
 }
 
 /** Drawn a little apart, or from the side the three would hide each other. */
@@ -155,7 +167,7 @@ function ballAt(hand: Point, near: Lens, shot: Plan, scene: number) {
   const missed = shot.stroke === 'miss' || shot.stroke === 'leave';
   if (missed) return { x: bat.x - k * 14 * metre, y: bat.y - 0.2 * metre, size: 1 };
   if (shot.stroke === 'block') {
-    const rolls = Math.min(1, k * 2);
+    const rolls = Math.min(0.6, k * 1.6);
     return { x: bat.x + rolls * metre, y: mix(bat.y, ground, Math.min(1, k * 6)), size: 1 };
   }
   // a hit comes at the camera, so it grows as it leaves
@@ -172,7 +184,8 @@ function drawBall(
   scene: number,
   { batting: home }: Poster,
 ): void {
-  if (scene < 0 || scene > CONTACT + 1200) return;
+  const seenFor = shot.stroke === 'block' ? 450 : 1200;
+  if (scene < 0 || scene > CONTACT + seenFor) return;
   const spots = Array.from({ length: 10 }, (_, i) => scene - i * 9)
     .filter((then) => then >= 0)
     .map((then) => ballAt(hand, near, shot, then));
