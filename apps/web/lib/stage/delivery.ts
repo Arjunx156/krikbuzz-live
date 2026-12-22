@@ -10,7 +10,7 @@ import { strokeFor, type BowlerMood, type Signal, type StrokeName } from './pose
  *   bowler runs in  |  release  bounce  contact  |  the shot, the camera and the call
  *        t < 0      |     0      150      290    |  up to about 1900
  */
-export const BOUNCE = 150;
+const BOUNCE = 150;
 export const CONTACT = 290;
 /** The frame holds for a moment when bat meets ball. It is what makes a hit feel like a hit. */
 const HIT_STOP = 60;
@@ -24,7 +24,7 @@ const HAND: Vec3 = [0.2, 2.0, 0.7];
 const PITCHES_AT: Vec3 = [-0.12, 0.04, 13.4];
 const BAT_FACE: Vec3 = [-0.36, 0.5, BATTER_Z - 0.75];
 
-export type Call = Signal | null;
+type Call = Signal | null;
 
 export interface Plan {
   ball: Ball;
@@ -199,7 +199,7 @@ export function ballAt(shot: Plan, scene: number): Vec3 {
  * pitch so bowler and batter are both big.
  */
 const LONG_LENS: Camera = { from: [-3.4, 3.1, -38], at: [0, 1.35, 9], zoom: 7.4 };
-const PUSHED_IN: Camera = { from: [-3.1, 2.9, -36], at: [-0.2, 1.4, 11], zoom: 8.2 };
+export const PUSHED_IN: Camera = { from: [-3.1, 2.9, -36], at: [-0.2, 1.4, 11], zoom: 8.2 };
 
 export function cameraAt(shot: Plan | null, t: number, interval: number): Camera {
   // a slow push in while the bowler runs up, so letting go has something to release
@@ -219,8 +219,8 @@ function followShot(shot: Plan, scene: number): Camera {
   const kind = shot.ball.wicket?.kind;
 
   if (shot.bowledAt !== null && kind !== 'runout') {
-    // crash zoom on the stumps
-    const closer: Camera = { from: [-3.1, 2.6, -36], at: [0, 0.8, STUMPS_Z], zoom: 17 };
+    // crash zoom on the stumps, a little to the left of the umpire's window
+    const closer: Camera = { from: [-3.1, 2.6, -36], at: [0.5, 0.9, STUMPS_Z], zoom: 15.5 };
     return mixCamera(PUSHED_IN, closer, easeOut(progress(scene, CONTACT, CONTACT + 180)));
   }
   if (shot.call === 'six' || shot.call === 'four' || kind === 'caught') {

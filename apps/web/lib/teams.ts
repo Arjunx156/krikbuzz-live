@@ -12,6 +12,8 @@ export interface TeamColours {
   field: string;
   /** Stripes and stands, a step away from the field. */
   shade: string;
+  /** The stands behind the score: the field with its lights turned down. */
+  stand: string;
   /** Text and big shapes on the field. */
   on: string;
   /** The darkest colour in this world. */
@@ -28,6 +30,7 @@ const TEAMS: Record<string, TeamColours> = {
   PAN: {
     field: '#ffb81c',
     shade: '#f5a300',
+    stand: '#ea8a06',
     on: '#2b0b3a',
     ink: '#2b0b3a',
     sheet: '#ffe5ad',
@@ -38,6 +41,7 @@ const TEAMS: Record<string, TeamColours> = {
   HAW: {
     field: '#1845d6',
     shade: '#1238b4',
+    stand: '#0f2f9b',
     on: '#ffffff',
     ink: '#08154a',
     sheet: '#d7e2ff',
@@ -48,6 +52,7 @@ const TEAMS: Record<string, TeamColours> = {
   DEL: {
     field: '#08684c',
     shade: '#05563e',
+    stand: '#04493a',
     on: '#ffffff',
     ink: '#03251b',
     sheet: '#cfeedd',
@@ -58,6 +63,7 @@ const TEAMS: Record<string, TeamColours> = {
   SUM: {
     field: '#ff9dbb',
     shade: '#fb84a8',
+    stand: '#ee6d96',
     on: '#430823',
     ink: '#430823',
     sheet: '#ffe0e9',
