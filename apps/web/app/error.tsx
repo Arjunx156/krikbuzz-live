@@ -8,7 +8,7 @@ export default function ErrorPage({ error, reset }: { error: Error; reset: () =>
   return (
     <Dropped line="This page broke while loading.">
       <button type="button" onClick={reset} className="button">
-        <span>Try again</span>
+        Try again
       </button>
     </Dropped>
   );

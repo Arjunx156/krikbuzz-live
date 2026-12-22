@@ -31,13 +31,13 @@ export function Panel(props: {
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        className="panel"
+        className="drawer"
         // a click on the dialog itself, not its contents, is a click on the backdrop
         onClick={(event) => event.target === event.currentTarget && dialog.current?.close()}
       >
         <div className="p-5 pb-8 sm:p-7">
           <div className="mb-5 flex items-start justify-between gap-4">
-            <h2 id={titleId} className="heading">
+            <h2 id={titleId} className="title text-2xl">
               {title}
             </h2>
             <button

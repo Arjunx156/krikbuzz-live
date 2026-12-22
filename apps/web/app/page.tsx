@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Footer } from '@/components/Footer';
-import { Posters } from '@/components/home/Posters';
+import { Matches } from '@/components/home/Matches';
 import { getMatches } from '@/lib/api';
 import { GIVE_UP_AFTER_MS } from '@/lib/config';
 
@@ -13,8 +13,7 @@ export default async function HomePage() {
   return (
     <>
       <main>
-        <h1 className="sr-only">Live cricket, ball by ball</h1>
-        <Posters first={matches} />
+        <Matches first={matches} />
       </main>
       <Footer />
     </>

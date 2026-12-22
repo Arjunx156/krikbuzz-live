@@ -2,62 +2,43 @@
 
 import type { SimulateBody } from '@krikbuzz/shared';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Brand } from '@/components/Brand';
 import { Footer } from '@/components/Footer';
-import { FitText } from '@/components/FitText';
 import { Menu } from '@/components/Menu';
 import { ApiError, getMatches, simulate, type Session } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import type { Signal } from '@/lib/stage/poses';
-import { coloursOf, worldOf } from '@/lib/teams';
+import { nameOf, worldOf } from '@/lib/teams';
 import { useLatest } from '@/lib/useLatest';
-import { usePageColour } from '@/lib/usePageColour';
-import { SignalButton } from './SignalButton';
 
-const EVENTS: { event: 'six' | 'four' | 'wicket' | 'wide'; call: Signal; label: string }[] = [
-  { event: 'six', call: 'six', label: 'Six' },
-  { event: 'four', call: 'four', label: 'Four' },
-  { event: 'wicket', call: 'out', label: 'Wicket' },
-  { event: 'wide', call: 'wide', label: 'Wide' },
-];
-const TONES = [
-  'bg-pop text-on-pop',
-  'bg-field text-on',
-  'bg-away text-on-away',
-  'bg-tint text-ink',
-];
+/** What the next ball can be made to do. */
+const EVENTS = [
+  { event: 'six', label: 'Six' },
+  { event: 'four', label: 'Four' },
+  { event: 'wicket', label: 'Wicket' },
+  { event: 'wide', label: 'Wide' },
+] as const;
 
 /** Only decides what to show. The server checks the role again on every single request. */
 export function Controls() {
   const session = useSession((state) => state.session);
-  if (session === undefined) return <div className="min-h-svh bg-field" />;
+  if (session === undefined) return <div className="min-h-svh" />;
   if (session?.user.role === 'admin') return <Panel session={session} />;
   return (
-    <main
-      className="grid min-h-svh content-between bg-field p-4 pt-1 pb-12 text-on sm:px-6 sm:pb-16"
-      style={worldOf('HAW', 'PAN')}
-    >
-      <Brand />
-      <div className="max-w-3xl">
-        <h1 className="sr-only">Match controls</h1>
-        <FitText text="NO BALL" size={24} />
-        <p className="mt-6 max-w-xl text-lg">
+    <main className="wrap grid min-h-svh grid-rows-[auto_1fr] items-center pb-16">
+      <div className="flex min-h-14 items-center">
+        <Brand />
+      </div>
+      <div>
+        <h1 className="title text-5xl lg:text-7xl">Admins only</h1>
+        <p className="mt-5 mb-7 max-w-[46ch] text-lg text-soft">
           {session
             ? 'Your account can watch, but only match admins can change what happens.'
             : 'These controls are for match admins. Log in with an admin account to use them.'}
         </p>
-        <p className="mt-6">
-          {session ? (
-            <Link href="/match/demo" className="button">
-              <span>Go to the match</span>
-            </Link>
-          ) : (
-            <Link href="/login?next=/admin" className="button">
-              <span>Log in</span>
-            </Link>
-          )}
-        </p>
+        <Link href={session ? '/match/demo' : '/login?next=/admin'} className="button">
+          {session ? 'Go to the match' : 'Log in'}
+        </Link>
       </div>
     </main>
   );
@@ -90,70 +71,69 @@ function Panel({ session }: { session: Session }) {
   };
 
   const batting = match?.battingTeam ?? 'HAW';
-  const bowling = match ? (batting === match.teams.a ? match.teams.b : match.teams.a) : 'PAN';
-  const team = coloursOf(batting);
-  usePageColour(batting);
   const spare = [2, 3, 4, 5]
     .map((n) => `match-${n}`)
     .find((id) => !matches?.some((m) => m.id === id));
 
   return (
-    <div className="min-h-svh bg-sheet text-ink" style={worldOf(batting, bowling)}>
-      <main>
-        <div className="bg-field px-4 pt-1 pb-8 text-on sm:px-6">
-          <div className="flex items-center justify-between">
-            <Brand />
-            <Menu />
+    <div style={worldOf(batting)}>
+      <main className="wrap">
+        <div className="flex min-h-14 items-center justify-between lg:min-h-18">
+          <Brand />
+          <Menu />
+        </div>
+        <h1 className="mt-8 title text-4xl lg:text-6xl">Match controls</h1>
+        <p className="mt-3 max-w-[60ch] text-lg text-soft">
+          {failed
+            ? "Can't reach the server. Trying again."
+            : 'Choose what the next ball does. Every fan sees it at the same moment.'}
+        </p>
+        {matches && matches.length > 1 && (
+          <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Match to control">
+            {matches.map(({ id }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={id === picked}
+                onClick={() => setPicked(id)}
+                className={`press min-h-11 rounded-xl px-4 font-semibold ${id === picked ? 'bg-text text-page' : 'bg-raised'}`}
+              >
+                {id}
+              </button>
+            ))}
           </div>
-          <h1 className="mt-6 heading text-3xl! sm:text-5xl!">You are the umpire</h1>
-          <p className="mt-2 max-w-xl text-lg">
-            {failed
-              ? "Can't reach the server. Trying again."
-              : 'Choose what the next ball does. Every fan sees it at the same moment.'}
-          </p>
-          {match && (
-            <p className="mt-6 text-5xl big-narrow">
-              {batting} {match.score.runs}/{match.score.wickets}
-              <span className="ml-3 font-sans text-lg font-semibold">
-                {match.score.overs} overs, ball {match.lastSeq.toLocaleString('en-IN')}
-              </span>
-            </p>
-          )}
-          {matches && matches.length > 1 && (
-            <div className="mt-5 flex flex-wrap gap-1.5" role="group" aria-label="Match to control">
-              {matches.map(({ id }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={id === picked}
-                  onClick={() => setPicked(id)}
-                  className={`lean press min-h-11 px-4 font-semibold ${id === picked ? 'bg-on text-field' : 'bg-shade'}`}
-                >
-                  <span className="lean-back">{id}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        )}
 
-        <div className="grid grid-cols-2 lg:grid-cols-4">
-          {EVENTS.map(({ event, call, label }, i) => (
-            <SignalButton
-              key={event}
-              call={call}
-              label={label}
-              team={team}
-              tone={TONES[i]!}
-              disabled={busy}
-              onPress={() => void send({ action: 'inject', event })}
-            />
+        <ul className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {EVENTS.map(({ event, label }) => (
+            <li key={event}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void send({ action: 'inject', event })}
+                className="press min-h-24 w-full panel-box title text-2xl"
+              >
+                {label}
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
 
-        <div className="grid gap-10 px-4 py-10 sm:px-6 lg:grid-cols-2">
-          <div className="grid content-start justify-items-start gap-8">
-            <div className="w-full max-w-md">
-              <label htmlFor="speed" className="heading">
+        <div className="mt-12 grid gap-12 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
+          <section aria-labelledby="match-title" className="grid content-start gap-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6">
+              <h2 id="match-title" className="title text-2xl lg:text-3xl">
+                The match
+              </h2>
+              {match && (
+                <p className="text-soft tabular-nums">
+                  {nameOf(batting)} {match.score.runs}/{match.score.wickets}, {match.score.overs}{' '}
+                  overs
+                </p>
+              )}
+            </div>
+            <div className="max-w-md">
+              <label htmlFor="speed" className="font-bold">
                 {(ballMs / 1000).toFixed(2)} s between balls
               </label>
               <input
@@ -166,61 +146,56 @@ function Panel({ session }: { session: Session }) {
                 onChange={(event) => setBallMs(event.target.valueAsNumber)}
                 onPointerUp={() => void send({ action: 'speed', ballMs })}
                 onKeyUp={() => void send({ action: 'speed', ballMs })}
-                className="mt-3 h-11 w-full accent-ink"
+                className="mt-1 h-11 w-full accent-text"
               />
             </div>
-            <div>
+            <Choice hint="The demo match resumes by itself after 10 minutes.">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void send({ action: paused ? 'resume' : 'pause' })}
                 className="button button-quiet"
               >
-                <span>{paused ? 'Resume play' : 'Pause play'}</span>
+                {paused ? 'Resume play' : 'Pause play'}
               </button>
-              <p className="mt-3 text-[0.9375rem]">
-                The demo match resumes by itself after 10 minutes.
-              </p>
-            </div>
-            <div>
+            </Choice>
+            <Choice
+              hint={
+                sure
+                  ? 'This ends the current match for everyone watching.'
+                  : 'Ends this match early.'
+              }
+            >
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => (sure ? void send({ action: 'restart' }) : setSure(true))}
                 className={`button ${sure ? '' : 'button-quiet'}`}
               >
-                <span>{sure ? 'Yes, end it now' : 'Start a fresh match'}</span>
+                {sure ? 'Yes, end it now' : 'Start a fresh match'}
               </button>
-              <p className="mt-3 text-[0.9375rem]">
-                {sure
-                  ? 'This ends the current match for everyone watching.'
-                  : 'Ends this match early.'}
-              </p>
-            </div>
+            </Choice>
             {spare && (
-              <div>
+              <Choice hint="Runs next to the demo and shows on the home page.">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void send({ action: 'start' }, spare)}
                   className="button button-quiet"
                 >
-                  <span>Add another match</span>
+                  Add another match
                 </button>
-                <p className="mt-3 text-[0.9375rem]">
-                  Runs next to the demo and shows on the home page.
-                </p>
-              </div>
+              </Choice>
             )}
-          </div>
+          </section>
 
-          <section aria-labelledby="reply-title">
-            <h2 id="reply-title" className="heading">
+          <section aria-labelledby="reply-title" className="min-w-0">
+            <h2 id="reply-title" className="title text-2xl lg:text-3xl">
               What the server said
             </h2>
             <pre
               role="status"
-              className={`mt-4 overflow-x-auto p-4 font-mono text-[0.9375rem] ${reply && !reply.ok ? 'bg-pop text-on-pop' : 'bg-ink text-sheet'}`}
+              className={`mt-5 overflow-x-auto rounded-xl p-5 font-mono text-[0.9375rem] ${reply && !reply.ok ? 'bg-panel text-out' : 'bg-panel'}`}
             >
               {reply?.text ?? 'Nothing sent yet.'}
             </pre>
@@ -231,3 +206,10 @@ function Panel({ session }: { session: Session }) {
     </div>
   );
 }
+
+const Choice = ({ hint, children }: { hint: string; children: ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+    {children}
+    <p className="text-soft">{hint}</p>
+  </div>
+);

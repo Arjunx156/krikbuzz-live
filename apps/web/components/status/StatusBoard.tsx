@@ -1,135 +1,138 @@
 'use client';
 
+import { plural } from '@krikbuzz/shared';
 import type { ReactNode } from 'react';
 import { Brand } from '@/components/Brand';
-import { FitText } from '@/components/FitText';
 import { Footer } from '@/components/Footer';
 import { Menu } from '@/components/Menu';
-import { LazyPortrait } from '@/components/LazyPortrait';
 import { getStatus, type ServerStatus } from '@/lib/api';
-import { plural } from '@/lib/feed';
-import { worldOf } from '@/lib/teams';
 import { duration } from '@/lib/time';
 import { useLatest } from '@/lib/useLatest';
-import { usePageColour } from '@/lib/usePageColour';
-import { Crowd } from './Crowd';
 
-/** The contest gives every ball one second to reach every fan. */
-const LIMIT_MS = 1000;
 const LATE_MS = 10_000;
 
 function stateOf(status: ServerStatus | null, failed: boolean): { word: string; line: string } {
-  if (failed)
-    return { word: 'RAIN', line: "The server isn't answering. Trying again every 2 seconds." };
-  if (!status) return { word: 'COVERS', line: 'Asking the server how it is.' };
-  const { paused, lastBallAgoMs } = status.sim;
-  if (paused) return { word: 'DRINKS', line: 'An admin has paused the match.' };
-  if (lastBallAgoMs === null || lastBallAgoMs > LATE_MS) {
-    return { word: 'DELAY', line: 'The server is up, but no ball has been bowled for a while.' };
+  if (failed) {
+    return { word: 'No answer', line: "The server isn't replying. Trying again every 2 seconds." };
   }
-  return { word: 'PLAY', line: `Last ball ${(lastBallAgoMs / 1000).toFixed(1)} s ago.` };
+  if (!status) return { word: 'Checking', line: 'Asking the server how it is.' };
+  const { paused, lastBallAgoMs } = status.sim;
+  if (paused) return { word: 'Paused', line: 'An admin has paused the match.' };
+  if (lastBallAgoMs === null || lastBallAgoMs > LATE_MS) {
+    return { word: 'Delayed', line: 'The server is up, but no ball has been bowled for a while.' };
+  }
+  return {
+    word: 'All good',
+    line: `The last ball was bowled ${(lastBallAgoMs / 1000).toFixed(1)} s ago.`,
+  };
 }
 
-/** How the server is doing, said the way a ground would say it. */
+/** The numbers behind the promise that every ball arrives within a second. */
 export function StatusBoard({ first }: { first: ServerStatus | null }) {
   const { data: status, failed } = useLatest(() => getStatus(), 2_000, first);
   const { word, line } = stateOf(status, failed);
-  // green while all is well, pink when it is not
-  const [home, away] = word === 'PLAY' || !status ? ['DEL', 'SUM'] : ['SUM', 'DEL'];
-  usePageColour(home);
   return (
-    <div className="min-h-svh bg-sheet text-ink" style={worldOf(home, away)}>
+    <>
       {/* a full screen tall, so numbers that arrive late never push the footer around */}
-      <main className="min-h-svh">
-        <div
-          data-team={home}
-          className="weave overflow-hidden bg-field px-4 pt-1 pb-8 text-on sm:px-6"
-        >
-          {/* someone is batting while there is play, and an umpire waits while there is not */}
-          <LazyPortrait
-            role={word === 'PLAY' ? 'batter' : 'umpire'}
-            team={home}
-            name="Status"
-            pose={word === 'PLAY' ? 'driving' : 'at ease'}
-            sideOn={word === 'PLAY'}
-            from={0.5}
-            to={2.35}
-            className="absolute right-0 bottom-0 hidden h-[92%] w-96 md:block"
-          />
-          <div className="relative flex items-center justify-between">
-            <Brand />
-            <Menu />
-          </div>
-          <h1 className="mt-6 heading">Server status</h1>
-          <div className="mt-5 max-w-4xl">
-            <FitText key={word} text={word} size={34} />
-          </div>
-          <p role="status" className="mt-6 text-lg font-semibold">
-            <span className="sr-only">{word}. </span>
-            {line}
-          </p>
+      <main className="wrap min-h-svh">
+        <div className="flex min-h-14 items-center justify-between lg:min-h-18">
+          <Brand />
+          <Menu />
+        </div>
+        <h1 className="mt-8 text-lg font-bold lg:mt-14">Server status</h1>
+        <div role="status">
+          <p className="mt-2 title text-6xl lg:text-8xl">{word}</p>
+          <p className="mt-4 text-lg text-soft tabular-nums">{line}</p>
         </div>
         {status && <Numbers status={status} />}
       </main>
       <Footer />
-    </div>
-  );
-}
-
-function Numbers({ status }: { status: ServerStatus }) {
-  const { ws, latency, db, sim } = status;
-  const spent = latency.tickToSendMs.p95 ?? 0;
-  return (
-    <>
-      <section aria-labelledby="fans" className="bg-shade px-4 pt-10 pb-8 text-on sm:px-6">
-        <h2 id="fans" className="heading">
-          {plural(ws.connected, 'fan')} connected
-        </h2>
-        <p className="mt-1">One lit seat each. The most at once was {ws.peak}.</p>
-        <Crowd lit={ws.connected} />
-      </section>
-
-      <section aria-labelledby="second" className="overflow-hidden px-4 pt-10 pb-12 sm:px-6">
-        <h2 id="second" className="heading">
-          What we do with one second
-        </h2>
-        <p className="mt-1 max-w-[60ch]">
-          A ball has one second to reach every fan. This is how much of it the server uses, for 95
-          of every 100 balls. The rest is left for the network.
-        </p>
-        <div className="mt-6 flex h-24 bg-tint lean">
-          <span
-            className="block min-w-1 origin-left bg-pop transition-[width] duration-500"
-            style={{ width: `${Math.min(100, (spent / LIMIT_MS) * 100)}%` }}
-          />
-        </div>
-        <p className="mt-4 text-5xl big-narrow">{Math.round(spent)} of 1000 ms</p>
-      </section>
-
-      <dl className="grid gap-x-10 bg-ink px-4 py-10 text-sheet sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
-        <Row label="Saving a ball, usually">{ms(db.insertMs.p50)}</Row>
-        <Row label="Saving a ball, slowest 5%">{ms(db.insertMs.p95)}</Row>
-        <Row label="Handing it to every fan">{ms(latency.broadcastLoopMs.p95)}</Row>
-        <Row label="Balls resent after a dropout">{count(ws.replayBallsServed)}</Row>
-        <Row label="Balls that failed to save">{count(db.persistFailures)}</Row>
-        <Row label="Fans too slow to keep up">{count(ws.slowConsumerCloses)}</Row>
-        <Row label="Balls bowled so far">{count(sim.lastSeq)}</Row>
-        <Row label="Up for">{duration(status.uptimeS * 1000)}</Row>
-        <Row label="Memory">{status.memoryMb} MB</Row>
-        <Row label="Where it runs">{status.region}</Row>
-        <Row label="Version">{status.commit}</Row>
-        <Row label="Node">{status.nodeVersion}</Row>
-      </dl>
     </>
   );
 }
 
-const ms = (value: number | null) => (value === null ? 'no data yet' : `${value.toFixed(1)} ms`);
+function Numbers({ status }: { status: ServerStatus }) {
+  const { ws, latency, db, sim, ai, chat } = status;
+  const spent = Math.round(latency.tickToSendMs.p95 ?? 0);
+  return (
+    <div className="mt-10 grid gap-4 lg:mt-14 lg:grid-cols-12">
+      <section
+        aria-labelledby="second"
+        className="arena on-field rounded-2xl p-6 lg:col-span-7 lg:p-9"
+      >
+        <h2 id="second" className="title text-2xl lg:text-3xl">
+          What we do with one second
+        </h2>
+        <p className="mt-6 num text-8xl lg:text-9xl">{spent} ms</p>
+        <p className="mt-5 max-w-[46ch] text-lg">
+          A ball has 1000 ms to reach every fan. This is how much the server uses, for 95 of every
+          100 balls. The rest is left for the network.
+        </p>
+      </section>
+      <section aria-labelledby="fans" className="panel-box p-6 lg:col-span-5 lg:p-9">
+        <h2 id="fans" className="title text-2xl lg:text-3xl">
+          Watching now
+        </h2>
+        <p className="mt-6 num text-8xl lg:text-9xl">{count(ws.connected)}</p>
+        <p className="mt-5 text-lg text-soft">
+          The most at once was {ws.peak}. People whose connection dropped have been sent
+          {plural(ws.replayBallsServed, 'missed ball')} again.
+        </p>
+      </section>
+
+      <List title="Every ball">
+        <Row label="Saving it, usually">{ms(db.insertMs.p50)}</Row>
+        <Row label="Saving it, slowest 5%">{ms(db.insertMs.p95)}</Row>
+        <Row label="Handing it to every fan">{ms(latency.broadcastLoopMs.p95)}</Row>
+        <Row label="Balls bowled so far">{count(sim.lastSeq)}</Row>
+      </List>
+      <List title="AI">
+        <Row label="Commentary by AI">{count(ai.commentary.llm)}</Row>
+        <Row label="Commentary by our own phrases">{count(ai.commentary.template)}</Row>
+        <Row label="Questions answered">{count(ai.ask.answered)}</Row>
+        <Row label="Questions it would not answer">{count(ai.ask.refused)}</Row>
+        <Row label="AI lines thrown away for a wrong fact">
+          {count(ai.commentary.rejected + ai.ask.rejected)}
+        </Row>
+        {ai.providers.map(({ name, calls, rateLimited, latencyMs }) => (
+          <Row key={name} label={`Calls to ${name}`}>
+            {count(calls)}
+            {calls > 0 && `, usually ${ms(latencyMs.p50)}`}
+            {rateLimited > 0 && `, ${count(rateLimited)} over the limit`}
+          </Row>
+        ))}
+      </List>
+      <List title="Chat and trouble">
+        <Row label="Messages sent">{count(chat.messages)}</Row>
+        <Row label="Messages blocked">{count(ai.moderation.blocked)}</Row>
+        <Row label="Sent too fast">{count(chat.rateLimited)}</Row>
+        <Row label="Balls that failed to save">{count(db.persistFailures)}</Row>
+        <Row label="Fans too slow to keep up">{count(ws.slowConsumerCloses)}</Row>
+      </List>
+      <List title="The server">
+        <Row label="Up for">{duration(status.uptimeS * 1000)}</Row>
+        <Row label="Where it runs">{status.region}</Row>
+        <Row label="Memory">{status.memoryMb} MB</Row>
+        <Row label="Version">{status.commit}</Row>
+        <Row label="Node">{status.nodeVersion}</Row>
+      </List>
+    </div>
+  );
+}
+
+const ms = (value: number | null) => (value === null ? 'No data yet' : `${value.toFixed(1)} ms`);
 const count = (value: number) => value.toLocaleString('en-IN');
 
+const List = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section aria-label={title} className="mt-4 lg:col-span-6 lg:pr-8">
+    <h2 className="mb-2 text-lg font-bold">{title}</h2>
+    <dl>{children}</dl>
+  </section>
+);
+
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex items-baseline justify-between gap-4 py-2.5">
-    <dt>{label}</dt>
-    <dd className="text-2xl big-narrow">{children}</dd>
+  <div className="flex items-baseline justify-between gap-4 py-1.5">
+    <dt className="text-soft">{label}</dt>
+    <dd className="font-bold tabular-nums">{children}</dd>
   </div>
 );

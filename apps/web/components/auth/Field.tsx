@@ -24,7 +24,7 @@ export function Field({ label, hint, error, type = 'text', ...input }: Props) {
             type="button"
             aria-pressed={shown}
             onClick={() => setShown(!shown)}
-            className="-my-2 min-h-11 px-1 text-[0.9375rem] underline underline-offset-4"
+            className="link -my-2 min-h-11 px-1 text-[0.9375rem]"
           >
             {shown ? 'Hide' : 'Show'} password
           </button>
@@ -35,13 +35,13 @@ export function Field({ label, hint, error, type = 'text', ...input }: Props) {
         type={secret && shown ? 'text' : type}
         aria-invalid={error !== undefined}
         aria-describedby={note ? `${id}-note` : undefined}
-        className="field"
+        className="field mt-1.5"
         {...input}
       />
       {note && (
         <p
           id={`${id}-note`}
-          className={`mt-1.5 text-[0.9375rem] ${error ? 'font-semibold text-pop' : ''}`}
+          className={`mt-1.5 text-[0.9375rem] ${error ? 'font-semibold text-out' : 'text-soft'}`}
         >
           {note}
         </p>

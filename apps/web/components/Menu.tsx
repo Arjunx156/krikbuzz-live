@@ -8,7 +8,7 @@ import { useSession } from '@/lib/session';
 import { Panel } from './Panel';
 
 const SWITCHES: { key: keyof Prefs; label: string; hint: string }[] = [
-  { key: 'still', label: 'Stop the animation', hint: 'One still picture for each ball.' },
+  { key: 'still', label: 'No animation', hint: 'New balls and scores appear without moving.' },
   {
     key: 'buzz',
     label: 'Buzz on wickets',
@@ -26,7 +26,7 @@ export function Menu() {
   const { session, logOut } = useSession();
   const here = usePathname();
   const next = `?next=${encodeURIComponent(here)}`;
-  const link = 'press inline-flex min-h-11 items-center font-semibold underline underline-offset-4';
+  const link = 'link press inline-flex min-h-11 items-center font-semibold';
 
   return (
     <Panel
@@ -41,7 +41,7 @@ export function Menu() {
             <label className="flex cursor-pointer items-start justify-between gap-6">
               <span>
                 <span className="block text-lg font-semibold">{label}</span>
-                <span className="block text-[0.9375rem]">{hint}</span>
+                <span className="block text-[0.9375rem] text-soft">{hint}</span>
               </span>
               <input
                 type="checkbox"
@@ -54,7 +54,7 @@ export function Menu() {
           </li>
         ))}
       </ul>
-      <div className="mt-8 flex flex-wrap items-center gap-x-6 bg-tint px-4 py-2">
+      <div className="mt-8 flex flex-wrap items-center gap-x-6 rounded-xl bg-raised px-4 py-2">
         {session ? (
           <>
             <p className="basis-full pt-2">

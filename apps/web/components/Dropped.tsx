@@ -1,41 +1,21 @@
-'use client';
-
 import type { ReactNode } from 'react';
 import { worldOf } from '@/lib/teams';
-import { usePageColour } from '@/lib/usePageColour';
 import { Brand } from './Brand';
-import { FitText } from './FitText';
-import { LazyPortrait } from './LazyPortrait';
 
-/** A page that got away. The O falls out of the word and bounces. */
+/** A page that got away. */
 export function Dropped({ line, children }: { line: string; children: ReactNode }) {
-  usePageColour('PAN');
   return (
-    <main
-      data-team="PAN"
-      className="dropped weave grid min-h-svh content-between overflow-hidden bg-field p-4 pt-1 pb-10 text-on sm:p-6 sm:pt-1"
-      style={worldOf('PAN', 'HAW')}
-    >
-      <Brand />
-      <div>
-        <h1 className="sr-only">Dropped. {line}</h1>
-        <FitText text="DROPPED" size={26} />
+    <main className="arena on-field min-h-svh" style={worldOf('HAW', 'PAN')}>
+      <div className="wrap grid min-h-svh grid-rows-[auto_1fr] items-center pb-20">
+        <div className="flex min-h-14 items-center lg:min-h-18">
+          <Brand />
+        </div>
+        <div>
+          <h1 className="title text-6xl lg:text-9xl">Dropped.</h1>
+          <p className="mt-4 mb-8 text-xl lg:text-2xl">{line}</p>
+          {children}
+        </div>
       </div>
-      <div className="relative z-10 max-w-md">
-        <p aria-hidden className="mb-5 text-xl font-semibold">
-          {line}
-        </p>
-        {children}
-      </div>
-      <LazyPortrait
-        role="fielder"
-        team="HAW"
-        name="Rohan"
-        pose="despair"
-        from={-0.12}
-        to={2.05}
-        className="absolute right-2 bottom-0 h-[34svh] w-[17svh] sm:right-[12vw] sm:h-[42svh] sm:w-[21svh]"
-      />
     </main>
   );
 }

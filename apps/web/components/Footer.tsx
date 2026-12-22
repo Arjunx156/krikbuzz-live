@@ -2,21 +2,26 @@ import Link from 'next/link';
 import { REPO_URL } from '@/lib/config';
 
 export function Footer() {
-  const link = 'inline-flex min-h-11 items-center underline underline-offset-4';
+  const link = 'link inline-flex min-h-11 items-center';
   return (
-    <footer className="bg-ink px-4 py-6 text-sheet sm:px-6">
-      <p className="font-semibold">Engineered by Arjun Krishnan</p>
-      <p className="mt-1 text-[0.9375rem]">
-        Every team, player and ball here is made up by our simulator.
-      </p>
-      <nav aria-label="More" className="mt-2 flex flex-wrap gap-x-6">
-        <Link href="/" transitionTypes={['nav-back']} className={link}>
-          All matches
-        </Link>
-        <a href={REPO_URL} className={link}>
-          Code on GitHub
-        </a>
-      </nav>
+    <footer className="mt-12 border-t border-line max-lg:pb-20">
+      <div className="wrap flex flex-wrap items-end justify-between gap-x-10 gap-y-3 py-8">
+        <div>
+          <p className="font-semibold">Engineered by Arjun Krishnan</p>
+          <p className="mt-1 text-soft">Every team, player and ball here is made up.</p>
+        </div>
+        <nav aria-label="More" className="flex flex-wrap gap-x-6">
+          <Link href="/" className={link}>
+            All matches
+          </Link>
+          <Link href="/status" className={link}>
+            Server status
+          </Link>
+          <a href={REPO_URL} className={link}>
+            Code on GitHub
+          </a>
+        </nav>
+      </div>
     </footer>
   );
 }
