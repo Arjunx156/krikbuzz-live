@@ -9,7 +9,8 @@ import { useStill } from '@/lib/prefs';
 import { worldOf } from '@/lib/teams';
 import { toneOf } from './OverTiles';
 
-const FIRST = 24;
+/** Three overs, then eight more at a time. */
+const FIRST = 18;
 const MORE = 48;
 
 /**

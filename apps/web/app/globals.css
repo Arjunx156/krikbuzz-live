@@ -687,6 +687,13 @@
   animation: draw 420ms var(--out) both;
 }
 
+/* Far down the page: the browser skips the layout until it is nearly on screen. The match arrives
+   as a thousand elements at once, and a slow phone notices. */
+.far {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40rem;
+}
+
 /* On a wide screen the match stays put on the left and everything else scrolls past it. */
 @media (min-width: 1024px) {
   .match {

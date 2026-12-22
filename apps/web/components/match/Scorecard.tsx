@@ -24,7 +24,7 @@ export function Scorecard() {
   const card = cards.find((c) => c.battingTeam === picked) ?? cards.at(-1);
 
   return (
-    <section aria-labelledby="card-title" className="pt-10 pb-10">
+    <section aria-labelledby="card-title" className="far pt-10 pb-10">
       <h2 id="card-title" className="px-4 heading sm:px-6">
         Scorecard
       </h2>

@@ -52,6 +52,7 @@ export class StagePlayer {
   }
 
   resize(width: number, height: number): void {
+    if (width === this.picture.width && height === this.picture.height) return;
     const density = Math.min(devicePixelRatio, 2, Math.sqrt(MAX_PIXELS / (width * height)));
     for (const canvas of [this.back, this.front]) {
       canvas.width = Math.round(width * density);

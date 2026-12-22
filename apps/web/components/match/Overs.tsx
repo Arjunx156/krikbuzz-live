@@ -12,7 +12,7 @@ export function Overs() {
   if (cards.length === 0) return null;
 
   return (
-    <section aria-labelledby="overs-title" className="bg-sheet pt-10 pb-8">
+    <section aria-labelledby="overs-title" className="far bg-sheet pt-10 pb-8">
       <h2 id="overs-title" className="px-4 heading sm:px-6">
         Runs in each over
       </h2>

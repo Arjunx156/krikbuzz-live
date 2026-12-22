@@ -51,23 +51,24 @@ export function Stage(props: {
   // Layout effects, because React holds ordinary ones back until the page shift is over. The
   // first picture has to be on the canvas before the poster starts to wipe away.
   useLayoutEffect(() => {
-    const box = frame.current!;
     const stage = new StagePlayer(back.current!, front.current!, setCall);
     player.current = stage;
-    const fill = () => stage.resize(box.clientWidth, box.clientHeight);
-    fill();
-    const resize = new ResizeObserver(fill);
-    resize.observe(box);
-    return () => {
-      resize.disconnect();
-      stage.stop();
-    };
+    return () => stage.stop();
   }, []);
 
   useLayoutEffect(() => {
     player.current?.setTeams(coloursOf(sides.batting), coloursOf(sides.bowling));
   }, [sides]);
   useLayoutEffect(() => player.current?.setStill(still), [still]);
+  // it has no size until here, so everything above costs nothing and this draws the one picture
+  useLayoutEffect(() => {
+    const box = frame.current!;
+    const fill = () => player.current?.resize(box.clientWidth, box.clientHeight);
+    fill();
+    const resize = new ResizeObserver(fill);
+    resize.observe(box);
+    return () => resize.disconnect();
+  }, []);
   useEffect(() => {
     if (player.current) player.current.fans = viewers ?? 0;
   }, [viewers]);

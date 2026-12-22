@@ -42,7 +42,7 @@ export function WagonWheel() {
   const summary = RUNS.map((runs) => `${count(runs)} scored ${runs}`).join(', ');
 
   return (
-    <section aria-labelledby="wheel-title" className="overflow-hidden bg-field pt-10 text-on">
+    <section aria-labelledby="wheel-title" className="far overflow-hidden bg-field pt-10 text-on">
       <div className="px-4 sm:px-6">
         <h2 id="wheel-title" className="heading">
           Where the runs came
