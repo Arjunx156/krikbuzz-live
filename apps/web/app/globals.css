@@ -1,0 +1,561 @@
+@import 'tailwindcss';
+
+/*
+ * One set of colours, owned by whichever side is batting. World sets the variables (lib/teams.ts).
+ * These are the values before a match has loaded.
+ */
+:root {
+  --field: #1845d6;
+  --shade: #1238b4;
+  --on: #ffffff;
+  --ink: #08154a;
+  --sheet: #d7e2ff;
+  --pop: #62f2cf;
+  --on-pop: #08154a;
+  --away: #ffb81c;
+  --away-shade: #f5a300;
+  --on-away: #2b0b3a;
+  --tint: color-mix(in oklab, var(--ink) 9%, var(--sheet));
+  --slam: cubic-bezier(0.16, 1.28, 0.3, 1);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --in: cubic-bezier(0.7, 0, 0.84, 0);
+}
+
+@theme inline {
+  --color-field: var(--field);
+  --color-shade: var(--shade);
+  --color-on: var(--on);
+  --color-ink: var(--ink);
+  --color-sheet: var(--sheet);
+  --color-pop: var(--pop);
+  --color-on-pop: var(--on-pop);
+  --color-away: var(--away);
+  --color-away-shade: var(--away-shade);
+  --color-on-away: var(--on-away);
+  --color-tint: var(--tint);
+  --font-sans: var(--font-anek), system-ui, sans-serif;
+  --font-big: var(--font-anybody), 'Arial Black', sans-serif;
+  --ease-slam: var(--slam);
+  --ease-out: var(--out);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--field);
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(0 0 0 / 0.45) transparent;
+  }
+  body {
+    background: var(--field);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.4;
+  }
+  button,
+  summary {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--pop);
+    color: var(--on-pop);
+  }
+}
+
+/* Display type. Headings are set wide, numbers are set narrow, always at the heaviest weight. */
+@utility big {
+  font-family: var(--font-big);
+  font-weight: 900;
+  font-stretch: 100%;
+  font-kerning: none;
+  line-height: 0.92;
+}
+@utility big-narrow {
+  font-family: var(--font-big);
+  font-weight: 900;
+  font-stretch: 62%;
+  font-kerning: none;
+  line-height: 0.92;
+}
+@utility heading {
+  font-family: var(--font-big);
+  font-weight: 900;
+  font-stretch: 128%;
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+/* A line of display type that fills its container. FitText works out the stretch. */
+.fit {
+  container-type: inline-size;
+}
+.fit-line {
+  display: flex;
+  font-family: var(--font-big);
+  font-weight: 900;
+  font-kerning: none;
+  font-size: calc(var(--size) * 1cqw * var(--scale));
+  font-stretch: var(--stretch);
+  line-height: 0.72;
+  white-space: pre;
+  transition: font-stretch 420ms var(--slam);
+}
+/* The capitals are 0.69em tall. Each letter is cut to that box, so a new one can come from below. */
+.fit-letter {
+  display: block;
+  overflow: hidden;
+  height: 0.72em;
+}
+.fit-letter > span {
+  display: block;
+  line-height: 0.79;
+  transform-origin: 50% 100%;
+}
+
+/* ---- page shift: the poster on the home page grows into the match ---- */
+::view-transition-group(.stage),
+::view-transition-group(.score) {
+  animation-duration: 520ms;
+  animation-timing-function: var(--out);
+}
+::view-transition-old(.score),
+::view-transition-new(.score) {
+  height: 100%;
+  width: 100%;
+  object-fit: fill;
+}
+::view-transition-old(.shift) {
+  animation: shift-out 240ms var(--in) both;
+}
+::view-transition-new(.shift) {
+  animation: shift-in 460ms var(--out) both;
+}
+@keyframes shift-out {
+  to {
+    transform: translateX(calc(-30% * var(--way, 1)));
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes shift-in {
+  from {
+    transform: translateX(calc(60% * var(--way, 1)));
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+/* ---- things that happen ---- */
+
+/* a digit or a tile arriving: fast, stretched by speed, then it lands */
+@keyframes slam {
+  0% {
+    transform: translateY(115%) scaleY(1.9);
+  }
+  60% {
+    transform: translateY(0) scaleY(0.9);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes slap {
+  0% {
+    transform: scale(1.9) rotate(-9deg);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(0.94) rotate(1deg);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes wipe-right {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes grow-right {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes widen {
+  from {
+    font-stretch: 50%;
+    opacity: 0.25;
+  }
+}
+@keyframes ping-once {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+@keyframes wait {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.slam {
+  animation: slam 380ms var(--out) both;
+}
+.slap {
+  animation: slap 320ms var(--out) both;
+}
+.wipe-right {
+  animation: wipe-right 380ms var(--out) both;
+}
+.wait {
+  animation: wait 1.1s ease-in-out infinite;
+}
+
+/* Charts draw themselves as they scroll into view, where the browser can tie the two together. */
+@supports (animation-timeline: view()) {
+  .on-scroll-grow-up {
+    animation: grow-up linear both;
+    animation-timeline: view();
+    animation-range: entry 10% entry 90%;
+    transform-origin: bottom;
+  }
+  .on-scroll-grow-right {
+    animation: grow-right linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 35%;
+    transform-origin: left;
+  }
+  .on-scroll-widen {
+    animation: widen linear both;
+    animation-timeline: view();
+    animation-range: entry 20% cover 30%;
+  }
+}
+
+/* The stop switch in settings and the system setting do the same thing. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+[data-still] *,
+[data-still] *::before,
+[data-still] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ---- shapes ---- */
+.lean {
+  transform: skewX(-12deg);
+}
+.lean-back {
+  display: inline-block;
+  transform: skewX(12deg);
+}
+.press {
+  transition: transform 160ms var(--out);
+}
+.press:active {
+  transform: scale(0.94);
+}
+
+/* A leaning button that lunges forward when you point at it. */
+.button {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1.75rem;
+  background: var(--pop);
+  color: var(--on-pop);
+  font-family: var(--font-big);
+  font-weight: 900;
+  font-stretch: 100%;
+  font-size: 1.15rem;
+  white-space: nowrap;
+  transform: skewX(-12deg);
+  transition:
+    transform 200ms var(--slam),
+    font-stretch 200ms var(--out);
+}
+.button > * {
+  transform: skewX(12deg);
+}
+.button:hover {
+  transform: skewX(-20deg) translateX(3px);
+}
+.button:active {
+  transform: skewX(-6deg) scale(0.96);
+}
+.button:disabled {
+  opacity: 0.55;
+  transform: skewX(-12deg);
+}
+.button-quiet {
+  background: var(--tint);
+  color: var(--ink);
+}
+
+.switch {
+  appearance: none;
+  flex: none;
+  width: 3.5rem;
+  height: 2rem;
+  margin: 0.35rem 0.35rem 0 0;
+  background: color-mix(in oklab, var(--ink) 45%, var(--sheet));
+  transform: skewX(-12deg);
+  cursor: pointer;
+  transition: background 160ms;
+}
+.switch::before {
+  content: '';
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0.25rem;
+  background: var(--sheet);
+  transition: transform 240ms var(--slam);
+}
+.switch:checked {
+  background: var(--ink);
+}
+.switch:checked::before {
+  background: var(--sheet);
+  transform: translateX(1.5rem);
+}
+
+.panel {
+  width: 100%;
+  max-width: 30rem;
+  max-height: 88dvh;
+  margin: auto 0 0;
+  background: var(--sheet);
+  color: var(--ink);
+}
+.panel[open] {
+  animation: panel-up 340ms var(--out);
+}
+.panel::backdrop {
+  background: color-mix(in oklab, var(--ink) 62%, transparent);
+}
+@keyframes panel-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (min-width: 640px) {
+  .panel {
+    height: 100dvh;
+    max-height: none;
+    margin: 0 0 0 auto;
+  }
+  .panel[open] {
+    animation-name: panel-in;
+  }
+  @keyframes panel-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+}
+
+/* ---- match page ---- */
+.match-stage {
+  position: sticky;
+  top: 0;
+  height: clamp(27rem, 66svh, 44rem);
+}
+.match-page {
+  position: relative;
+  z-index: 10;
+  background: var(--sheet);
+}
+.stage {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+}
+.stage-top {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(0.25rem, env(safe-area-inset-top)) 1rem 0;
+}
+/* The score is as wide as the stage, unless that would make it too tall to leave room for play. */
+.stage-score {
+  position: absolute;
+  top: calc(3.5rem + env(safe-area-inset-top));
+  left: 1rem;
+  width: min(100cqw - 2rem, 88cqh);
+}
+.strap {
+  position: absolute;
+  inset: auto 0 1.25rem 0;
+  z-index: 3;
+  /* starts off screen, so the lean never shows a gap at the edge */
+  padding-left: 0.25rem;
+}
+.ping-once {
+  animation: ping-once 700ms var(--out) both;
+}
+.draw {
+  animation: draw 420ms var(--out) both;
+}
+
+/* On a wide screen the match stays put on the left and everything else scrolls past it. */
+@media (min-width: 1024px) {
+  .match {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(26rem, 1fr);
+  }
+  .match-stage {
+    height: 100dvh;
+  }
+}
+
+.card-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.card-table caption {
+  padding-bottom: 0.5rem;
+  font-weight: 600;
+  text-align: left;
+}
+.card-table thead th {
+  padding: 0.35rem 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.card-table th {
+  text-align: left;
+  font-weight: 600;
+}
+.card-table tbody th {
+  padding: 0.5rem 0.5rem 0.5rem 0;
+  line-height: 1.25;
+}
+.card-table td,
+.card-table thead th:not(:first-child) {
+  width: 3.1rem;
+  text-align: right;
+}
+
+.stinger {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--on);
+}
+.stinger-block {
+  position: absolute;
+  inset: 0 -30%;
+  transform: translateX(-150%) skewX(-12deg);
+  animation: sweep 1700ms var(--sweep, linear) both;
+}
+@keyframes sweep {
+  0% {
+    transform: translateX(-150%) skewX(-12deg);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  20%,
+  72% {
+    transform: translateX(0) skewX(-12deg);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  100% {
+    transform: translateX(150%) skewX(-12deg);
+  }
+}
+.stinger-text {
+  position: absolute;
+  inset: auto 1.25rem 22% 1.25rem;
+  max-width: 130svh;
+  animation: stinger-text 1700ms both;
+}
+@keyframes stinger-text {
+  0%,
+  22% {
+    opacity: 0;
+    transform: translateX(-24%);
+    animation-timing-function: var(--out);
+  }
+  40% {
+    opacity: 1;
+    transform: none;
+  }
+  74% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: var(--in);
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: translateX(40%);
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 50;
+  padding: 0.75rem 1rem;
+  background: var(--ink);
+  color: var(--sheet);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stinger {
+    display: none;
+  }
+}
+[data-still] .stinger {
+  display: none;
+}
