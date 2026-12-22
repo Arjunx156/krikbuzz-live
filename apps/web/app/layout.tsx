@@ -1,16 +1,15 @@
 import type { Metadata, Viewport } from 'next';
-import { Anek_Latin, Anybody } from 'next/font/google';
+import { Archivo } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { LoadSaved } from '@/components/LoadSaved';
 import { SITE_URL } from '@/lib/config';
 import './globals.css';
 
-// the width axis is what lets a score stretch and squeeze to fill the screen (lib/type.ts)
-const anybody = Anybody({ subsets: ['latin'], axes: ['wdth'], variable: '--font-anybody' });
-const anek = Anek_Latin({ subsets: ['latin'], variable: '--font-anek' });
+// one family for everything: its width axis goes from narrow score digits to wide headlines
+const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo' });
 
 const description =
-  'Live cricket you can watch, ball by ball. Every delivery reaches every fan in under a second, and nobody misses one after a dropped connection.';
+  'Follow live cricket, ball by ball. Every delivery reaches every fan in under a second, and nobody misses one after a dropped connection.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -22,11 +21,11 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
 };
 
-export const viewport: Viewport = { themeColor: '#1845d6', viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#12348f', viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${anybody.variable} ${anek.variable}`}>
+    <html lang="en" className={archivo.variable}>
       <body className="antialiased">
         <LoadSaved />
         {children}

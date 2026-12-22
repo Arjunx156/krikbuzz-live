@@ -1,62 +1,83 @@
 @import 'tailwindcss';
 
 /*
- * One set of colours, owned by whichever side is batting. World sets the variables (lib/teams.ts).
- * These are the values before a match has loaded.
+ * A page follows the phone's light or dark setting. The one strong colour is the batting side's,
+ * set by worldOf in lib/teams.ts; red only ever means a wicket or a problem.
+ *
+ * Corners: 16 px on panels, 12 px on buttons and inputs, 8 px on ball tiles.
  */
 :root {
-  --field: #1845d6;
-  --shade: #1238b4;
-  --on: #ffffff;
-  --ink: #08154a;
-  --sheet: #d7e2ff;
-  --pop: #62f2cf;
-  --on-pop: #08154a;
-  --away: #ffb81c;
-  --away-shade: #f5a300;
-  --on-away: #2b0b3a;
-  --tint: color-mix(in oklab, var(--ink) 9%, var(--sheet));
-  --slam: cubic-bezier(0.16, 1.28, 0.3, 1);
-  --out: cubic-bezier(0.16, 1, 0.3, 1);
-  --in: cubic-bezier(0.7, 0, 0.84, 0);
+  --field: #12348f;
+  --accent: #9dbcff;
+  --on-accent: #0a1c4d;
+  --rival: #12348f;
+  --gutter: 1rem;
+  --ease-land: cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* A variable is worked out where it is set, so anything that changes the theme or the team sets
+   these again for itself. */
+:root,
+.world,
+.on-field {
+  --page: light-dark(#f1f3f6, #0b0f16);
+  --panel: light-dark(#ffffff, #151b27);
+  --edge: light-dark(rgb(16 21 31 / 0.07), rgb(255 255 255 / 0.09));
+  --lift: light-dark(rgb(16 21 31 / 0.16), rgb(0 0 0 / 0.55));
+  --raised: light-dark(#e8ecf2, rgb(255 255 255 / 0.1));
+  --line: light-dark(#d9dfe8, rgb(255 255 255 / 0.13));
+  --text: light-dark(#10151f, #f4f6fa);
+  --soft: light-dark(#4f5b6d, #aab5c6);
+  --out: light-dark(#c21f16, #ff8478);
+  --good: light-dark(#0b6b45, #6fe3b0);
+
+  /* the team's colour as text or a shape on the page */
+  --team: light-dark(var(--field), var(--accent));
+  --on-team: light-dark(#ffffff, var(--on-accent));
+}
+@media (min-width: 40rem) {
+  :root {
+    --gutter: 1.5rem;
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --gutter: 2.5rem;
+  }
 }
 
 @theme inline {
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-soft: var(--soft);
+  --color-out: var(--out);
+  --color-good: var(--good);
   --color-field: var(--field);
-  --color-shade: var(--shade);
-  --color-on: var(--on);
-  --color-ink: var(--ink);
-  --color-sheet: var(--sheet);
-  --color-pop: var(--pop);
-  --color-on-pop: var(--on-pop);
-  --color-away: var(--away);
-  --color-away-shade: var(--away-shade);
-  --color-on-away: var(--on-away);
-  --color-tint: var(--tint);
-  --font-sans: var(--font-anek), system-ui, sans-serif;
-  --font-big: var(--font-anybody), 'Arial Black', sans-serif;
-  --ease-slam: var(--slam);
-  --ease-out: var(--out);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-team: var(--team);
+  --color-on-team: var(--on-team);
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --ease-out: var(--ease-land);
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    /* past 2000 px the small text grows too, or it gets lost next to the big type */
+    /* past 2000 px everything grows a little, or it gets lost on a big screen */
     font-size: max(100%, 0.8vw);
-    background: var(--field);
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    scrollbar-color: rgb(0 0 0 / 0.45) transparent;
+    background: var(--page);
+    color-scheme: light dark;
   }
   body {
-    color: var(--ink);
+    color: var(--text);
     font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    line-height: 1.4;
+    font-size: 1rem;
+    line-height: 1.45;
   }
-  button,
-  summary {
+  button {
     cursor: pointer;
     touch-action: manipulation;
   }
@@ -64,251 +85,293 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 3px solid currentColor;
+    outline: 3px solid var(--team);
     outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .on-field :focus-visible {
+    outline-color: #fff;
   }
   ::selection {
-    background: var(--pop);
-    color: var(--on-pop);
+    background: var(--text);
+    color: var(--page);
   }
 }
 
-/* Display type. Headings are set wide, numbers are set narrow, always at the heaviest weight. */
-@utility big {
-  font-family: var(--font-big);
-  font-weight: 900;
-  font-stretch: 100%;
-  font-kerning: none;
-  line-height: 0.92;
-}
-@utility big-narrow {
-  font-family: var(--font-big);
-  font-weight: 900;
-  font-stretch: 62%;
-  font-kerning: none;
-  line-height: 0.92;
-}
-@utility heading {
-  font-family: var(--font-big);
-  font-weight: 900;
-  font-stretch: 128%;
-  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
-  line-height: 1.05;
+/* Archivo has a width axis: headlines are set wide like stadium lettering, scores a little narrow. */
+@utility title {
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
   text-wrap: balance;
 }
-
-/* A line of display type that fills its container. FitText works out the stretch. */
-.fit {
-  container-type: inline-size;
+@utility num {
+  font-weight: 800;
+  font-stretch: 86%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
 }
-.fit-line {
-  display: flex;
-  font-family: var(--font-big);
-  font-weight: 900;
-  font-kerning: none;
-  font-size: calc(var(--size) * 1cqw * var(--scale));
-  font-stretch: var(--stretch);
-  line-height: 0.72;
-  white-space: pre;
-  transition: font-stretch 420ms var(--slam);
-}
-/* The capitals are 0.69em tall. Each letter is cut to that box, so a new one can come from below. */
-.fit-letter {
-  display: block;
-  overflow: hidden;
-  height: 0.72em;
-}
-.fit-letter > span {
-  display: block;
-  line-height: 0.79;
-  transform-origin: 50% 100%;
-}
-
-/* ---- page shift: the poster on the home page wipes away and the match is behind it ---- */
-::view-transition-group(.stage),
-::view-transition-group(.stage-back),
-::view-transition-group(.score) {
-  animation-duration: 560ms;
-  animation-timing-function: var(--out);
-}
-::view-transition-image-pair(.stage),
-::view-transition-image-pair(.stage-back) {
-  isolation: auto;
-}
-/* both pictures keep their real size, so on a wide screen the poster doesn't shrink first */
-::view-transition-old(.stage),
-::view-transition-new(.stage),
-::view-transition-old(.stage-back),
-::view-transition-new(.stage-back) {
-  width: auto;
-  height: auto;
-}
-::view-transition-old(.stage),
-::view-transition-new(.stage-back) {
-  z-index: 1;
-  animation: wipe-along-the-slash 560ms cubic-bezier(0.7, 0, 0.2, 1) both;
-  mix-blend-mode: normal;
-}
-::view-transition-new(.stage-back) {
-  animation-direction: reverse;
-}
-::view-transition-new(.stage),
-::view-transition-old(.stage-back) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-/* the edge is as steep as the cut in the poster: 12 degrees over the height of the screen */
-@keyframes wipe-along-the-slash {
-  from {
-    clip-path: polygon(0 0, 100% 0, 100% 100%, -21svh 100%);
-  }
-  to {
-    clip-path: polygon(calc(100% + 21svh) 0, calc(100% + 21svh) 0, 100% 100%, 100% 100%);
-  }
-}
-/* one solid set of digits makes the trip; fading between two sizes of them looks like a ghost */
-::view-transition-new(.score) {
+@utility wrap {
   width: 100%;
+  max-width: 88rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+@utility panel-box {
+  border-radius: 1rem;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 30px -18px var(--lift);
+}
+
+/* The batting side's colour. Everything on it uses the dark theme, whatever the phone is set to. */
+.on-field {
+  color-scheme: dark;
+  background: var(--field);
+  color: var(--text);
+}
+/* The same colour under floodlights, running into the other side's. The picture is black and white:
+   it is tinted with the bright colour, and only its light is added. */
+.arena {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: linear-gradient(100deg, var(--field) 48%, var(--rival) 108%);
+}
+.arena::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: -1;
+  width: max(128%, 40rem);
+  aspect-ratio: 16 / 9;
+  background: url('/ground-small.webp') center / cover var(--accent);
+  background-blend-mode: multiply;
+  mask-image: linear-gradient(#000 25%, transparent 92%);
+  mix-blend-mode: screen;
+  transform: translateX(-50%);
+}
+@media (min-width: 64rem) {
+  .arena::before {
+    width: max(104%, 60rem);
+    background-image: url('/ground.webp');
+  }
+}
+/* A sheet of glass, for the one card that sits on the picture. */
+.glass {
+  background: rgb(8 12 22 / 0.42);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    0 30px 60px -30px rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+
+.arena-quiet::before {
+  opacity: 0.55;
+}
+/* A crest, large and faint, running off the edge of what it is on. */
+.watermark {
+  position: absolute;
+  z-index: -1;
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* ---- buttons ---- */
+.button {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0 1.4rem;
+  border-radius: 0.75rem;
+  background: var(--team);
+  color: var(--on-team);
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--ease-land),
+    opacity 160ms;
+}
+.button:hover {
+  opacity: 0.88;
+}
+.button:active {
+  transform: scale(0.97);
+}
+.button:disabled {
+  opacity: 0.5;
+}
+.button-quiet {
+  background: var(--raised);
+  color: var(--text);
+}
+.press {
+  transition: transform 160ms var(--ease-land);
+}
+.press:active {
+  transform: scale(0.97);
+}
+.link {
+  text-decoration: underline;
+  text-decoration-color: var(--soft);
+  text-underline-offset: 0.25em;
+}
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ---- the name: three stumps and two bails ---- */
+.stumps {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(3, 3px);
+  gap: 4px;
+  height: 1.05em;
+  padding-top: 4px;
+}
+.stumps::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, currentColor 46%, transparent 46% 54%, currentColor 54%);
+}
+.stumps > i {
+  background: currentColor;
+}
+
+/* ---- one ball ---- */
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 0.5rem;
+  background: var(--raised);
+}
+.tile[data-kind='four'] {
+  background: light-dark(
+    color-mix(in oklab, var(--field) 20%, #fff),
+    color-mix(in oklab, var(--accent) 32%, var(--panel))
+  );
+  color: light-dark(var(--field), #fff);
+}
+.tile[data-kind='six'] {
+  background: var(--team);
+  color: var(--on-team);
+}
+.tile[data-kind='wicket'] {
+  background: #c9271b;
+  color: #fff;
+}
+.tile[data-kind='extra'] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--soft);
+}
+.tile[data-kind='empty'] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+/* A four, a six or a wicket takes the whole width of the feed. */
+.moment {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  margin-inline: -0.5rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.75rem;
+}
+.moment[data-kind='four'] {
+  background: linear-gradient(
+    100deg,
+    var(--field) 30%,
+    color-mix(in oklab, var(--field) 78%, var(--accent))
+  );
+}
+/* the biggest hit gets the bright colour */
+.moment[data-kind='six'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.moment[data-kind='wicket'] {
+  background: linear-gradient(100deg, #8e1410 30%, #d5382a);
+}
+
+/* ---- calling an over: how big a score each choice is, and how long is left ---- */
+.level {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 1.25rem;
+}
+.level > i {
+  width: 5px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.28;
+}
+.level > i:nth-child(1) {
+  height: 40%;
+}
+.level > i:nth-child(2) {
+  height: 70%;
+}
+.level > i:nth-child(3) {
   height: 100%;
-  object-fit: fill;
+}
+.level > i[data-on] {
+  opacity: 1;
+}
+
+/* ---- movement: only when something has changed ---- */
+
+/* A digit that changes rolls up into place, like a scoreboard. */
+.digits {
+  display: inline-flex;
+  overflow: hidden;
+  padding-block: 0.06em;
+}
+.digits > span {
+  animation: roll 260ms var(--ease-land) both;
+}
+.digits[data-still='true'] > span {
   animation: none;
 }
-::view-transition-old(.score) {
-  display: none;
-}
-::view-transition-old(.shift) {
-  animation: shift-out 240ms var(--in) both;
-}
-::view-transition-new(.shift) {
-  animation: shift-in 460ms var(--out) both;
-}
-@keyframes shift-out {
-  to {
-    transform: translateX(calc(-30% * var(--way, 1)));
-    clip-path: inset(0 100% 0 0);
-  }
-}
-@keyframes shift-in {
+@keyframes roll {
   from {
-    transform: translateX(calc(60% * var(--way, 1)));
-    clip-path: inset(0 0 0 100%);
-  }
-}
-
-/* ---- things that happen ---- */
-
-/* a digit or a tile arriving: fast, stretched by speed, then it lands */
-@keyframes slam {
-  0% {
-    transform: translateY(115%) scaleY(1.9);
-  }
-  60% {
-    transform: translateY(0) scaleY(0.9);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes slap {
-  0% {
-    transform: scale(1.9) rotate(-9deg);
+    transform: translateY(70%);
     opacity: 0;
   }
-  55% {
-    transform: scale(0.94) rotate(1deg);
-    opacity: 1;
-  }
-  100% {
-    transform: none;
-  }
 }
-@keyframes wipe-right {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
-  }
+.arrive {
+  animation: arrive 260ms var(--ease-land) both;
 }
-@keyframes grow-up {
+@keyframes arrive {
   from {
-    transform: scaleY(0);
-  }
-}
-@keyframes grow-right {
-  from {
-    transform: scaleX(0);
-  }
-}
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-@keyframes widen {
-  from {
-    font-stretch: 50%;
-    opacity: 0.25;
-  }
-}
-@keyframes ping-once {
-  from {
-    transform: scale(1);
-    opacity: 1;
-  }
-  to {
-    transform: scale(3.2);
+    transform: translateY(-6px);
     opacity: 0;
   }
+}
+.wait {
+  animation: wait 1.4s ease-in-out infinite;
 }
 @keyframes wait {
   50% {
-    opacity: 0.35;
+    opacity: 0.45;
   }
 }
 
-.slam {
-  animation: slam 380ms var(--out) both;
-}
-.slap {
-  animation: slap 320ms var(--out) both;
-}
-.wipe-right {
-  animation: wipe-right 380ms var(--out) both;
-}
-.wait {
-  animation: wait 1.1s ease-in-out infinite;
-}
-
-/* Charts draw themselves as they scroll into view, where the browser can tie the two together. */
-@supports (animation-timeline: view()) {
-  .on-scroll-grow-up {
-    animation: grow-up linear both;
-    animation-timeline: view();
-    animation-range: entry 10% entry 90%;
-    transform-origin: bottom;
-  }
-  .on-scroll-grow-right {
-    animation: grow-right linear both;
-    animation-timeline: view();
-    animation-range: entry 0% cover 35%;
-    transform-origin: left;
-  }
-  .on-scroll-widen {
-    animation: widen linear both;
-    animation-timeline: view();
-    animation-range: entry 20% cover 30%;
-  }
-}
-
-/* The stop switch in settings and the system setting do the same thing. */
+/* The switch in the menu and the system setting do the same thing. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after,
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
+  *::after {
     animation: none !important;
     transition: none !important;
   }
@@ -320,540 +383,179 @@
   transition: none !important;
 }
 
-/* ---- shapes ---- */
-.lean {
-  transform: skewX(-12deg);
+/* ---- the sections of the match on a phone, floating within reach of a thumb ---- */
+.section-nav {
+  position: fixed;
+  inset: auto 0.6rem calc(0.6rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: 0.3rem;
+  border-radius: 1.25rem;
+  background: color-mix(in oklab, var(--panel) 82%, transparent);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 16px 36px -10px var(--lift);
+  backdrop-filter: blur(18px) saturate(1.6);
 }
-.lean-back {
-  display: inline-block;
-  transform: skewX(12deg);
+@media (prefers-reduced-transparency: reduce) {
+  .section-nav {
+    background: var(--panel);
+    backdrop-filter: none;
+  }
 }
-.press {
-  transition: transform 160ms var(--out);
-}
-.press:active {
-  transform: scale(0.94);
-}
-
-/* A leaning button that lunges forward when you point at it. */
-.button {
-  display: inline-flex;
-  min-height: 3.25rem;
-  align-items: center;
-  justify-content: center;
-  padding: 0 1.75rem;
-  background: var(--pop);
-  color: var(--on-pop);
-  font-family: var(--font-big);
-  font-weight: 900;
-  font-stretch: 100%;
-  font-size: 1.15rem;
-  white-space: nowrap;
-  transform: skewX(-12deg);
+.section-nav > button {
+  display: grid;
+  min-height: 3.35rem;
+  place-content: center;
+  justify-items: center;
+  gap: 0.1rem;
+  border-radius: 1rem;
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 650;
   transition:
-    transform 200ms var(--slam),
-    font-stretch 200ms var(--out);
+    background 200ms,
+    color 200ms;
 }
-.button > * {
-  transform: skewX(12deg);
+.section-nav > button[aria-current='true'] {
+  background: var(--team);
+  color: var(--on-team);
 }
-.button:hover {
-  transform: skewX(-20deg) translateX(3px);
-}
-.button:active {
-  transform: skewX(-6deg) scale(0.96);
-}
-.button:disabled {
-  opacity: 0.55;
-  transform: skewX(-12deg);
-}
-.button-quiet {
-  background: var(--tint);
-  color: var(--ink);
+@media (min-width: 64rem) {
+  .section-nav {
+    display: none;
+  }
 }
 
-.switch {
-  appearance: none;
-  flex: none;
-  width: 3.5rem;
-  height: 2rem;
-  margin: 0.35rem 0.35rem 0 0;
-  background: color-mix(in oklab, var(--ink) 45%, var(--sheet));
-  transform: skewX(-12deg);
-  cursor: pointer;
-  transition: background 160ms;
+/* The chat fills what is left between the score and the sections, so only the messages scroll. */
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 13.6rem - env(safe-area-inset-bottom));
+  min-height: 20rem;
 }
-.switch::before {
-  content: '';
-  display: block;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: 0.25rem;
-  background: var(--sheet);
-  transition: transform 240ms var(--slam);
-}
-.switch:checked {
-  background: var(--ink);
-}
-.switch:checked::before {
-  background: var(--sheet);
-  transform: translateX(1.5rem);
+@media (min-width: 64rem) {
+  .chat {
+    height: 40rem;
+  }
 }
 
-.panel {
+/* ---- side panel ---- */
+.drawer {
   width: 100%;
   max-width: 30rem;
   max-height: 88dvh;
   margin: auto 0 0;
-  background: var(--sheet);
-  color: var(--ink);
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: var(--panel);
+  color: var(--text);
 }
-.panel[open] {
-  animation: panel-up 340ms var(--out);
+.drawer[open] {
+  animation: drawer-up 300ms var(--ease-land);
 }
-.panel::backdrop {
-  background: color-mix(in oklab, var(--ink) 62%, transparent);
+.drawer::backdrop {
+  background: rgb(6 9 16 / 0.6);
 }
-@keyframes panel-up {
+@keyframes drawer-up {
   from {
     transform: translateY(100%);
   }
 }
-@media (min-width: 640px) {
-  .panel {
+@media (min-width: 40rem) {
+  .drawer {
     height: 100dvh;
     max-height: none;
     margin: 0 0 0 auto;
+    border-radius: 0.75rem 0 0 0.75rem;
   }
-  .panel[open] {
-    animation-name: panel-in;
+  .drawer[open] {
+    animation-name: drawer-in;
   }
-  @keyframes panel-in {
+  @keyframes drawer-in {
     from {
       transform: translateX(100%);
     }
   }
 }
 
-/* ---- every team has a pattern: hawk feathers, panther spots, a delta's channels, a summit ---- */
-.weave {
-  position: relative;
-  isolation: isolate;
+.switch {
+  appearance: none;
+  flex: none;
+  width: 3.25rem;
+  height: 1.875rem;
+  margin-top: 0.2rem;
+  border-radius: 1rem;
+  background: light-dark(#7c889b, #56637a);
+  cursor: pointer;
+  transition: background 160ms;
 }
-.weave::before {
+.switch::before {
   content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--weave-colour, var(--shade));
-  mask: var(--weave) 0 0 / var(--weave-size, auto);
+  display: block;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0.25rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 220ms var(--ease-land);
 }
-.weave[data-team='HAW'] {
-  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='56'%3E%3Cpath d='M0 0l48 28L96 0v20L48 48 0 20z'/%3E%3C/svg%3E");
+.switch:checked {
+  background: var(--good);
 }
-.weave[data-team='PAN'] {
-  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='130'%3E%3Cg fill='none' stroke='%23000' stroke-width='12' stroke-linecap='round'%3E%3Cpath d='M24 40c-10-14 2-30 18-26M56 22c8 10 4 24-8 30M34 56l-2 0M96 34c-4-16 14-26 26-16M132 34c2 12-10 22-22 18M50 92c-4-14 14-24 26-14M84 94c0 12-14 18-26 14M8 104c-6-8-2-20 8-22M120 88c12-8 26 2 24 16M134 118c-10 4-20-2-22-12'/%3E%3C/g%3E%3Cg%3E%3Cellipse cx='40' cy='34' rx='6' ry='5'/%3E%3Cellipse cx='114' cy='36' rx='6' ry='5'/%3E%3Cellipse cx='66' cy='94' rx='6' ry='5'/%3E%3Cellipse cx='126' cy='104' rx='5' ry='5'/%3E%3C/g%3E%3C/svg%3E");
-}
-.weave[data-team='DEL'] {
-  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='44'%3E%3Cpath d='M-30 22q30-26 60 0t60 0 60 0' fill='none' stroke='%23000' stroke-width='14'/%3E%3C/svg%3E");
-}
-.weave[data-team='SUM'] {
-  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='168'%3E%3Cdefs%3E%3Cpath id='a' d='M0 76l23-41 9 9 10-12 11 12 10-12 9 6L95 76zM27 28L46 0l19 24-8 6-9-9-9 10z'/%3E%3C/defs%3E%3Cuse href='%23a' x='-4'/%3E%3Cuse href='%23a' x='84' y='84'/%3E%3Cuse href='%23a' x='-92' y='84'/%3E%3C/svg%3E");
+.switch:checked::before {
+  background: light-dark(#fff, #0b0f16);
+  transform: translateX(1.375rem);
 }
 
-/* ---- home page: a fixture poster, cut by the stroke from "142/3" ---- */
-.poster {
-  /* how far the cut travels sideways from top to bottom: height x tan(12deg) */
-  --height: max(100svh, 40rem);
-  --half-cut: calc(var(--height) * 0.1063);
-  position: relative;
-  height: var(--height);
-  overflow: hidden;
-  container-type: inline-size;
-}
-.poster + .poster {
-  margin-top: 0.25rem;
-}
-.poster-home {
-  position: absolute;
-  inset: 0;
-}
-.poster-away {
-  --weave-colour: var(--away-shade);
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(
-    calc(50% + var(--half-cut)) 0,
-    100% 0,
-    100% 100%,
-    calc(50% - var(--half-cut)) 100%
-  );
-  animation: cut-in 700ms var(--out) both;
-}
-@keyframes cut-in {
-  from {
-    transform: translateX(60%);
-  }
-}
-.poster-bar {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: max(0.25rem, env(safe-area-inset-top)) 1rem 0;
-}
-.poster-home-text,
-.poster-away-text {
-  position: absolute;
-}
-.poster-home-text {
-  top: 4.25rem;
-  left: 1rem;
-  width: 66cqw;
-}
-.poster-score {
-  margin-top: 0.85rem;
-  font-size: 19cqw;
-}
-.poster-small {
-  font-size: clamp(1.125rem, 1.7cqw, 2.25rem);
-  font-weight: 600;
-  line-height: 1.3;
-}
-.poster-away-text {
-  right: 1rem;
-  bottom: 9.5rem;
-  width: 54.5cqw;
-  text-align: right;
-}
-.poster-link {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  padding: 1.5rem;
-  text-align: right;
-}
-.poster-link:focus-visible {
-  outline-offset: -6px;
-}
-.poster-link:hover .button {
-  transform: skewX(-20deg) translateX(-3px);
-}
-@media (min-aspect-ratio: 1/1) {
-  .poster-home-text {
-    left: 1.5rem;
-    width: 46cqw;
-  }
-  .poster-score {
-    font-size: 8cqw;
-  }
-  .poster-away-text {
-    top: 4.25rem;
-    right: 1.5rem;
-    bottom: auto;
-    width: 38cqw;
-  }
-  .poster-link {
-    padding: 2.25rem 2rem;
-  }
-}
-
-/* ---- login and sign-up: a ticket with a stub ---- */
-.ticket {
-  display: grid;
-  min-height: 100svh;
-  grid-template-rows: auto 1fr;
-  overflow: hidden;
-}
-.ticket-stub {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 1.75rem;
-  align-content: space-between;
-  justify-items: start;
-  min-height: 34svh;
-  padding: 0.25rem 1rem 2rem;
-  transform-origin: 0 0;
-  transition: transform 460ms var(--in);
-}
-/* the perforation between the two halves */
-.ticket-stub::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 -5px;
-  height: 10px;
-  background: radial-gradient(circle, var(--shade) 4px, transparent 4.5px) 50% / 18px 10px;
-}
-.ticket-stub > div {
-  width: 100%;
-  max-width: 30rem;
-}
-/* he walks out along the top of the letters, as big as the space above them allows */
-.ticket-player {
-  display: none;
-  position: relative;
-  align-self: stretch;
-  margin-bottom: -1.75rem;
-}
-@media (min-height: 700px) {
-  .ticket-stub {
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    min-height: 50svh;
-  }
-  .ticket-player {
-    display: block;
-  }
-}
-.ticket-form {
-  padding: 2.25rem 1rem 3rem;
-}
-.ticket[data-torn='true'] .ticket-stub {
-  transform: translate(-12%, -115%) rotate(-9deg);
-}
-@media (min-width: 900px) {
-  .ticket {
-    grid-template: 1fr / 1.35fr minmax(26rem, 1fr);
-  }
-  .ticket-stub {
-    padding: 0.5rem 2.5rem 2.75rem 1.5rem;
-  }
-  .ticket-stub > div {
-    max-width: none;
-  }
-  .ticket-stub::after {
-    inset: 0 -5px 0 auto;
-    width: 10px;
-    height: auto;
-    background: radial-gradient(circle, var(--shade) 4px, transparent 4.5px) 50% / 10px 18px;
-  }
-  .ticket-form {
-    display: grid;
-    align-content: center;
-    padding: 3rem;
-  }
-  .ticket[data-torn='true'] .ticket-stub {
-    transform: translate(-110%, 6%) rotate(-9deg);
-  }
-}
 .field {
   display: block;
   width: 100%;
-  min-height: 3.25rem;
-  margin-top: 0.4rem;
+  min-height: 3rem;
   padding: 0 0.9rem;
-  border-bottom: 4px solid var(--ink);
-  background: var(--tint);
-  font-size: 1.2rem;
+  border: 1px solid light-dark(#7c889b, #6b7890);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  font-size: 1.0625rem;
+}
+.field::placeholder {
+  color: var(--soft);
 }
 .field[aria-invalid='true'] {
-  border-color: var(--pop);
+  border-color: var(--out);
 }
 
-/* ---- a page that isn't there ---- */
-.dropped {
-  --drop: 25svh;
-}
-@media (min-aspect-ratio: 1/1) {
-  .dropped {
-    --drop: 19svh;
-  }
-}
-.dropped .fit-letter:nth-child(3) {
-  overflow: visible;
-}
-.dropped .fit-letter:nth-child(3) > span {
-  animation: drop 1500ms 500ms both;
-}
-@keyframes drop {
-  0% {
-    transform: none;
-    animation-timing-function: var(--in);
-  }
-  38% {
-    transform: translateY(var(--drop)) rotate(24deg) scaleY(0.82);
-    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
-  }
-  58% {
-    transform: translateY(calc(var(--drop) * 0.57)) rotate(58deg);
-    animation-timing-function: var(--in);
-  }
-  78% {
-    transform: translateY(var(--drop)) rotate(84deg) scaleY(0.94);
-    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
-  }
-  88% {
-    transform: translateY(calc(var(--drop) * 0.9)) rotate(92deg);
-    animation-timing-function: var(--in);
-  }
-  100% {
-    transform: translateY(var(--drop)) rotate(100deg);
-  }
-}
-
-/* ---- match page ---- */
-.match-stage {
-  position: sticky;
-  top: 0;
-  /* never taller than a phone held sideways */
-  height: clamp(min(27rem, 100svh), 66svh, 44rem);
-}
-.match-page {
-  position: relative;
-  z-index: 10;
-  background: var(--sheet);
-}
-.stage {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
-  container-type: size;
-}
-.stage-top {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: max(0.25rem, env(safe-area-inset-top)) 1rem 0;
-}
-/* The score is as wide as the stage, unless that would make it too tall to leave room for play. */
-.stage-score {
-  position: absolute;
-  z-index: 1;
-  top: calc(3.5rem + env(safe-area-inset-top));
-  left: 1rem;
-  width: min(100cqw - 2rem, 88cqh);
-}
-.strap {
-  position: absolute;
-  inset: auto 0 1.25rem 0;
-  z-index: 3;
-  /* always two lines tall, so nothing shifts when the top line steps aside for the big call */
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  min-height: 5.5rem;
-  /* starts off screen, so the lean never shows a gap at the edge */
-  padding-left: 0.25rem;
-}
-.ping-once {
-  animation: ping-once 700ms var(--out) both;
-}
-.draw {
-  animation: draw 420ms var(--out) both;
-}
-
-/* Far down the page: the browser skips the layout until it is nearly on screen. The match arrives
-   as a thousand elements at once, and a slow phone notices. */
-.far {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 40rem;
-}
-
-/* On a wide screen the match stays put on the left and everything else scrolls past it. */
-@media (min-width: 1024px) {
-  .match {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(26rem, 1fr);
-  }
-  .match-stage {
-    height: 100dvh;
-  }
-}
-
+/* ---- scorecard ---- */
 .card-table {
   width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
 .card-table caption {
-  padding-bottom: 0.5rem;
-  font-weight: 600;
+  padding-bottom: 0.75rem;
+  font-weight: 700;
   text-align: left;
 }
 .card-table thead th {
-  padding: 0.35rem 0;
-  font-size: 0.9375rem;
-  font-weight: 400;
+  padding: 0 0 0.35rem;
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 .card-table th {
   text-align: left;
-  font-weight: 600;
 }
 .card-table tbody th {
-  padding: 0.5rem 0.5rem 0.5rem 0;
+  padding: 0.45rem 0.5rem 0.45rem 0;
+  font-weight: 600;
   line-height: 1.25;
 }
 .card-table td,
 .card-table thead th:not(:first-child) {
-  width: 3.1rem;
+  width: 3rem;
   text-align: right;
-}
-
-.stinger {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  overflow: hidden;
-  pointer-events: none;
-  color: var(--on);
-}
-.stinger-block {
-  position: absolute;
-  inset: 0 -30%;
-  transform: translateX(-150%) skewX(-12deg);
-  animation: sweep 1700ms var(--sweep, linear) both;
-}
-@keyframes sweep {
-  0% {
-    transform: translateX(-150%) skewX(-12deg);
-    animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
-  }
-  20%,
-  72% {
-    transform: translateX(0) skewX(-12deg);
-    animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
-  }
-  100% {
-    transform: translateX(150%) skewX(-12deg);
-  }
-}
-.stinger-text {
-  position: absolute;
-  inset: auto 1.25rem 22% 1.25rem;
-  max-width: 130svh;
-  animation: stinger-text 1700ms both;
-}
-@keyframes stinger-text {
-  0%,
-  22% {
-    opacity: 0;
-    transform: translateX(-24%);
-    animation-timing-function: var(--out);
-  }
-  40% {
-    opacity: 1;
-    transform: none;
-  }
-  74% {
-    opacity: 1;
-    transform: none;
-    animation-timing-function: var(--in);
-  }
-  86%,
-  100% {
-    opacity: 0;
-    transform: translateX(40%);
-  }
 }
 
 .skip-link {
@@ -862,19 +564,11 @@
   left: 0.5rem;
   z-index: 50;
   padding: 0.75rem 1rem;
-  background: var(--ink);
-  color: var(--sheet);
+  border-radius: 0.75rem;
+  background: var(--text);
+  color: var(--page);
   transform: translateY(-200%);
 }
 .skip-link:focus {
   transform: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stinger {
-    display: none;
-  }
-}
-[data-still] .stinger {
-  display: none;
 }
