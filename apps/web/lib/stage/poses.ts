@@ -12,10 +12,17 @@ export interface Pose {
   hips: Vec3;
   chest: Vec3;
   head: Vec3;
-  left: { hand: Vec3; foot: Vec3 };
-  right: { hand: Vec3; foot: Vec3 };
+  left: Limbs;
+  right: Limbs;
   /** From the grip to the toe of the bat. */
   bat?: Vec3;
+}
+
+export type Fingers = 'fist' | 'open' | 'point';
+interface Limbs {
+  hand: Vec3;
+  foot: Vec3;
+  fingers?: Fingers;
 }
 
 type Row = [
@@ -39,9 +46,10 @@ const pose = ([hips, chest, head, lh, rh, lf, rf, bat]: Row): Pose => ({
 });
 
 export function mixPose(a: Pose, b: Pose, k: number): Pose {
-  const limb = (from: Pose['left'], to: Pose['left']) => ({
+  const limb = (from: Limbs, to: Limbs): Limbs => ({
     hand: mix3(from.hand, to.hand, k),
     foot: mix3(from.foot, to.foot, k),
+    fingers: k > 0.4 ? to.fingers : from.fingers,
   });
   return {
     hips: mix3(a.hips, b.hips, k),
@@ -54,7 +62,7 @@ export function mixPose(a: Pose, b: Pose, k: number): Pose {
 }
 
 /** Pose at time t from a list of [time, pose, easing], held before the first and after the last. */
-export type Key = [at: number, pose: Pose, ease?: (k: number) => number];
+type Key = [at: number, pose: Pose, ease?: (k: number) => number];
 
 export function poseAt(keys: readonly Key[], t: number): Pose {
   const next = keys.findIndex(([at]) => at > t);
@@ -142,13 +150,13 @@ const HANDS_ON_HEAD = pose([
   [0, 0.9, 1.1],
   [0, 1.42, 1.06],
   [0, 1.72, 1.08],
-  [-0.16, 1.92, 1.06],
-  [0.16, 1.92, 1.06],
+  [-0.13, 1.88, 1.06],
+  [0.13, 1.88, 1.06],
   [-0.2, 0, 1.2],
   [0.2, 0, 1.0],
 ]);
 /** Arms out and up, chest first. */
-export const CELEBRATE = pose([
+const CELEBRATE = pose([
   [0, 1.12, 1.1],
   [0, 1.64, 1.02],
   [0, 1.94, 1.04],
@@ -188,7 +196,7 @@ export const STANCE = pose([
   [0, 0, -0.28],
   [0.06, -0.78, -0.16],
 ]);
-export const BACKLIFT = pose([
+const BACKLIFT = pose([
   [-0.12, 0.84, -0.06],
   [0.02, 1.32, -0.06],
   [0.12, 1.6, 0.08],
@@ -295,6 +303,9 @@ const DEJECTED = pose([
   [0.1, -0.8, 0.1],
 ]);
 
+/** The end of a good drive, held for the cameras. */
+export const DRIVEN = DRIVE.finish;
+
 export type StrokeName = 'drive' | 'pull' | 'cut' | 'block' | 'miss' | 'leave';
 
 /** The stroke that sends the ball that way. 0 is straight past the bowler, 90 is square on the off. */
@@ -337,20 +348,22 @@ export const FIELDING = pose([
 ]);
 
 /** The umpire's signals, seen from the front. They are the game's own motion language. */
-const signal = (leftHand: Vec3, rightHand: Vec3): Pose => ({
+const signal = (leftHand: Vec3, rightHand: Vec3, fingers: Fingers = 'open'): Pose => ({
   hips: [0, 0.92, 0],
   chest: [0, 1.46, 0],
   head: [0, 1.7, 0.02],
-  left: { hand: leftHand, foot: [-0.16, 0, 0] },
-  right: { hand: rightHand, foot: [0.16, 0, 0] },
+  left: { hand: leftHand, foot: [-0.16, 0, 0], fingers },
+  right: { hand: rightHand, foot: [0.16, 0, 0], fingers },
 });
 export const AT_EASE = signal([-0.26, 0.9, 0.06], [0.26, 0.9, 0.06]);
+/** Hands on head. */
+export const DESPAIR = signal([-0.13, 1.84, 0], [0.13, 1.84, 0], 'fist');
 const BOTH_ARMS_UP = signal([-0.3, 2.1, 0.04], [0.3, 2.1, 0.04]);
-const FINGER_UP = signal([-0.26, 0.9, 0.06], [0.24, 2.08, 0.16]);
+const FINGER_UP = signal([-0.26, 0.9, 0.06], [0.24, 2.0, 0.16], 'point');
 const ARMS_OUT = signal([-0.8, 1.44, 0.02], [0.8, 1.44, 0.02]);
 const ONE_ARM_OUT = signal([-0.26, 0.9, 0.06], [0.8, 1.44, 0.02]);
-const WAVE_OUT = signal([-0.26, 0.9, 0.06], [0.72, 1.2, 0.2]);
-const WAVE_IN = signal([-0.26, 0.9, 0.06], [-0.24, 1.26, 0.42]);
+const WAVE_OUT = signal([-0.26, 0.9, 0.06], [0.8, 1.52, 0.16]);
+const WAVE_IN = signal([-0.26, 0.9, 0.06], [-0.22, 1.4, 0.46]);
 
 export type Signal = 'four' | 'six' | 'out' | 'wide' | 'noball';
 

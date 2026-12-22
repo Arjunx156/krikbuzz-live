@@ -79,13 +79,15 @@ export class Lens {
 
   /** Projects a flat shape, cutting off whatever is behind the camera. */
   outline(shape: readonly Vec3[]): Spot[] {
+    const spots = shape.map((point) => this.see(point));
+    if (spots.every(({ depth }) => depth > NEAR)) return spots;
     const kept: Vec3[] = [];
     shape.forEach((point, i) => {
-      const next = shape[(i + 1) % shape.length]!;
-      const here = this.see(point).depth - NEAR;
-      const there = this.see(next).depth - NEAR;
+      const j = (i + 1) % shape.length;
+      const here = spots[i]!.depth - NEAR;
+      const there = spots[j]!.depth - NEAR;
       if (here > 0) kept.push(point);
-      if (here > 0 !== there > 0) kept.push(mix3(point, next, here / (here - there)));
+      if (here > 0 !== there > 0) kept.push(mix3(point, shape[j]!, here / (here - there)));
     });
     return kept.map((point) => this.see(point));
   }
