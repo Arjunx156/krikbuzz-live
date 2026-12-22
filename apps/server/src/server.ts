@@ -1,10 +1,19 @@
 import type { AddressInfo } from 'node:net';
+import type { Ball } from '@krikbuzz/shared';
+import { Asker } from './ai/ask';
+import { Commentator } from './ai/commentary';
+import { Highlights } from './ai/highlights';
+import { createLlm } from './ai/llm';
+import { Moderator } from './ai/moderation';
 import { createServer, registerRoutes } from './app';
 import { Users } from './auth/users';
+import { Chat } from './chat/service';
+import { FanStore } from './db/fans';
 import { createPool, waitForDb } from './db/pool';
 import { Store } from './db/queries';
 import type { Env } from './env';
 import { Metrics } from './metrics/metrics';
+import { Predictions } from './predictions/service';
 import { Hub } from './realtime/hub';
 import { SimulatorManager } from './sim/manager';
 
@@ -22,13 +31,47 @@ export async function startServer(env: Env) {
   const store = new Store(pool);
   const users = new Users(pool);
   const hub = new Hub(store, metrics, env.RING_BUFFER_SIZE);
+
+  const fans = new FanStore(pool);
+  const llm = createLlm(env, app.log);
+  const predictions = new Predictions(fans, hub);
+  const commentator = new Commentator(llm, store, hub, metrics, app.log);
+  const highlights = new Highlights(llm, hub, app.log);
+  const chat = new Chat(fans, hub, new Moderator(llm), metrics, app.log);
+  const asker = new Asker(llm, fans, metrics, app.log);
+
+  /** Everything that follows a ball. None of it is awaited, so none of it can hold up the next. */
+  function afterBall(ball: Ball): void {
+    commentator.afterBall(ball);
+    const failed = (err: unknown) => app.log.error({ err, seq: ball.seq }, 'after_ball_failed');
+    predictions.afterBall(ball).catch(failed);
+    highlights.afterBall(ball).catch(failed);
+  }
+
+  const { SIM_SEED: seed, RING_BUFFER_SIZE: ringSize } = env;
   const sims = new SimulatorManager(
-    { store, hub, metrics, log: app.log, seed: env.SIM_SEED, ringSize: env.RING_BUFFER_SIZE },
+    { store, hub, metrics, log: app.log, seed, ringSize, afterBall },
     env.SIM_BALL_MS,
   );
   await sims.load();
+  for (const { id } of sims.summaries()) {
+    await predictions.settle(id, sims.get(id).lastBall);
+    highlights.restore(id);
+  }
 
-  await registerRoutes(app, { env, store, users, hub, sims, metrics });
+  await registerRoutes(app, {
+    env,
+    store,
+    users,
+    hub,
+    sims,
+    metrics,
+    predictions,
+    chat,
+    asker,
+    highlights,
+    llm,
+  });
   app.server.on('upgrade', (request, socket, head) => hub.handleUpgrade(request, socket, head));
   await app.listen({ port: env.PORT, host: '0.0.0.0' });
   if (env.SIM_AUTOSTART) sims.startAll();
@@ -45,13 +88,14 @@ export async function startServer(env: Env) {
   async function close(): Promise<void> {
     clearInterval(retention);
     await sims.stopAll();
+    commentator.close();
     hub.close();
     await app.close();
     await pool.end();
   }
 
   const { port } = app.server.address() as AddressInfo;
-  return { app, hub, sims, store, users, metrics, port, close };
+  return { app, hub, sims, store, fans, users, metrics, port, close };
 }
 
 export type RunningServer = Awaited<ReturnType<typeof startServer>>;

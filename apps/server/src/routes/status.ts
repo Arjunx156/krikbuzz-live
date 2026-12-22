@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import type { Llm } from '../ai/llm';
 import type { Metrics, Reservoir } from '../metrics/metrics';
 import type { Hub } from '../realtime/hub';
 import { DEMO, type SimulatorManager } from '../sim/manager';
@@ -11,6 +12,7 @@ export function statusRoutes(
   hub: Hub,
   sims: SimulatorManager,
   metrics: Metrics,
+  llm: Llm,
 ): void {
   app.get('/api/status', (_request, reply) =>
     reply.header('cache-control', 'no-store').send({
@@ -37,6 +39,20 @@ export function statusRoutes(
         persistFailures: metrics.persistFailures,
         writeConflicts: metrics.writeConflicts,
         tickOverruns: metrics.tickOverruns,
+      },
+      chat: metrics.chat,
+      ai: {
+        commentary: metrics.commentary,
+        ask: metrics.ask,
+        moderation: metrics.moderation,
+        providers: llm.providers.map((provider) => ({
+          name: provider.config.name,
+          model: provider.config.model,
+          calls: provider.calls,
+          rateLimited: provider.rateLimited,
+          failures: provider.failures,
+          latencyMs: percentiles(provider.latencyMs),
+        })),
       },
     }),
   );

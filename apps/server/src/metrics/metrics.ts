@@ -30,4 +30,9 @@ export class Metrics {
   replaysServed = 0;
   replayBallsServed = 0;
   slowConsumerCloses = 0;
+  readonly chat = { messages: 0, rateLimited: 0 };
+  readonly moderation = { allowed: 0, blocked: 0, failsafe: 0 };
+  /** `rejected` counts model answers that failed the grounding check and were never shown. */
+  readonly commentary = { llm: 0, template: 0, rejected: 0 };
+  readonly ask = { answered: 0, refused: 0, rejected: 0 };
 }

@@ -5,19 +5,30 @@ import Fastify, { LogController, type FastifyError, type FastifyInstance } from 
 import { ZodError } from 'zod';
 import { createGuards } from './auth/guard';
 import { Tokens } from './auth/jwt';
+import type { Asker } from './ai/ask';
+import type { Highlights } from './ai/highlights';
+import type { Llm } from './ai/llm';
 import type { Users } from './auth/users';
+import type { Chat } from './chat/service';
 import type { Store } from './db/queries';
 import type { Env } from './env';
 import { HttpError } from './errors';
 import type { Metrics } from './metrics/metrics';
 import { clientIp } from './net';
+import type { Predictions } from './predictions/service';
 import type { Hub } from './realtime/hub';
 import { authRoutes } from './routes/auth';
 import { healthRoutes } from './routes/health';
+import { askRoutes } from './routes/ask';
+import { chatRoutes } from './routes/chat';
+import { highlightRoutes } from './routes/highlights';
 import { matchRoutes } from './routes/matches';
+import { predictionRoutes } from './routes/predictions';
 import { simulateRoutes } from './routes/simulate';
 import { statusRoutes } from './routes/status';
 import type { SimulatorManager } from './sim/manager';
+
+const FOREIGN_KEY_VIOLATION = '23503';
 
 export interface AppDeps {
   env: Env;
@@ -26,6 +37,11 @@ export interface AppDeps {
   hub: Hub;
   sims: SimulatorManager;
   metrics: Metrics;
+  predictions: Predictions;
+  chat: Chat;
+  asker: Asker;
+  highlights: Highlights;
+  llm: Llm;
 }
 
 export function createServer(env: Env): FastifyInstance {
@@ -41,7 +57,7 @@ export function createServer(env: Env): FastifyInstance {
 }
 
 export async function registerRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
-  const { env, store, users, hub, sims, metrics } = deps;
+  const { env, store, users, hub, sims, metrics, predictions, chat, asker, highlights, llm } = deps;
 
   app.decorateRequest('user', null);
   app.addHook('onSend', async (request, reply) => {
@@ -67,7 +83,11 @@ export async function registerRoutes(app: FastifyInstance, deps: AppDeps): Promi
   authRoutes(app, users, tokens, env.AUTH_ATTEMPTS_PER_MIN);
   matchRoutes(app, hub, sims);
   simulateRoutes(app, guards, sims);
-  statusRoutes(app, hub, sims, metrics);
+  predictionRoutes(app, guards, sims, predictions);
+  chatRoutes(app, guards, sims, chat);
+  askRoutes(app, guards, sims, hub, asker);
+  highlightRoutes(app, sims, highlights);
+  statusRoutes(app, hub, sims, metrics, llm);
 }
 
 /** Every error leaves as { error: "<code>", message: "<for humans>" }. */
@@ -78,6 +98,10 @@ function useErrorShape(app: FastifyInstance): void {
 
   app.setErrorHandler((err: FastifyError | HttpError | ZodError, request, reply) => {
     if (err instanceof HttpError) {
+      const { retryAfterMs } = err.extra ?? {};
+      if (typeof retryAfterMs === 'number') {
+        reply.header('retry-after', Math.ceil(retryAfterMs / 1000));
+      }
       return reply.code(err.status).send({ error: err.code, message: err.message, ...err.extra });
     }
     if (err instanceof ZodError) {
@@ -85,6 +109,12 @@ function useErrorShape(app: FastifyInstance): void {
       const field = issue?.path.join('.') ?? '';
       const message = `${field || 'body'}: ${issue?.message ?? 'is not valid'}`;
       return reply.code(400).send({ error: 'bad_request', field, message });
+    }
+    if (err.code === FOREIGN_KEY_VIOLATION) {
+      // a token can outlive its account
+      return reply
+        .code(401)
+        .send({ error: 'unauthorized', message: 'That account is gone. Sign up again.' });
     }
     const status = err.statusCode ?? 500;
     if (status === 429) {

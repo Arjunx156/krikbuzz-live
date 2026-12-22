@@ -62,6 +62,12 @@ describe('POST /api/auth/signup', () => {
     expect((await signup(body)).body.user.role).toBe('fan');
   });
 
+  it('answers 422 to an abusive name, which every fan would see', async () => {
+    const res = await signup({ email: 'n@test.dev', password: 'longenough', name: 'f.u.c.k you' });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe('bad_name');
+  });
+
   it.each([
     ['a bad email', { email: 'nope', password: 'longenough', name: 'A' }, 'email'],
     ['a short password', { email: 'a@b.dev', password: 'short', name: 'A' }, 'password'],
@@ -150,7 +156,7 @@ describe('GET /api/matches/:id/balls', () => {
       [
         'type seq matchId instance innings over ballInOver display battingTeam bowlingTeam',
         'batter nonStriker bowler runsBat extra isLegal isFreeHit wicket shot score event',
-        'commentary sentAt',
+        'commentary commentarySource sentAt',
       ]
         .join(' ')
         .split(' ')
