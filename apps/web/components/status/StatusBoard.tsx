@@ -5,6 +5,7 @@ import { Brand } from '@/components/Brand';
 import { FitText } from '@/components/FitText';
 import { Footer } from '@/components/Footer';
 import { Menu } from '@/components/Menu';
+import { LazyPortrait } from '@/components/LazyPortrait';
 import { getStatus, type ServerStatus } from '@/lib/api';
 import { plural } from '@/lib/feed';
 import { worldOf } from '@/lib/teams';
@@ -40,8 +41,22 @@ export function StatusBoard({ first }: { first: ServerStatus | null }) {
     <div className="min-h-svh bg-sheet text-ink" style={worldOf(home, away)}>
       {/* a full screen tall, so numbers that arrive late never push the footer around */}
       <main className="min-h-svh">
-        <div className="bg-field px-4 pt-1 pb-8 text-on sm:px-6">
-          <div className="flex items-center justify-between">
+        <div
+          data-team={home}
+          className="weave overflow-hidden bg-field px-4 pt-1 pb-8 text-on sm:px-6"
+        >
+          {/* someone is batting while there is play, and an umpire waits while there is not */}
+          <LazyPortrait
+            role={word === 'PLAY' ? 'batter' : 'umpire'}
+            team={home}
+            name="Status"
+            pose={word === 'PLAY' ? 'driving' : 'at ease'}
+            sideOn={word === 'PLAY'}
+            from={0.5}
+            to={2.35}
+            className="absolute right-0 bottom-0 hidden h-[92%] w-96 md:block"
+          />
+          <div className="relative flex items-center justify-between">
             <Brand />
             <Menu />
           </div>

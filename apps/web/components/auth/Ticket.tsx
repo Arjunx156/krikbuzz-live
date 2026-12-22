@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { Brand } from '@/components/Brand';
 import { FitText } from '@/components/FitText';
+import { LazyPortrait } from '@/components/LazyPortrait';
 import { ApiError, login, signup } from '@/lib/api';
 import { REPO_URL } from '@/lib/config';
 import { useStill } from '@/lib/prefs';
@@ -93,9 +94,21 @@ export function Ticket({ isNew, next }: { isNew: boolean; next?: string }) {
 
   return (
     <main className="ticket bg-shade" style={worldOf('SUM', 'DEL')} data-torn={phase === 'torn'}>
-      <div className="ticket-stub bg-field text-on">
+      <div data-team="SUM" className="ticket-stub weave bg-field text-on">
         <Brand />
         <h1 className="sr-only">{isNew ? 'Sign up' : 'Log in'}</h1>
+        <div className="ticket-player">
+          <LazyPortrait
+            role="batter"
+            team="SUM"
+            name="fan"
+            pose="walking out"
+            from={0}
+            to={1.98}
+            sideOn
+            className="absolute inset-0 size-full"
+          />
+        </div>
         <Printed text={printed} />
       </div>
       <div className="ticket-form bg-sheet text-ink">
