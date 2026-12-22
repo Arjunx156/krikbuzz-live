@@ -38,16 +38,20 @@ const fromTheSide = (z: number, spot: Point, scale: number): Lens =>
     1,
   );
 
+/** How far the bowler's follow-through carries him past the crease, in metres. */
+const CARRIES_ON = 1.1;
+
 /** Side by side when there is room, on a diagonal when there is not. */
 function placed({ width, height, ledge }: Poster) {
-  const share = (x: number, y: number): Point => ({ x: width * x, y: height * y });
-  return width > height
-    ? { batter: share(0.33, 0.93), bowler: share(0.65, 0.93), scale: (height * 0.54) / 1.8 }
-    : {
-        batter: share(0.3, 0.9),
-        bowler: { x: width * 0.96, y: ledge },
-        scale: (height * 0.31) / 1.8,
-      };
+  const wide = width > height;
+  const scale = (height * (wide ? 0.54 : 0.31)) / 1.8;
+  // he lets go far enough back to pull up on his own side of the line
+  const stops = { x: width * (wide ? 0.6 : 0.56), y: wide ? height * 0.93 : ledge };
+  return {
+    batter: { x: width * (wide ? 0.31 : 0.3), y: height * (wide ? 0.93 : 0.9) },
+    bowler: { x: stops.x + CARRIES_ON * scale, y: stops.y },
+    scale,
+  };
 }
 
 export function drawDuel(pen: Pen, poster: Poster, shot: Plan, t: number, gap: number): void {
