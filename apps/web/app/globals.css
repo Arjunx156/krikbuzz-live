@@ -135,6 +135,14 @@
 ::view-transition-image-pair(.stage-back) {
   isolation: auto;
 }
+/* both pictures keep their real size, so on a wide screen the poster doesn't shrink first */
+::view-transition-old(.stage),
+::view-transition-new(.stage),
+::view-transition-old(.stage-back),
+::view-transition-new(.stage-back) {
+  width: auto;
+  height: auto;
+}
 ::view-transition-old(.stage),
 ::view-transition-new(.stage-back) {
   z-index: 1;
