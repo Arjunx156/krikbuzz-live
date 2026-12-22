@@ -112,7 +112,7 @@ function Messages({ messages }: { messages: ChatMessage[] }) {
               <Avatar id={userId} name={name} />
               <div className="min-w-0 flex-1">
                 <p className="flex items-baseline gap-2">
-                  <span className={`font-bold ${userId === me ? 'text-team' : ''}`}>{name}</span>
+                  <span className={`font-bold ${userId === me ? 'text-accent' : ''}`}>{name}</span>
                   <time dateTime={createdAt} className="text-sm text-soft" suppressHydrationWarning>
                     {ago(now - Date.parse(createdAt))}
                   </time>

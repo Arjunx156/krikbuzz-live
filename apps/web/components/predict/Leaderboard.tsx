@@ -61,9 +61,9 @@ export function Leaderboard() {
 function Row({ row, mine }: { row: LeaderboardRow; mine: boolean }) {
   return (
     <li
-      className={`flex min-h-14 items-center gap-3 px-4 tabular-nums ${mine ? 'bg-raised font-bold' : ''}`}
+      className={`flex min-h-15 items-center gap-3 px-4 tabular-nums ${mine ? 'bg-raised font-bold' : ''}`}
     >
-      <span className={`num w-7 text-2xl ${row.rank <= 3 ? 'text-team' : 'text-soft'}`}>
+      <span className={`num w-7 text-3xl ${row.rank <= 3 ? 'text-accent' : 'text-soft'}`}>
         {row.rank}
       </span>
       <Avatar id={row.userId} name={row.name} />
@@ -71,7 +71,7 @@ function Row({ row, mine }: { row: LeaderboardRow; mine: boolean }) {
         {row.name}
         {mine && <span className="font-normal text-soft"> (you)</span>}
       </span>
-      <span className="num text-2xl">{row.points}</span>
+      <span className="num text-3xl">{row.points}</span>
     </li>
   );
 }

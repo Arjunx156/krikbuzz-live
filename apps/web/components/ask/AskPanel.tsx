@@ -49,7 +49,7 @@ export function AskPanel() {
               <p className="font-semibold text-soft">{asked}</p>
               {busy && <p className="wait mt-1 text-xl font-semibold">Checking the scorecard</p>}
               {answer && (
-                <p className="arrive mt-1 text-xl leading-snug font-bold text-balance">
+                <p className="arrive mt-1 text-2xl leading-snug font-bold text-balance">
                   {answer.answer}
                 </p>
               )}

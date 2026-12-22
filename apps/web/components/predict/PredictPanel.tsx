@@ -12,7 +12,6 @@ import {
 } from '@krikbuzz/shared';
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { Crest } from '@/components/Crest';
 import { LoginButton } from '@/components/LoginButton';
 import { ApiError, getPredictions, predict } from '@/lib/api';
 import { currentOver } from '@/lib/feed';
@@ -55,7 +54,6 @@ export function PredictPanel() {
   }, [matchId, token, setMine]);
 
   if (!last) return <Skeleton />;
-  const batting = last.battingTeam;
   const open = openOver(last);
   const name = nameOver(open, last);
   const called = mine.find((p) => same(p, open));
@@ -79,14 +77,13 @@ export function PredictPanel() {
 
   return (
     <section aria-labelledby="predict-title">
-      <div className="arena arena-quiet on-field rounded-2xl p-5">
-        <Crest team={batting} className="watermark -top-10 -right-10 size-40" />
-        <h2 id="predict-title" className="title text-3xl">
+      <div className="arena arena-lg rounded-2xl pt-4 text-center lg:p-5 lg:pt-9">
+        <h2 id="predict-title" className="mx-auto max-w-[12ch] title text-3xl">
           Call {name}
         </h2>
-        <p className="mt-1">How many runs will it go for?</p>
+        <p className="mt-2">How many runs will it go for?</p>
         <Countdown last={last} name={name} />
-        <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label={`Runs in ${name}`}>
+        <div className="mt-6 grid grid-cols-3 gap-2" role="group" aria-label={`Runs in ${name}`}>
           {BUCKETS.map((bucket, i) => {
             const chosen = (called?.bucket ?? choice) === bucket;
             return (
@@ -96,7 +93,7 @@ export function PredictPanel() {
                 aria-pressed={chosen}
                 disabled={!token || called !== undefined || sending || offline}
                 onClick={() => setPicked({ bucket, over: open })}
-                className="press grid min-h-32 content-between justify-items-start rounded-xl bg-raised p-3 text-left aria-pressed:bg-team aria-pressed:text-on-team"
+                className="press strap grid min-h-36 content-between justify-items-start rounded-xl p-3 text-left aria-pressed:bg-accent aria-pressed:bg-none aria-pressed:text-on-accent"
               >
                 <span aria-hidden className="level">
                   {BUCKETS.map((b, n) => (
@@ -104,14 +101,14 @@ export function PredictPanel() {
                   ))}
                 </span>
                 <span>
-                  <span className="num block text-[1.75rem]">{bucket}</span>
+                  <span className="num block text-[2.4rem]">{bucket}</span>
                   <span className="text-sm">{HINTS[bucket]}</span>
                 </span>
               </button>
             );
           })}
         </div>
-        <div className="mt-3 min-h-12" role="status">
+        <div className="mt-3 grid min-h-12 content-center" role="status">
           {session === null && <LoginButton to="make calls" />}
           {choice && !called && (
             <div className="flex gap-2">
@@ -150,12 +147,12 @@ export function PredictPanel() {
 function Countdown({ last, name }: { last: Ball; name: string }) {
   const left = BALLS_PER_OVER - last.ballInOver;
   return (
-    <div className="mt-3 flex items-center gap-3 text-sm">
+    <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
       <span aria-hidden className="flex gap-1">
         {Array.from({ length: BALLS_PER_OVER }, (_, i) => (
           <i
             key={i}
-            className={`h-1.5 w-5 rounded-full ${i < last.ballInOver ? 'bg-accent' : 'bg-raised'}`}
+            className={`h-1.5 w-5 rounded-full ${i < last.ballInOver ? 'bg-accent' : 'bg-white/20'}`}
           />
         ))}
       </span>
@@ -183,4 +180,4 @@ function InPlay() {
   );
 }
 
-const Skeleton = () => <div aria-hidden className="wait h-88 rounded-2xl bg-field" />;
+const Skeleton = () => <div aria-hidden className="wait h-104 panel-box" />;
