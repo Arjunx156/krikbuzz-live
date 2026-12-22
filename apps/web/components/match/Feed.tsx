@@ -12,7 +12,7 @@ import { BallTile } from './BallTile';
 
 /** This over and the one before are open; older ones are a row of balls until somebody asks. */
 const OPEN = 2;
-const FIRST = 8;
+const FIRST = 6;
 const MORE = 20;
 
 /** Every ball, newest first, an over at a time. */
@@ -60,13 +60,13 @@ function Over({ over, startsOpen }: { over: FeedOver; startsOpen: boolean }) {
           aria-expanded={open}
           aria-controls={`over-${key}`}
           onClick={() => setChosen(!open)}
-          className="flex min-h-13 w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-left"
+          className="flex min-h-15 w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-left"
         >
-          <span className="font-bold">Over {last.over + 1}</span>
+          <span className="text-lg font-bold">Over {last.over + 1}</span>
           {!open && (
-            <span className="flex flex-wrap gap-1">
+            <span className="flex flex-wrap gap-1 max-sm:order-last max-sm:basis-full max-sm:pb-1">
               {balls.map((ball) => (
-                <BallTile key={ball.seq} ball={ball} className="size-7 rounded-md! text-sm" />
+                <BallTile key={ball.seq} ball={ball} className="size-7 text-[0.9375rem]" />
               ))}
             </span>
           )}
@@ -83,7 +83,7 @@ function Over({ over, startsOpen }: { over: FeedOver; startsOpen: boolean }) {
         </button>
       </h3>
       {open && (
-        <ol id={`over-${key}`} className="grid gap-0.5 px-4 pb-3">
+        <ol id={`over-${key}`} className="grid gap-1 px-2 pb-2">
           {balls.toReversed().map((ball) => (
             <BallRow key={ball.seq} ball={ball} />
           ))}
@@ -103,8 +103,8 @@ function BallRow({ ball }: { ball: Ball }) {
         : null;
   if (kind) return <Moment ball={ball} kind={kind} />;
   return (
-    <li className="arrive flex gap-3.5 py-2">
-      <BallTile ball={ball} className="size-10 text-lg" />
+    <li className="arrive flex gap-3.5 px-2 py-2">
+      <BallTile ball={ball} className="size-11 text-xl" />
       <div className="min-w-0 flex-1 self-center">
         <p>
           {whoToWhom(ball)}, <span className="font-semibold">{outcome(ball)}</span>
@@ -135,37 +135,47 @@ function Commentary({ ball, className }: { ball: Ball; className: string }) {
   );
 }
 
-/** A four, a six or a wicket, in the colours of whoever it was good for. */
+const BIG = { four: 'FOUR', six: 'SIX', wicket: 'OUT' };
+
+/** A four, a six or a wicket: the picture everybody remembers, and who did it. */
 function Moment({ ball, kind }: { ball: Ball; kind: 'four' | 'six' | 'wicket' }) {
-  const { wicket, battingTeam, bowlingTeam, batter, display } = ball;
+  const { wicket, battingTeam, batter, display } = ball;
+  // the words stop where the picture starts
+  const width = wicket ? 'max-w-[52%] sm:max-w-[58%]' : 'max-w-[58%]';
   return (
     <li
-      className="arrive moment on-field my-1"
+      className="arrive photo moment flex flex-col justify-end p-4"
       data-kind={kind}
-      style={worldOf(wicket ? bowlingTeam : battingTeam)}
+      style={worldOf(battingTeam)}
     >
-      <Crest
-        team={wicket ? bowlingTeam : battingTeam}
-        className="watermark -top-6 -right-4 size-36 opacity-15!"
-      />
-      <div className="flex items-baseline justify-between gap-4">
-        <p className="title text-3xl">{wicket ? 'OUT' : outcome(ball)}</p>
-        <span className="text-sm tabular-nums">{display}</span>
-      </div>
-      <p className="mt-0.5 font-semibold">{wicket ? dismissal(ball) : batter}</p>
-      <Commentary ball={ball} className="mt-0.5 font-medium" />
+      <p className={`score text-[5.5rem] ${wicket ? 'text-out' : 'text-accent'}`}>
+        {BIG[kind]}
+        {ball.extra && <span className="sr-only">, off a no-ball</span>}
+      </p>
+      <p className={`mt-2 ${width}`}>
+        <b>{wicket ? dismissal(ball) : batter}</b>
+        <span className="ml-2 text-sm tabular-nums">{display}</span>
+      </p>
+      <Commentary ball={ball} className={width} />
     </li>
   );
 }
 
 /** Between innings and between matches: who needs what, or who won, with three highlights. */
 function Ending({ over: { last, ending } }: { over: FeedOver }) {
-  const { battingTeam, score, instance, innings } = last;
+  const { battingTeam, bowlingTeam, score, instance, innings } = last;
   const highlights = useMatch((state) => state.highlights[inningsKey(instance, innings)]);
   return (
-    <div className="arena arena-quiet on-field rounded-2xl p-5" style={worldOf(battingTeam)}>
-      <p className="title text-2xl">{ending}</p>
-      <p className="mt-1 text-soft">
+    <div
+      className="arena arena-result grid min-h-72 content-end rounded-2xl p-5"
+      style={worldOf(battingTeam, bowlingTeam)}
+    >
+      <div aria-hidden className="mb-3 flex justify-between px-2">
+        <Crest team={battingTeam} className="size-24" />
+        <Crest team={bowlingTeam} className="size-24" />
+      </div>
+      <p className="relative title text-2xl">{ending}</p>
+      <p className="relative mt-1">
         {nameOf(battingTeam)} made {score.runs}/{score.wickets} in {score.overs} overs.
       </p>
       {highlights && (

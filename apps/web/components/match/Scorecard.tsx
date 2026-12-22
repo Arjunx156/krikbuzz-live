@@ -9,9 +9,10 @@ import {
   type Scorecard as Card,
 } from '@krikbuzz/shared';
 import { useState } from 'react';
+import { Crest } from '@/components/Crest';
 import { useMatch } from '@/lib/match';
 import { surname } from '@/lib/feed';
-import { coloursOf, nameOf } from '@/lib/teams';
+import { nameOf, worldOf } from '@/lib/teams';
 
 /** Both innings, one at a time. It follows the side batting until somebody picks the other. */
 export function Scorecard() {
@@ -31,28 +32,22 @@ export function Scorecard() {
       {!card && <p className="mt-3 text-soft">Fills in from the first ball.</p>}
       {cards.length > 1 && (
         <div className="mt-5 grid grid-cols-2 gap-2" role="group" aria-label="Which innings">
-          {cards.map((c) => {
-            const { field } = coloursOf(c.battingTeam);
-            const chosen = c === card;
-            return (
-              <button
-                key={c.innings}
-                type="button"
-                aria-pressed={chosen}
-                onClick={() => setPicked(c.battingTeam)}
-                style={chosen ? { background: field, color: '#fff' } : undefined}
-                className="press flex min-h-16 flex-wrap items-center justify-between gap-x-3 rounded-xl px-4 py-2 text-left aria-[pressed=false]:bg-panel lg:px-6"
-              >
-                <span className="font-bold">
-                  <span className="sm:hidden">{c.battingTeam}</span>
-                  <span className="max-sm:hidden">{nameOf(c.battingTeam)}</span>
-                </span>
-                <span className="num text-3xl">
-                  {c.runs}/{c.wickets}
-                </span>
-              </button>
-            );
-          })}
+          {cards.map((c) => (
+            <button
+              key={c.innings}
+              type="button"
+              aria-pressed={c === card}
+              onClick={() => setPicked(c.battingTeam)}
+              style={worldOf(c.battingTeam)}
+              className="press panel-box flex min-h-18 items-center gap-3 px-3 py-2 text-left aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-accent lg:gap-4 lg:px-5"
+            >
+              <Crest team={c.battingTeam} className="size-11 lg:size-14" />
+              <span className="font-bold max-sm:sr-only lg:text-lg">{nameOf(c.battingTeam)}</span>
+              <span className="ml-auto score text-4xl lg:text-5xl">
+                {c.runs}/{c.wickets}
+              </span>
+            </button>
+          ))}
         </div>
       )}
       {card && <Innings card={card} finished={card !== cards.at(-1) || ended} />}
@@ -90,7 +85,7 @@ function Innings({ card, finished }: { card: Card; finished: boolean }) {
                   {fateOf(batter, finished)}
                 </span>
               </th>
-              <td className="num text-2xl text-text">{batter.runs}</td>
+              <td className="num text-3xl text-text">{batter.runs}</td>
               <td>{batter.balls}</td>
               <td>{batter.fours}</td>
               <td>{batter.sixes}</td>
@@ -124,7 +119,7 @@ function Innings({ card, finished }: { card: Card; finished: boolean }) {
           {card.bowling.map(({ name, wickets, runs, legalBalls }) => (
             <tr key={name}>
               <th scope="row">{name}</th>
-              <td className="num text-2xl">{wickets}</td>
+              <td className="num text-3xl">{wickets}</td>
               <td>{runs}</td>
               <td>{formatOvers(legalBalls)}</td>
               <td>{runRate(runs, legalBalls).toFixed(1)}</td>

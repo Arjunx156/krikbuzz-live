@@ -1,6 +1,7 @@
 'use client';
 
 import { useShallow } from 'zustand/react/shallow';
+import { Crest } from '@/components/Crest';
 import { chase } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { scorelineOf } from '@/lib/store';
@@ -14,12 +15,16 @@ export function ScoreBar() {
   const { score, batting } = line;
   const need = chase(score);
   return (
-    <div aria-hidden className="on-field border-t border-line">
-      <div className="wrap flex h-14 items-center gap-3 tabular-nums">
-        <span className="title text-lg text-accent">{batting}</span>
-        <Digits text={`${score.runs}/${score.wickets}`} still={!playing} className="text-3xl" />
-        <span className="text-soft">{score.overs}</span>
-        <span className="ml-auto font-semibold">
+    <div aria-hidden className="strap rounded-none! shadow-[inset_0_-1px_0_rgb(255_255_255/0.12)]!">
+      <div className="wrap flex h-15 items-center gap-3 tabular-nums lg:gap-4">
+        <Crest team={batting} className="size-10" />
+        <Digits
+          text={`${score.runs}/${score.wickets}`}
+          still={!playing}
+          className="score text-[2.5rem]"
+        />
+        <span className="num text-2xl text-soft">{score.overs}</span>
+        <span className="ml-auto font-bold lg:text-lg">
           {need ? `Need ${need.runs} from ${need.balls}` : `Rate ${score.runRate.toFixed(2)}`}
         </span>
       </div>

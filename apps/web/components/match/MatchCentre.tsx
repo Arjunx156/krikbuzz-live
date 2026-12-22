@@ -63,7 +63,7 @@ function Match() {
         </div>
       </div>
       <div ref={underScore} aria-hidden />
-      <main className="wrap mt-5 grid grid-cols-1 gap-x-8 gap-y-10 lg:mt-8 lg:grid-cols-[1.25fr_1fr_1fr]">
+      <main className="relative wrap mt-5 grid grid-cols-1 gap-x-8 gap-y-10 lg:mt-8 lg:grid-cols-[1.25fr_1fr_1fr]">
         <h1 className="sr-only">
           {nameOf(batting)} v {nameOf(bowling)}
         </h1>
