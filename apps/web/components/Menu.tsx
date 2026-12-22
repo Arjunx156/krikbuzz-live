@@ -41,7 +41,7 @@ export function Menu() {
             <label className="flex cursor-pointer items-start justify-between gap-6">
               <span>
                 <span className="block text-lg font-semibold">{label}</span>
-                <span className="block text-[15px]">{hint}</span>
+                <span className="block text-[0.9375rem]">{hint}</span>
               </span>
               <input
                 type="checkbox"

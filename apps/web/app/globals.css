@@ -42,6 +42,8 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* past 2000 px the small text grows too, or it gets lost next to the big type */
+    font-size: max(100%, 0.8vw);
     background: var(--field);
     scrollbar-gutter: stable;
     scrollbar-width: thin;
@@ -50,7 +52,7 @@
   body {
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 17px;
+    font-size: 1.0625rem;
     line-height: 1.4;
   }
   button,
@@ -624,7 +626,8 @@
 .match-stage {
   position: sticky;
   top: 0;
-  height: clamp(27rem, 66svh, 44rem);
+  /* never taller than a phone held sideways */
+  height: clamp(min(27rem, 100svh), 66svh, 44rem);
 }
 .match-page {
   position: relative;

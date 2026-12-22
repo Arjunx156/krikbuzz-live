@@ -41,7 +41,7 @@ export function Crease() {
                   <span className="sr-only"> balls</span>
                 </span>
               </p>
-              <p className="mt-1 text-[15px]">{strikes ? 'On strike' : 'Other end'}</p>
+              <p className="mt-1 text-[0.9375rem]">{strikes ? 'On strike' : 'Other end'}</p>
             </li>
           );
         })}
@@ -54,14 +54,14 @@ export function Crease() {
       {bowler && (
         <div className="flex items-end justify-between gap-4 bg-away px-4 py-4 text-on-away sm:px-6">
           <p>
-            <span className="block text-[15px]">Bowling</span>
+            <span className="block text-[0.9375rem]">Bowling</span>
             <span className="font-semibold">{surname(bowler.name)}</span>
           </p>
           <p className="text-right">
             <span className="block text-4xl big-narrow">
               {bowler.wickets} for {bowler.runs}
             </span>
-            <span className="mt-1 block text-[15px]">
+            <span className="mt-1 block text-[0.9375rem]">
               {formatOvers(bowler.legalBalls)} of 4 overs
             </span>
           </p>

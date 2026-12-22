@@ -105,7 +105,7 @@ export function WagonWheel() {
       <dl className="grid grid-cols-5 gap-1 px-2 pb-6 sm:px-6">
         {RUNS.map((runs) => (
           <div key={runs} className="flex flex-col-reverse items-center">
-            <dt className="text-[15px]">{runs}s</dt>
+            <dt className="text-[0.9375rem]">{runs}s</dt>
             <dd className="text-4xl big-narrow">{count(runs)}</dd>
           </div>
         ))}

@@ -178,7 +178,9 @@ function Panel({ session }: { session: Session }) {
               >
                 <span>{paused ? 'Resume play' : 'Pause play'}</span>
               </button>
-              <p className="mt-3 text-[15px]">The demo match resumes by itself after 10 minutes.</p>
+              <p className="mt-3 text-[0.9375rem]">
+                The demo match resumes by itself after 10 minutes.
+              </p>
             </div>
             <div>
               <button
@@ -189,7 +191,7 @@ function Panel({ session }: { session: Session }) {
               >
                 <span>{sure ? 'Yes, end it now' : 'Start a fresh match'}</span>
               </button>
-              <p className="mt-3 text-[15px]">
+              <p className="mt-3 text-[0.9375rem]">
                 {sure
                   ? 'This ends the current match for everyone watching.'
                   : 'Ends this match early.'}
@@ -205,7 +207,7 @@ function Panel({ session }: { session: Session }) {
                 >
                   <span>Add another match</span>
                 </button>
-                <p className="mt-3 text-[15px]">
+                <p className="mt-3 text-[0.9375rem]">
                   Runs next to the demo and shows on the home page.
                 </p>
               </div>
@@ -218,7 +220,7 @@ function Panel({ session }: { session: Session }) {
             </h2>
             <pre
               role="status"
-              className={`mt-4 overflow-x-auto p-4 font-mono text-[15px] ${reply && !reply.ok ? 'bg-pop text-on-pop' : 'bg-ink text-sheet'}`}
+              className={`mt-4 overflow-x-auto p-4 font-mono text-[0.9375rem] ${reply && !reply.ok ? 'bg-pop text-on-pop' : 'bg-ink text-sheet'}`}
             >
               {reply?.text ?? 'Nothing sent yet.'}
             </pre>

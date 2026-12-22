@@ -78,7 +78,7 @@ function Innings({ card, finished }: { card: Card; finished: boolean }) {
             <tr key={batter.name}>
               <th scope="row">
                 {batter.name}
-                <span className="block text-[15px] font-normal">
+                <span className="block text-[0.9375rem] font-normal">
                   {batter.out
                     ? howOut(
                         {
@@ -101,7 +101,7 @@ function Innings({ card, finished }: { card: Card; finished: boolean }) {
           <tr>
             <th scope="row">
               Extras
-              <span className="block text-[15px] font-normal">
+              <span className="block text-[0.9375rem] font-normal">
                 {wides} wd, {noballs} nb, {byes} b, {legbyes} lb
               </span>
             </th>

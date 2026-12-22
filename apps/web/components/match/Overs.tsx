@@ -36,7 +36,7 @@ export function Overs() {
                 <Bar key={card.innings} card={card} over={over} tallest={tallest} front={i > 0} />
               ))}
             </div>
-            <span className="h-6 pt-1 text-center text-[13px] font-semibold">
+            <span className="h-6 pt-1 text-center text-[0.8125rem] font-semibold">
               {(over + 1) % 5 === 0 ? over + 1 : ''}
             </span>
           </div>

@@ -161,7 +161,7 @@ export function Ticket({ isNew, next }: { isNew: boolean; next?: string }) {
                 {isNew ? 'Log in' : 'Sign up'}
               </Link>
             </p>
-            <p className="text-[15px]">
+            <p className="text-[0.9375rem]">
               You can watch without an account.{' '}
               {!isNew && (
                 <>

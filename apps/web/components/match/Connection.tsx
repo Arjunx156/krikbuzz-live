@@ -53,7 +53,7 @@ export function ConnectionButton() {
   return (
     <Panel
       title="Connection"
-      buttonClass="press inline-flex min-h-11 items-center gap-2.5 px-2 text-[15px] font-semibold whitespace-nowrap tabular-nums"
+      buttonClass="press inline-flex min-h-11 items-center gap-2.5 px-2 text-[0.9375rem] font-semibold whitespace-nowrap tabular-nums"
       button={
         <>
           {/* the ball itself is the live light: it pings once for every delivery that arrives */}

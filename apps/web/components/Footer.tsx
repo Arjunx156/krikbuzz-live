@@ -6,7 +6,7 @@ export function Footer() {
   return (
     <footer className="bg-ink px-4 py-6 text-sheet sm:px-6">
       <p className="font-semibold">Engineered by Arjun Krishnan</p>
-      <p className="mt-1 text-[15px]">
+      <p className="mt-1 text-[0.9375rem]">
         Every team, player and ball here is made up by our simulator.
       </p>
       <nav aria-label="More" className="mt-2 flex flex-wrap gap-x-6">
