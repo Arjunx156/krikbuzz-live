@@ -3,6 +3,7 @@
 import { TEAM_NAMES, type Ball } from '@krikbuzz/shared';
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LazyPortrait } from '@/components/LazyPortrait';
 import { buildFeed, dismissal, outcome, plural, whoToWhom, type FeedRow } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { useStill } from '@/lib/prefs';
@@ -96,7 +97,7 @@ function BallRow({ ball, onReplay }: { ball: Ball; onReplay: (ball: Ball) => voi
       onClick={() => onReplay(ball)}
       // an old boundary keeps the colours of the side that hit it
       style={worldOf(ball.battingTeam, ball.bowlingTeam)}
-      className={`group flex w-full items-end gap-4 px-4 text-left sm:px-6 ${toneOf(ball)} ${big ? 'pt-7 pb-4' : 'pt-4 pb-3'}`}
+      className={`group relative flex w-full items-end gap-4 overflow-hidden px-4 text-left sm:px-6 ${toneOf(ball)} ${big ? 'pt-7 pb-4' : 'pt-4 pb-3'}`}
     >
       <span className="w-12 text-xl big-narrow">{ball.display}</span>
       <span className="min-w-0 flex-1">
@@ -105,8 +106,17 @@ function BallRow({ ball, onReplay }: { ball: Ball; onReplay: (ball: Ball) => voi
         >
           {outcome(ball)}
         </span>
-        <span className="mt-2 block font-semibold">{dismissal(ball) ?? whoToWhom(ball)}</span>
+        <span className="mt-2 block pr-28 font-semibold">{dismissal(ball) ?? whoToWhom(ball)}</span>
       </span>
+      <LazyPortrait
+        role="umpire"
+        team={ball.battingTeam}
+        pose={ball.wicket ? 'out' : ball.runsBat === 6 ? 'six' : 'four'}
+        from={big ? 1.02 : 1.12}
+        to={big ? 2.32 : 2.08}
+        // a four is waved wide, so he is turned round to keep his arm away from the words
+        className={`absolute bottom-0 h-full max-h-32 ${big ? 'right-12 w-32' : 'right-9 w-52 -scale-x-100'}`}
+      />
       <ReplayMark />
     </button>
   );

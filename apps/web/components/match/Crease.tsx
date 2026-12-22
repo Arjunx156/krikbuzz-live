@@ -1,6 +1,7 @@
 'use client';
 
 import { formatOvers, type BatterLine } from '@krikbuzz/shared';
+import { LazyPortrait } from '@/components/LazyPortrait';
 import { onStrike } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { surname } from '@/lib/overs';
@@ -31,17 +32,26 @@ export function Crease() {
             <li
               key={batter.name}
               data-key={batter.name}
-              className={`relative px-4 pt-5 pb-4 sm:px-6 ${strikes ? 'bg-ink text-sheet' : 'bg-tint text-ink'}`}
+              data-team={last.battingTeam}
+              className={`min-h-44 overflow-hidden px-4 pt-4 pb-3 sm:px-6 ${strikes ? 'weave bg-field text-on' : 'relative bg-tint text-ink'}`}
             >
+              <LazyPortrait
+                role="batter"
+                team={last.battingTeam}
+                name={batter.name}
+                from={0.98}
+                to={1.92}
+                className="slam absolute -right-2 bottom-0 h-32 w-28 sm:right-0 sm:h-36 sm:w-32"
+              />
+              <p className="text-[0.9375rem]">{strikes ? 'On strike' : 'Other end'}</p>
               <p className="truncate font-semibold">{surname(batter.name)}</p>
-              <p className="mt-1.5 flex items-baseline gap-2">
-                <span className="text-[4.25rem] big-narrow">{batter.runs}</span>
-                <span>
+              <p className="relative mt-3 w-max">
+                <span className="block text-[4.25rem] big-narrow">{batter.runs}</span>
+                <span className="mt-1 block">
                   off {batter.balls}
                   <span className="sr-only"> balls</span>
                 </span>
               </p>
-              <p className="mt-1 text-[0.9375rem]">{strikes ? 'On strike' : 'Other end'}</p>
             </li>
           );
         })}
@@ -52,7 +62,16 @@ export function Crease() {
         )}
       </ul>
       {bowler && (
-        <div className="flex items-end justify-between gap-4 bg-away px-4 py-4 text-on-away sm:px-6">
+        <div className="relative flex min-h-28 items-end justify-between gap-4 overflow-hidden bg-away py-4 pr-28 pl-4 text-on-away max-[350px]:pr-4 sm:pr-36 sm:pl-6">
+          <LazyPortrait
+            key={bowler.name}
+            role="bowler"
+            team={last.bowlingTeam}
+            name={bowler.name}
+            from={1.12}
+            to={1.92}
+            className="slam absolute -right-2 bottom-0 h-28 w-28 max-[350px]:hidden sm:right-0 sm:w-32"
+          />
           <p>
             <span className="block text-[0.9375rem]">Bowling</span>
             <span className="font-semibold">{surname(bowler.name)}</span>
