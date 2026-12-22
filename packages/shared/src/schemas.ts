@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { BUCKETS } from './predictions';
+import { MAX_CHAT_LENGTH } from './types';
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
@@ -18,6 +20,21 @@ export const seqParam = z
   .string()
   .regex(/^\d{1,15}$/)
   .transform(Number);
+
+export const predictionBody = z.object({
+  innings: z.union([z.literal(1), z.literal(2)]),
+  over: z.number().int().min(0).max(19),
+  bucket: z.enum(BUCKETS),
+});
+
+export const chatBody = z.object({
+  text: z
+    .string()
+    .transform((text) => text.replace(/\s+/g, ' ').trim())
+    .pipe(z.string().min(1).max(MAX_CHAT_LENGTH)),
+});
+
+export const askBody = z.object({ question: z.string().trim().min(1).max(300) });
 
 export const simulateBody = z.discriminatedUnion('action', [
   z.object({ action: z.literal('pause') }),

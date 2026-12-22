@@ -163,3 +163,15 @@ export function addBall(card: Scorecard, ball: EngineBall): void {
     card.partnership = { runs: 0, balls: 0 };
   }
 }
+
+/** Adds a ball to the right innings of a match. The first ball of a new match drops the old cards. */
+export function addToCards(cards: Scorecard[], ball: EngineBall): Scorecard[] {
+  const sameMatch = cards.filter((card) => card.instance === ball.instance);
+  let card = sameMatch.find((c) => c.innings === ball.innings);
+  if (!card) {
+    card = emptyScorecard(ball);
+    sameMatch.push(card);
+  }
+  addBall(card, ball);
+  return sameMatch;
+}

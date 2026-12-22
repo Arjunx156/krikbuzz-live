@@ -1,3 +1,8 @@
+import type { Bucket } from './predictions';
+
+/** Here and not with the schemas, so the browser can have it without downloading Zod. */
+export const MAX_CHAT_LENGTH = 280;
+
 // Wire types. The REST ball and the WebSocket ball are the same object.
 
 export type ExtraType = 'wide' | 'noball' | 'bye' | 'legbye';
@@ -76,6 +81,8 @@ export interface Ball extends EngineBall {
   type: 'ball';
   seq: number;
   commentary: string | null;
+  /** So the page can say which lines an AI wrote. */
+  commentarySource: CommentarySource | null;
   /** Server clock at broadcast, ms since epoch. */
   sentAt: number;
 }
@@ -94,6 +101,8 @@ export interface MatchSummary {
   target: number | null;
   lastSeq: number;
   result: string | null;
+  /** The over that can be predicted now, so nobody has to guess which one is open. */
+  predictionWindow: { innings: 1 | 2; over: number; locksWhen: string };
 }
 
 export type Role = 'fan' | 'admin';
@@ -104,6 +113,38 @@ export interface PublicUser {
   name: string;
   role: Role;
 }
+
+export interface Prediction {
+  id: number;
+  matchId: string;
+  instance: number;
+  innings: 1 | 2;
+  over: number;
+  bucket: Bucket;
+  /** Null until the over has finished. */
+  points: number | null;
+  createdAt: string;
+}
+
+export interface LeaderboardRow {
+  rank: number;
+  userId: string;
+  name: string;
+  points: number;
+  predictions: number;
+  exact: number;
+}
+
+export interface ChatMessage {
+  id: number;
+  userId: string;
+  name: string;
+  text: string;
+  createdAt: string;
+}
+
+/** Where a line of commentary came from: a model, or our own phrases when no model was free. */
+export type CommentarySource = 'llm' | 'template';
 
 /** Every server message except `ball`. None of them has a top-level `seq`. */
 export type ServerEvent =
@@ -126,6 +167,18 @@ export type ServerEvent =
       overs: string;
     }
   | { type: 'match_end'; instance: number; result: string }
+  | { type: 'innings_summary'; instance: number; innings: 1 | 2; highlights: string[] }
+  | { type: 'commentary'; ballSeq: number; text: string; source: CommentarySource }
+  | {
+      type: 'over_result';
+      instance: number;
+      innings: 1 | 2;
+      over: number;
+      runs: number;
+      bucket: Bucket;
+    }
+  | { type: 'leaderboard'; instance: number; top: LeaderboardRow[] }
+  | ({ type: 'chat' } & ChatMessage)
   | { type: 'status'; viewers: number }
   | { type: 'pong'; t: number; serverTime: number }
   | { type: 'closing'; code: number; reason: string };
