@@ -5,13 +5,13 @@ import {
   howOut,
   inningsIsOver,
   runRate,
-  TEAM_NAMES,
+  type BatterLine,
   type Scorecard as Card,
 } from '@krikbuzz/shared';
 import { useState } from 'react';
 import { useMatch } from '@/lib/match';
-import { surname } from '@/lib/overs';
-import { coloursOf } from '@/lib/teams';
+import { surname } from '@/lib/feed';
+import { coloursOf, nameOf } from '@/lib/teams';
 
 /** Both innings, one at a time. It follows the side batting until somebody picks the other. */
 export function Scorecard() {
@@ -24,15 +24,15 @@ export function Scorecard() {
   const card = cards.find((c) => c.battingTeam === picked) ?? cards.at(-1);
 
   return (
-    <section aria-labelledby="card-title" className="far pt-10 pb-10">
-      <h2 id="card-title" className="px-4 heading sm:px-6">
+    <section aria-labelledby="card-title" className="lg:mt-6">
+      <h2 id="card-title" className="title text-2xl lg:text-3xl">
         Scorecard
       </h2>
-      {!card && <p className="px-4 py-6 sm:px-6">Fills in from the first ball.</p>}
+      {!card && <p className="mt-3 text-soft">Fills in from the first ball.</p>}
       {cards.length > 1 && (
-        <div className="mt-4 grid grid-cols-2" role="group" aria-label="Which innings">
+        <div className="mt-5 grid grid-cols-2 gap-2" role="group" aria-label="Which innings">
           {cards.map((c) => {
-            const { field, on } = coloursOf(c.battingTeam);
+            const { field } = coloursOf(c.battingTeam);
             const chosen = c === card;
             return (
               <button
@@ -40,11 +40,14 @@ export function Scorecard() {
                 type="button"
                 aria-pressed={chosen}
                 onClick={() => setPicked(c.battingTeam)}
-                style={chosen ? { background: field, color: on } : undefined}
-                className="press flex min-h-14 items-baseline justify-between gap-2 px-4 py-3 text-left aria-[pressed=false]:bg-tint sm:px-6"
+                style={chosen ? { background: field, color: '#fff' } : undefined}
+                className="press flex min-h-16 flex-wrap items-center justify-between gap-x-3 rounded-xl px-4 py-2 text-left aria-[pressed=false]:bg-panel lg:px-6"
               >
-                <span className="font-semibold">{c.battingTeam}</span>
-                <span className="text-2xl big-narrow">
+                <span className="font-bold">
+                  <span className="sm:hidden">{c.battingTeam}</span>
+                  <span className="max-sm:hidden">{nameOf(c.battingTeam)}</span>
+                </span>
+                <span className="num text-3xl">
                   {c.runs}/{c.wickets}
                 </span>
               </button>
@@ -57,13 +60,18 @@ export function Scorecard() {
   );
 }
 
+/** How a batter's day went, in a scorer's words. */
+function fateOf({ out }: BatterLine, finished: boolean): string {
+  if (!out) return finished ? 'not out' : 'batting';
+  return howOut({ ...out, fielder: out.fielder && surname(out.fielder) }, surname(out.bowler));
+}
+
 function Innings({ card, finished }: { card: Card; finished: boolean }) {
   const { wides, noballs, byes, legbyes } = card.extras;
-  const extras = wides + noballs + byes + legbyes;
   return (
-    <div className="px-4 sm:px-6">
-      <table className="card-table mt-6">
-        <caption>{TEAM_NAMES[card.battingTeam] ?? card.battingTeam} batting</caption>
+    <div className="mt-4 panel-box grid gap-x-12 gap-y-10 p-4 sm:p-6 lg:grid-cols-12 lg:p-8">
+      <table className="card-table lg:col-span-7">
+        <caption>{nameOf(card.battingTeam)} batting</caption>
         <thead>
           <tr>
             <th scope="col">Batter</th>
@@ -75,44 +83,34 @@ function Innings({ card, finished }: { card: Card; finished: boolean }) {
         </thead>
         <tbody>
           {card.batting.map((batter) => (
-            <tr key={batter.name}>
+            <tr key={batter.name} className={batter.out ? 'text-soft' : ''}>
               <th scope="row">
-                {batter.name}
-                <span className="block text-[0.9375rem] font-normal">
-                  {batter.out
-                    ? howOut(
-                        {
-                          ...batter.out,
-                          fielder: batter.out.fielder && surname(batter.out.fielder),
-                        },
-                        surname(batter.out.bowler),
-                      )
-                    : finished
-                      ? 'not out'
-                      : 'batting'}
+                <span className="text-text">{batter.name}</span>
+                <span className="block text-sm font-normal text-soft">
+                  {fateOf(batter, finished)}
                 </span>
               </th>
-              <td className="text-3xl big-narrow">{batter.runs}</td>
+              <td className="num text-2xl text-text">{batter.runs}</td>
               <td>{batter.balls}</td>
               <td>{batter.fours}</td>
               <td>{batter.sixes}</td>
             </tr>
           ))}
           <tr>
-            <th scope="row">
+            <th scope="row" className="pt-4!">
               Extras
-              <span className="block text-[0.9375rem] font-normal">
+              <span className="block text-sm font-normal text-soft">
                 {wides} wd, {noballs} nb, {byes} b, {legbyes} lb
               </span>
             </th>
-            <td className="text-3xl big-narrow">{extras}</td>
+            <td className="num pt-4! text-2xl">{wides + noballs + byes + legbyes}</td>
             <td colSpan={3} />
           </tr>
         </tbody>
       </table>
 
-      <table className="card-table mt-9">
-        <caption>{TEAM_NAMES[card.bowlingTeam] ?? card.bowlingTeam} bowling</caption>
+      <table className="card-table self-start lg:col-span-5">
+        <caption>{nameOf(card.bowlingTeam)} bowling</caption>
         <thead>
           <tr>
             <th scope="col">Bowler</th>
@@ -123,13 +121,13 @@ function Innings({ card, finished }: { card: Card; finished: boolean }) {
           </tr>
         </thead>
         <tbody>
-          {card.bowling.map((bowler) => (
-            <tr key={bowler.name}>
-              <th scope="row">{bowler.name}</th>
-              <td className="text-3xl big-narrow">{bowler.wickets}</td>
-              <td>{bowler.runs}</td>
-              <td>{formatOvers(bowler.legalBalls)}</td>
-              <td>{runRate(bowler.runs, bowler.legalBalls).toFixed(1)}</td>
+          {card.bowling.map(({ name, wickets, runs, legalBalls }) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td className="num text-2xl">{wickets}</td>
+              <td>{runs}</td>
+              <td>{formatOvers(legalBalls)}</td>
+              <td>{runRate(runs, legalBalls).toFixed(1)}</td>
             </tr>
           ))}
         </tbody>

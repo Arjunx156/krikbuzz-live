@@ -15,7 +15,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   return {
     title: id === 'demo' ? 'Live match' : `Match ${id}`,
-    description: 'Watch every ball bowled, hit and chased, with the full scorecard underneath.',
+    description:
+      'The live score and every ball as it is bowled, with predictions, fan chat and answers.',
     alternates: { canonical: `/match/${id}` },
   };
 }

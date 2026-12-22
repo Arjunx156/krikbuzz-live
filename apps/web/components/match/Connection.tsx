@@ -43,7 +43,6 @@ function words(connection: Connection, quiet: boolean, now: number, lastBallAt: 
 
 export function ConnectionButton() {
   const connection = useMatch((state) => state.connection);
-  const lastSeq = useMatch((state) => state.lastSeq);
   const lastBallAt = useMatch((state) => state.lastBallAt);
   const quiet = useQuiet();
   const { phase } = connection;
@@ -56,15 +55,11 @@ export function ConnectionButton() {
       buttonClass="press inline-flex min-h-11 items-center gap-2.5 px-2 text-[0.9375rem] font-semibold whitespace-nowrap tabular-nums"
       button={
         <>
-          {/* the ball itself is the live light: it pings once for every delivery that arrives */}
-          <span aria-hidden className="relative size-2.5">
-            <span
-              className={`absolute inset-0 rounded-full ${live ? 'bg-pop' : 'wait bg-current'}`}
-            />
-            {live && (
-              <span key={lastSeq} className="ping-once absolute inset-0 rounded-full bg-pop" />
-            )}
-          </span>
+          {/* steady while balls arrive on time; it only moves when something is wrong */}
+          <span
+            aria-hidden
+            className={`size-2.5 rounded-full ${live ? 'bg-accent' : 'wait bg-current'}`}
+          />
           {words(connection, quiet, now, lastBallAt)}
         </>
       }
@@ -87,7 +82,7 @@ function Details() {
   ];
   return (
     <>
-      <p className="mb-5">
+      <p className="mb-5 text-soft">
         This is how long each ball takes to get from our server to your screen. If you drop off,
         every ball you missed is sent when you come back, in order.
       </p>
@@ -95,16 +90,13 @@ function Details() {
         {rows.map(([label, value]) => (
           <div
             key={label}
-            className="flex items-baseline justify-between gap-4 bg-tint px-4 py-2.5"
+            className="flex items-baseline justify-between gap-4 rounded-xl bg-raised px-4 py-3"
           >
             <dt>{label}</dt>
-            <dd className="text-2xl big-narrow">{value}</dd>
+            <dd className="num text-2xl">{value}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-5">
-        Every lit dot in the crowd is one of those fans. When you leave, yours goes out.
-      </p>
     </>
   );
 }
