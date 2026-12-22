@@ -1,6 +1,6 @@
 # Walkthrough notes
 
-What broke, why, and how it was fixed. Newest last.
+What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about drawn players that are no longer in the app. Entry 15 says why. Their code is in the history before Dec 23.
 
 ## Bugs and fixes
 
@@ -105,14 +105,52 @@ What broke, why, and how it was fixed. Newest last.
 - **Fix.** `closing()` gives the words for a finished innings: what the other side needs, or who won. It uses the same `inningsIsOver()` and `describeResult()` as the server.
 - **Where.** `apps/web/lib/feed.ts`, tested in `apps/web/test/feed.test.ts`.
 
+### 15. Two days of drawing players, thrown away (Dec 23)
+
+- **Symptom.** The match page drew every ball as an animation, with players, a crowd and replays. It worked. It was also the wrong product.
+- **Cause.** The first design looked like any dashboard, and the answer to that was more spectacle. Nobody checked it against the brief, which asks for a score, a feed, predictions, chat and answers. Anyone who wants to watch cricket has the video.
+- **Fix.** All of it was removed, about 4,000 lines, before predictions, chat and AI were built. The look now comes from team colours, crests, type and one picture of a ground at night.
+- **Lesson.** Four features worth 43 points were not started while the drawing got better.
+
+### 16. The fact checker would have refused true answers (Dec 23)
+
+- **Symptom.** "Menon hit two sixes" failed the check, although it was true.
+- **Cause.** The checker reads numbers written as words. It took "sixes" for the number 6, which was not in the data.
+- **Fix.** "Sixes", "a six", "for four" and the like are shots, not amounts, and no longer count. "Two" still has to be in the data. "One" is ignored, because it is nearly always a pronoun.
+- **Where.** `SHOTS` in `apps/server/src/ai/grounding.ts`, tested in `grounding.test.ts`.
+
+### 17. One number brought 50 KB with it (Dec 23)
+
+- **Symptom.** The match page grew to 205 KB of JavaScript when chat was added.
+- **Cause.** The message box needs the longest allowed length, 280. That constant sat in the file with the Zod schemas, so importing it pulled the whole validation library into the browser.
+- **Fix.** The constant moved to a file with no imports. The page is 174 KB.
+- **Where.** `MAX_CHAT_LENGTH` in `packages/shared/src/types.ts`.
+
+### 18. The page jumped as it loaded (Dec 23)
+
+- **Symptom.** A layout shift of 0.065 on a slow phone, and rows that grew a moment after they appeared.
+- **Cause.** The grey placeholder for the batters was 8 px shorter than what replaced it. And commentary arrives after its ball, so each row was laid out for one line and then got two.
+- **Fix.** The placeholder has the right height, and every row keeps a free line for its commentary. What still moves is the feed itself when a ball comes in on top.
+- **Where.** `NowCard.tsx` and `Commentary()` in `Feed.tsx`.
+
+### 19. The first chat message would have crashed the page (Dec 23)
+
+- **Symptom.** Found from a photo of the finished page: on a phone, chat opened in the middle of the conversation. Reading that code showed something worse. With no messages at all, the page would have crashed.
+- **Cause.** Both come from the line that scrolls to the newest message. A hidden tab has no height, so scrolling it does nothing. And before the first message there is no list to scroll. The laptop's database always had messages, so nobody saw it. The live one starts empty.
+- **Fix.** The list scrolls to the end whenever its size changes, which includes the moment it is shown. With no list there is nothing to do.
+- **Where.** `Messages()` in `apps/web/components/chat/ChatPanel.tsx`.
+
 ## Where the answers live
 
-| Question                                               | Open this                                                                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| How does a reconnecting fan get missed balls?          | `join()` in `apps/server/src/realtime/hub.ts`                                   |
-| What breaks first at 100,000 fans?                     | `docs/SCALING.md`                                                               |
-| How does the simulator keep time and survive failures? | `beat()`, `tick()` and `persist()` in `apps/server/src/sim/runner.ts`           |
-| How is the score kept correct?                         | `apply()` in `apps/server/src/sim/engine.ts`, `packages/shared/src/cricket.ts`  |
-| Where are roles enforced?                              | `apps/server/src/auth/guard.ts`                                                 |
-| How does the client come back after a drop?            | `MatchSocket` in `apps/web/lib/ws.ts`                                           |
-| How does a ball become a picture?                      | `plan()` in `apps/web/lib/stage/delivery.ts`, then `StagePlayer` in `player.ts` |
+| Question                                               | Open this                                                                                               |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| How does a reconnecting fan get missed balls?          | `join()` in `apps/server/src/realtime/hub.ts`                                                           |
+| What breaks first at 100,000 fans?                     | `docs/SCALING.md`                                                                                       |
+| How does the simulator keep time and survive failures? | `beat()`, `tick()` and `persist()` in `apps/server/src/sim/runner.ts`                                   |
+| How is the score kept correct?                         | `apply()` in `apps/server/src/sim/engine.ts`, `packages/shared/src/cricket.ts`                          |
+| Where are roles enforced?                              | `apps/server/src/auth/guard.ts`                                                                         |
+| How does the client come back after a drop?            | `MatchSocket` in `apps/web/lib/ws.ts`                                                                   |
+| How do you stop the AI from inventing stats?           | `isGrounded()` in `apps/server/src/ai/grounding.ts`, then `Asker` in `ask.ts`                           |
+| When does an over lock, and what if two taps race?     | `openOver()` in `packages/shared/src/predictions.ts`, `addPrediction()` in `apps/server/src/db/fans.ts` |
+| What happens to a chat message?                        | `post()` and `judge()` in `apps/server/src/chat/service.ts`                                             |
+| What if a model is slow, broken or out of calls?       | `Provider` in `apps/server/src/ai/llm.ts`, `Commentator` in `commentary.ts`                             |

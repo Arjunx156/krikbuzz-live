@@ -16,6 +16,8 @@ Not the direct connection, which is IPv6 only on the free plan, and not port 654
 1. In the [dashboard](https://dashboard.render.com), choose **New**, then **Blueprint**, and pick this repository. `render.yaml` fills in the rest.
 2. Render asks for two values: `DATABASE_URL`, the address from above, and `PGPASSWORD`, the database password.
 
+It also asks for `GROQ_API_KEY` and `GEMINI_API_KEY`. Both are optional. If the service already exists, Render does not ask again: add them by hand in the **Environment** tab. Free keys come from [Groq](https://console.groq.com/keys) and [Google AI Studio](https://aistudio.google.com/apikey). Check the limits on your own account page, and if they differ from `.env.example`, set `GROQ_RPM`, `GROQ_RPD`, `GEMINI_RPM` and `GEMINI_RPD` as well.
+
 Render makes up the passwords for the two test logins. Read them in the service's **Environment** tab when the README needs them.
 
 Free hours are shared by every service in a Render workspace: 750 a month, and this server alone uses up to 744. Nothing else in the workspace can be kept awake.

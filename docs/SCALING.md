@@ -12,11 +12,23 @@ Every open socket costs kernel buffers plus some memory in Node, so one small se
 
 ## 3. Everyone reconnecting at once
 
-A network blip sends tens of thousands of fans back in the same second, each asking for what they missed. What helps today is that the last 600 balls, about 25 minutes, are served from memory without touching the database. The web client will also wait a random moment before it reconnects. Next would be keeping those balls in a Redis stream so a new server starts warm, and letting a CDN cache `/balls?since=`, since old balls never change.
+A network blip sends tens of thousands of fans back in the same second, each asking for what they missed. What helps today is that the last 600 balls, about 25 minutes, are served from memory without touching the database. The web client also waits a random moment before it reconnects. Next would be keeping those balls in a Redis stream so a new server starts warm, and letting a CDN cache `/balls?since=`, since old balls never change.
 
 ## 4. Logins
 
 Password hashing is slow on purpose. It runs on a background thread, one at a time, so a rush of logins forms a queue instead of holding up the match. At this size, auth belongs on its own service.
+
+## 5. Chat
+
+A message goes to everyone, so its cost is writers times readers. With 100,000 of both, no screen could show it all anyway. Split fans into rooms of a few hundred, slow each room down when it is busy, and send several messages to the moderator in one call.
+
+## 6. Asking the match
+
+Commentary costs the same for one fan or a million, because each ball is described once. Questions do not: every one can mean two model calls. Code already answers the common ones without a model. Next is keeping each answer until the next ball, since most people ask the same few things.
+
+## 7. The leaderboard
+
+Points are added up once per over, not per ball, and everyone gets the same top ten. At this size the sum should be kept running for each fan instead of being worked out from every prediction.
 
 ## What does not break
 

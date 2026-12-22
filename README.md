@@ -2,26 +2,30 @@
 
 A cricket match that never stops. One ball every 2.5 seconds, sent to every fan over a plain WebSocket, and if your train goes through a tunnel you come back to every delivery you missed, in order.
 
+Call how many runs the next over goes for, talk to the other fans, and ask the scorecard a question. It answers from this match's data or not at all.
+
 The match is simulated. Every team and player is invented.
 
 **Live API:** [krikbuzz-api-pd23.onrender.com](https://krikbuzz-api-pd23.onrender.com/api/matches) ([status](https://krikbuzz-api-pd23.onrender.com/api/status))
 
-**Where it stands (Dec 23):** the server is live and tested over the internet. The web client runs on your own machine and goes online next. This page only claims what runs today.
+**Where it stands (Dec 23):** the live server runs the match, the feed, accounts and replay. Predictions, chat, AI and the web client are finished and tested on a laptop, and go online with the next deploy. The table says which is which.
 
 ## What works
 
-|       | Feature                                                      | Status                | How to check                                                                                                    |
-| ----- | ------------------------------------------------------------ | --------------------- | --------------------------------------------------------------------------------------------------------------- |
-| M1    | Sign up, log in, fan and admin roles                         | Live                  | `pnpm smoke --api https://krikbuzz-api-pd23.onrender.com`: a fan gets `403` on `/simulate`, no token gets `401` |
-| M2    | Ball-by-ball feed with a correct score                       | Live                  | [`GET /api/matches/demo/balls?since=0`](https://krikbuzz-api-pd23.onrender.com/api/matches/demo/balls?since=0)  |
-| M3    | Every ball to every fan within a second, replay on reconnect | Live                  | `pnpm load --url wss://krikbuzz-api-pd23.onrender.com/ws --clients 100 --seconds 60`                            |
-| M4    | Predictions and leaderboard                                  | Not started           |                                                                                                                 |
-| M5    | Fan chat with moderation                                     | Not started           |                                                                                                                 |
-| M6    | AI commentary and Ask the match                              | Not started           |                                                                                                                 |
-| M7    | Mobile web client                                            | Built, not online yet | Run it as below and open `http://localhost:3000`                                                                |
-| G1    | Two servers with Redis                                       | Not started           |                                                                                                                 |
-| G2    | AI innings summary                                           | Not started           |                                                                                                                 |
-| Bonus | Offline scorecard, wicket notifications, voice Ask           | Not started           |                                                                                                                 |
+"Live" means on the link above. "Ready" means finished and tested, but not deployed yet.
+
+|       | Feature                                                      | Status      | How to check                                                                                                   |
+| ----- | ------------------------------------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------- |
+| M1    | Sign up, log in, fan and admin roles                         | Live        | `pnpm smoke --api <url>`: a fan gets `403` on `/simulate`, no token gets `401`                                 |
+| M2    | Ball-by-ball feed with a correct score                       | Live        | [`GET /api/matches/demo/balls?since=0`](https://krikbuzz-api-pd23.onrender.com/api/matches/demo/balls?since=0) |
+| M3    | Every ball to every fan within a second, replay on reconnect | Live        | `pnpm load --url wss://krikbuzz-api-pd23.onrender.com/ws --clients 100 --seconds 180`                          |
+| M4    | Predictions and leaderboard                                  | Ready       | Log in, open Predict, call the next over and wait for it to finish                                             |
+| M5    | Fan chat with moderation                                     | Ready       | Send six messages quickly for a `429`, or an insult for a `422`                                                |
+| M6    | AI commentary and Ask the match                              | Ready       | Ask "Who is the top scorer?", open the working, then ask "Who will win?"                                       |
+| M7    | Mobile web client, light and dark                            | Ready       | Run it as below and open `http://localhost:3000`                                                               |
+| G1    | Two servers with Redis                                       | Not started |                                                                                                                |
+| G2    | Three highlights after each innings                          | Ready       | They appear in the feed when an innings ends, or at `GET /api/matches/demo/highlights`                         |
+| Bonus | Offline scorecard, wicket notifications, voice Ask           | Not started |                                                                                                                |
 
 ## Run it
 
@@ -37,6 +41,8 @@ pnpm dev
 Open `http://localhost:3000` and the match is already on. The API is on `http://localhost:8080`.
 
 The seed creates one admin and one fan, using the emails and passwords in your `.env`.
+
+The AI needs no key to run. Without one, commentary comes from a set of phrases, Ask answers the common questions with code, and chat relies on its word filter. Put a free key from [Groq](https://console.groq.com/keys) or [Google AI Studio](https://aistudio.google.com/apikey) in `.env` and models take over from there.
 
 | Command                                  | What it does                                                                  |
 | ---------------------------------------- | ----------------------------------------------------------------------------- |
@@ -64,11 +70,23 @@ The laptop misses one limit. Its connection was dropping about 2% of packets, an
 
 Ten people logging in at the same instant is the heaviest thing a small server is asked to do. On the live one the longest wait between two balls during that was 2.6 s, and the last of the ten logins took 5 s.
 
+Those numbers are from before predictions, chat and AI were added. The full version was run on Dec 23 with everything on one laptop: 100 clients, 180 seconds, 7,550 deliveries, none missing or repeated, p95 11 ms and 20 ms for the slowest. That shows the new work does not slow a ball down. It says nothing about the internet, so the live test is repeated after the next deploy.
+
 ## How it works
 
 A pure cricket engine decides each ball. The simulator stores it in Postgres, and only then does the hub send it to everyone, so nobody sees a ball that a refresh would lose. Reconnecting fans join the room first and read history second, which is what makes the replay exact.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) has the diagrams, the protocol and the trade-offs. [docs/SCALING.md](docs/SCALING.md) covers what breaks first at 100,000 fans, and [docs/DEPLOY.md](docs/DEPLOY.md) gets it online.
+
+## How the AI is kept honest
+
+- **It never sees a question and a blank page.** For Ask, a model may only pick lookups from a fixed list and then word what they returned. The lookups are ordinary code over the stored balls.
+- **Everything it writes is checked.** Each number and each player's name must be in the data the text was written from. If one is not, Ask refuses and commentary falls back to our own phrase.
+- **It says no.** Who will win, real players, the weather: "I can only answer from this match's data, and it doesn't cover that."
+- **The score never waits for it.** A ball goes out first. Its line of commentary follows when it is ready, and lines a model wrote are marked "AI".
+- **It stays inside free limits.** The server counts its own calls, writes three balls at a time, keeps part of the allowance for questions and chat, and moves to the second provider when the first is busy.
+
+The test set asks 20 questions this match can answer and 10 it cannot. Our own code gets all 20 right and never guesses at the other 10. A real model has not been scored yet, because that needs a key.
 
 ## How the brief was read
 
@@ -76,30 +94,39 @@ A pure cricket engine decides each ball. The simulator stores it in Postgres, an
 - The sixth legal ball of an over shows as `16.0`, never `15.6`.
 - When an innings ends, the next ball is the first of the next innings, and the same goes for the next match. There is no break to wait through.
 - `/balls` returns at most 1000 balls. If there are more, `nextSince` says where to carry on.
+- "Before each over" means one over ahead: over 8 opens for calls when over 7 starts, and locks when its own first ball is bowled. The gap between two overs is one ball, 2.5 seconds, which is too short to choose in. `predictionWindow` in `GET /api/matches` says which over is open.
+- The runs in an over include extras.
+- "3 for the next one" means the bucket next to the right one. If an over goes for 6-10, both of the others are next to it.
+- The leaderboard is for the match being played, and starts again with each new match.
 - Signup and login each allow 10 attempts a minute per address.
 - An empty `/simulate` request from an admin makes sure the match is running.
 
 ## AI usage log
 
-| Date   | Tool        | What it was asked to do                                        | What came out                                       | What changed along the way, and why                                                                                                                               |
-| ------ | ----------- | -------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dec 21 | Claude Code | Build the cricket engine from a written spec of rules and odds | `apps/server/src/sim`, `packages/shared`            | Random numbers are reseeded after a restart, so a resumed match does not repeat its opening overs                                                                 |
-| Dec 21 | Claude Code | Write the WebSocket hub with replay                            | `apps/server/src/realtime`                          | The first version passed its tests even when broken on purpose. The replay loop was simplified and a missing test added                                           |
-| Dec 21 | Claude Code | Add auth and roles                                             | `apps/server/src/auth`                              | `bcryptjs` was swapped for `bcrypt` after ten logins stopped the match for 9.8 s                                                                                  |
-| Dec 21 | Claude Code | Write a 100-client load test                                   | `scripts/load-test.ts`                              | It missed late balls and once reported a negative latency. Both were fixed                                                                                        |
-| Dec 21 | Claude Code | Compare free databases and prepare for Supabase                | `apps/server/src/db/pool.ts`, `render.yaml`         | Neon was the first plan, but its free hours run out mid-January. Supabase needed a pinned certificate and closed tables                                           |
-| Dec 21 | Claude Code | Check that no player shares a name with a real person          | `apps/server/src/sim/players.ts`                    | Two names were replaced                                                                                                                                           |
-| Dec 21 | Claude Code | Deploy to Render and test the live link                        | `render.yaml`, `scripts/load-test.ts`               | One ball arrived 9.7 s late. The load test now says whether the server or a client's connection was to blame                                                      |
-| Dec 22 | Claude Code | Build the web client from the design in the project spec       | A dark dashboard with cards                         | Thrown away the same day. It looked like any other app, so the brief changed: you should be able to watch the match, not read about it                            |
-| Dec 22 | Claude Code | Start again as motion graphics                                 | `apps/web/lib/stage`, `apps/web/components`         | Every delivery is drawn from its ball data, and any ball can be played again. Two fixes to the change from poster to match, which first opened on an empty ground |
-| Dec 23 | Claude Code | Make the drawing look better                                   | `apps/web/lib/stage`, `Portrait.tsx`, `globals.css` | Lit players, a crowd, umpires and a pattern for each team. The drawing code then held up the score, so it now loads after it                                      |
+| Date   | Tool                                | What it was asked to do                                        | What came out                                         | What changed along the way, and why                                                                                                                                                                  |
+| ------ | ----------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dec 21 | Claude Code                         | Build the cricket engine from a written spec of rules and odds | `apps/server/src/sim`, `packages/shared`              | Random numbers are reseeded after a restart, so a resumed match does not repeat its opening overs                                                                                                    |
+| Dec 21 | Claude Code                         | Write the WebSocket hub with replay                            | `apps/server/src/realtime`                            | The first version passed its tests even when broken on purpose. The replay loop was simplified and a missing test added                                                                              |
+| Dec 21 | Claude Code                         | Add auth and roles                                             | `apps/server/src/auth`                                | `bcryptjs` was swapped for `bcrypt` after ten logins stopped the match for 9.8 s                                                                                                                     |
+| Dec 21 | Claude Code                         | Write a 100-client load test                                   | `scripts/load-test.ts`                                | It missed late balls and once reported a negative latency. Both were fixed                                                                                                                           |
+| Dec 21 | Claude Code                         | Compare free databases and prepare for Supabase                | `apps/server/src/db/pool.ts`, `render.yaml`           | Neon was the first plan, but its free hours run out mid-January. Supabase needed a pinned certificate and closed tables                                                                              |
+| Dec 21 | Claude Code                         | Check that no player shares a name with a real person          | `apps/server/src/sim/players.ts`                      | Two names were replaced                                                                                                                                                                              |
+| Dec 21 | Claude Code                         | Deploy to Render and test the live link                        | `render.yaml`, `scripts/load-test.ts`                 | One ball arrived 9.7 s late. The load test now says whether the server or a client's connection was to blame                                                                                         |
+| Dec 22 | Claude Code                         | Build the web client from the design in the project spec       | A dark dashboard with cards                           | Thrown away the same day. It looked like any other app, so the brief changed: you should be able to watch the match, not read about it                                                               |
+| Dec 22 | Claude Code                         | Start again as motion graphics                                 | `apps/web/lib/stage`, `apps/web/components`           | Every delivery is drawn from its ball data, and any ball can be played again. Two fixes to the change from poster to match, which first opened on an empty ground                                    |
+| Dec 23 | Claude Code                         | Make the drawing look better                                   | `apps/web/lib/stage`, `Portrait.tsx`, `globals.css`   | Lit players, a crowd, umpires and a pattern for each team. The drawing code then held up the score, so it now loads after it                                                                         |
+| Dec 23 | Claude Code                         | Take the drawn players out and make it a score app             | `apps/web/components/match`, `lib/teams.ts`           | The drawing was good and still wrong: nobody opens a score app to watch cartoons of a match. All of it went, about 4,000 lines, and the time moved to features                                       |
+| Dec 23 | Claude Code, Figma image generation | Make the plain version look better                             | `apps/web/public`, `globals.css`                      | Four team crests and an empty floodlit ground. The first crests had see-through whites and were cut out again                                                                                        |
+| Dec 23 | Claude Code                         | Predictions, leaderboard and chat                              | `apps/server/src/predictions`, `apps/server/src/chat` | Locking comes from the last stored ball, checked again inside the insert, so there is no timer that could disagree. The word filter first blocked some clean cricket talk. Those lines are tests now |
+| Dec 23 | Claude Code                         | AI commentary, Ask and highlights that cannot invent numbers   | `apps/server/src/ai`                                  | The checker read "two sixes" as the number six and would have refused true answers                                                                                                                   |
+| Dec 23 | Claude Code                         | Test the pages: contrast, weight, layout shift                 | `apps/web`, `packages/shared`                         | One shared constant was pulling a 50 KB validation library into the browser. The page went from 205 to 174 KB                                                                                        |
 
 ## Known limits
 
 - The free host puts the server to sleep after 15 minutes without a visitor, so the database visits it every 5 minutes. If it ever does sleep, it takes about a minute to wake and carries on from the last stored ball.
 - A deploy freezes connected fans for about 12 seconds. They then get every ball they missed, so nothing is lost.
 - The two test logins are published here once the web client is up.
-- The match page loads 178 KB of JavaScript, 8 KB over the target. About 142 KB of that is React and Next.js.
+- The match page loads 174 KB of JavaScript, 4 KB over the target. About 150 KB of that is React and Next.js.
 - Balls are kept for the newest 50 matches, a little over eight hours of play.
 - One server process. Running several is on the list above as G1.
 
