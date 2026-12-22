@@ -656,6 +656,12 @@
   position: absolute;
   inset: auto 0 1.25rem 0;
   z-index: 3;
+  /* always two lines tall, so nothing shifts when the top line steps aside for the big call */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: 5.5rem;
   /* starts off screen, so the lean never shows a gap at the edge */
   padding-left: 0.25rem;
 }

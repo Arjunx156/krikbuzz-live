@@ -104,7 +104,7 @@ export interface ServerStatus {
   };
 }
 
-export const getStatus = () => api<ServerStatus>('/api/status');
+export const getStatus = (signal?: AbortSignal) => api<ServerStatus>('/api/status', { signal });
 
 export const simulate = (matchId: string, action: SimulateBody, token: string) =>
   api<{ ok: true; state: SimState }>(`/api/matches/${matchId}/simulate`, {

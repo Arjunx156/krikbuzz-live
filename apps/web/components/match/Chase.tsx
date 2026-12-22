@@ -58,22 +58,24 @@ export function Chase() {
         </span>
         <FitText text={`${need.runs} OFF ${need.balls}`} size={30} />
       </p>
-      <dl className="mt-6 -ml-8 grid gap-1.5">
+      {/* each bar carries its own length, so the two rates compare without reading them */}
+      <ul className="mt-6 -ml-8 grid gap-1.5">
         {rates.map(({ label, rate, tone }) => (
-          <div key={label} className="relative h-12">
-            {/* the bar carries its own length, so the two rates compare without reading them */}
+          <li key={label} className="relative h-12">
             <span
               aria-hidden
               className={`lean absolute inset-0 origin-left transition-[scale] duration-500 ease-slam ${tone}`}
               style={{ scale: `${Math.min(1, 0.42 + 0.58 * (rate / longest))} 1` }}
             />
-            <div className={`relative flex h-full items-center gap-2 pl-8 ${tone} bg-transparent!`}>
-              <dt className="font-semibold">{label}</dt>
-              <dd className="text-2xl big-narrow">{rate.toFixed(2)} an over</dd>
-            </div>
-          </div>
+            <span
+              className={`relative flex h-full items-center gap-2 pl-8 ${tone} bg-transparent!`}
+            >
+              <span className="font-semibold">{label}</span>
+              <span className="text-2xl big-narrow">{rate.toFixed(2)} an over</span>
+            </span>
+          </li>
         ))}
-      </dl>
+      </ul>
     </section>
   );
 }

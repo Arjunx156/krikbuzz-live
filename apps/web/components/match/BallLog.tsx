@@ -74,12 +74,10 @@ export function BallLog({ onReplay }: { onReplay: (ball: Ball) => void }) {
 
 function BallRow({ ball, onReplay }: { ball: Ball; onReplay: (ball: Ball) => void }) {
   const loud = ball.wicket !== null || ball.runsBat >= 4;
-  const label = `Watch ball ${ball.display} again: ${outcome(ball)}, ${whoToWhom(ball)}`;
   if (!loud) {
     return (
       <button
         type="button"
-        aria-label={label}
         onClick={() => onReplay(ball)}
         className="group flex min-h-12 w-full items-center gap-4 px-4 text-left hover:bg-tint sm:px-6"
       >
@@ -94,7 +92,6 @@ function BallRow({ ball, onReplay }: { ball: Ball; onReplay: (ball: Ball) => voi
   return (
     <button
       type="button"
-      aria-label={label}
       onClick={() => onReplay(ball)}
       // an old boundary keeps the colours of the side that hit it
       style={worldOf(ball.battingTeam, ball.bowlingTeam)}
@@ -115,12 +112,15 @@ function BallRow({ ball, onReplay }: { ball: Ball; onReplay: (ball: Ball) => voi
 }
 
 const ReplayMark = () => (
-  <ArrowCounterClockwiseIcon
-    size={20}
-    weight="bold"
-    aria-hidden
-    className="shrink-0 self-center transition-transform duration-500 ease-out group-hover:-rotate-180"
-  />
+  <>
+    <span className="sr-only">Watch again</span>
+    <ArrowCounterClockwiseIcon
+      size={20}
+      weight="bold"
+      aria-hidden
+      className="shrink-0 self-center transition-transform duration-500 ease-out group-hover:-rotate-180"
+    />
+  </>
 );
 
 function Divider({ row }: { row: Exclude<FeedRow, { kind: 'ball' }> }) {
