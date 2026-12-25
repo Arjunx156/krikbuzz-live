@@ -11,9 +11,12 @@ import { Chat } from './chat/service';
 import { FanStore } from './db/fans';
 import { createPool, waitForDb } from './db/pool';
 import { Store } from './db/queries';
+import { Subscriptions } from './db/subscriptions';
 import type { Env } from './env';
 import { Metrics } from './metrics/metrics';
 import { Predictions } from './predictions/service';
+import { WicketAlerts } from './push/alerts';
+import { pushKeys } from './push/keys';
 import { Hub } from './realtime/hub';
 import { Snapshots } from './realtime/snapshot';
 import { SimulatorManager } from './sim/manager';
@@ -41,6 +44,8 @@ export async function startServer(env: Env) {
   const chat = new Chat(fans, hub, new Moderator(llm), metrics, app.log);
   const asker = new Asker(llm, fans, metrics, app.log);
   const snapshots = new Snapshots(hub);
+  const subscriptions = new Subscriptions(pool);
+  const alerts = new WicketAlerts(pushKeys(env.JWT_SECRET), subscriptions, hub, metrics, app.log);
 
   /** Everything that follows a ball. None of it is awaited, so none of it can hold up the next. */
   function afterBall(ball: Ball): void {
@@ -48,6 +53,7 @@ export async function startServer(env: Env) {
     const failed = (err: unknown) => app.log.error({ err, seq: ball.seq }, 'after_ball_failed');
     predictions.afterBall(ball).catch(failed);
     highlights.afterBall(ball).catch(failed);
+    alerts.afterBall(ball).catch(failed);
   }
 
   /** So a new match under an old id does not start with somebody else's leaderboard. */
@@ -55,6 +61,9 @@ export async function startServer(env: Env) {
     predictions.forget(matchId);
     highlights.forget(matchId);
     snapshots.forget(matchId);
+    subscriptions.forgetMatch(matchId).catch((err: unknown) => {
+      app.log.warn({ err, matchId }, 'forget_match_failed');
+    });
   }
 
   const lineFor = (ball: Ball) => commentator.lineFor(ball);
@@ -82,6 +91,7 @@ export async function startServer(env: Env) {
     asker,
     highlights,
     snapshots,
+    alerts,
     llm,
   });
   app.server.on('upgrade', (request, socket, head) => hub.handleUpgrade(request, socket, head));

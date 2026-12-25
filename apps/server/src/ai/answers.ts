@@ -32,7 +32,7 @@ export type Say = (lookup: Lookup) => string | null;
 const inOvers = (overs: string) => plural(Number(overs), 'over');
 
 /** "84/3", and "163 all out", which nobody calls 163/10. */
-const total = ({ runs, wickets }: { runs: number; wickets: number }) =>
+export const total = ({ runs, wickets }: { runs: number; wickets: number }) =>
   wickets === WICKETS_PER_INNINGS ? `${runs} all out` : `${runs}/${wickets}`;
 
 /** "no wicket" reads better than "0 wickets". */

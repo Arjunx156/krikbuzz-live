@@ -35,4 +35,5 @@ export class Metrics {
   /** `rejected` counts model answers that failed the grounding check and were never shown. */
   readonly commentary = { llm: 0, template: 0, rejected: 0 };
   readonly ask = { answered: 0, refused: 0, rejected: 0 };
+  readonly push = { sent: 0, failed: 0 };
 }

@@ -68,4 +68,22 @@ export const simulateBody = z.discriminatedUnion('action', [
   z.object({ action: z.literal('remove') }),
 ]);
 
+/** Alerts may only go to the push services of real browsers, never to an address somebody made up. */
+const PUSH_SERVICE =
+  /^https:\/\/(fcm\.googleapis\.com|jmt17\.google\.com|[a-z0-9.-]+\.(push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com))\//;
+const endpoint = z.string().max(1000).regex(PUSH_SERVICE, 'is not a push service');
+
+export const subscribeBody = z.object({
+  matchId,
+  subscription: z.object({
+    endpoint,
+    keys: z.object({
+      p256dh: z.string().regex(/^[\w-]{80,100}=*$/),
+      auth: z.string().regex(/^[\w-]{16,32}=*$/),
+    }),
+  }),
+});
+
+export const unsubscribeBody = z.object({ endpoint });
+
 export type SimulateBody = z.infer<typeof simulateBody>;

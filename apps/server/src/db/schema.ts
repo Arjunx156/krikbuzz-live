@@ -204,6 +204,9 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
   p256dh: text('p256dh').notNull(),
   auth: text('auth').notNull(),
   matchId: text('match_id').notNull().default('demo'),
+  /** Alerts stop when this match has ended. */
+  untilInstance: integer('until_instance').notNull().default(0),
+  lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
   createdAt: createdAt(),
 }).enableRLS();
 

@@ -50,7 +50,7 @@ describe('POST /api/matches/:id/predictions', () => {
   beforeEach(async () => {
     fan = (await server.signupFan()).token;
     open = await holdMidInnings();
-    return async () => {
+    return () => {
       sim().resume();
     };
   });

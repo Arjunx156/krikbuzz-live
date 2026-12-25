@@ -41,6 +41,7 @@ export function statusRoutes(
         tickOverruns: metrics.tickOverruns,
       },
       chat: metrics.chat,
+      push: metrics.push,
       ai: {
         commentary: metrics.commentary,
         ask: metrics.ask,

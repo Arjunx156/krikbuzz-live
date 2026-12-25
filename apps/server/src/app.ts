@@ -16,6 +16,7 @@ import { HttpError } from './errors';
 import type { Metrics } from './metrics/metrics';
 import { clientIp } from './net';
 import type { Predictions } from './predictions/service';
+import type { WicketAlerts } from './push/alerts';
 import type { Hub } from './realtime/hub';
 import type { Snapshots } from './realtime/snapshot';
 import { authRoutes } from './routes/auth';
@@ -25,6 +26,7 @@ import { chatRoutes } from './routes/chat';
 import { highlightRoutes } from './routes/highlights';
 import { matchRoutes } from './routes/matches';
 import { predictionRoutes } from './routes/predictions';
+import { pushRoutes } from './routes/push';
 import { simulateRoutes } from './routes/simulate';
 import { statusRoutes } from './routes/status';
 import type { SimulatorManager } from './sim/manager';
@@ -43,6 +45,7 @@ export interface AppDeps {
   asker: Asker;
   highlights: Highlights;
   snapshots: Snapshots;
+  alerts: WicketAlerts;
   llm: Llm;
 }
 
@@ -60,7 +63,7 @@ export function createServer(env: Env): FastifyInstance {
 
 export async function registerRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { env, store, users, hub, sims, metrics, predictions, chat, asker, highlights, llm } = deps;
-  const { snapshots } = deps;
+  const { snapshots, alerts } = deps;
 
   app.decorateRequest('user', null);
   app.addHook('onSend', async (request, reply) => {
@@ -91,6 +94,7 @@ export async function registerRoutes(app: FastifyInstance, deps: AppDeps): Promi
   chatRoutes(app, guards, sims, chat);
   askRoutes(app, guards, sims, hub, asker);
   highlightRoutes(app, sims, highlights);
+  pushRoutes(app, sims, alerts);
   statusRoutes(app, hub, sims, metrics, llm);
 }
 
