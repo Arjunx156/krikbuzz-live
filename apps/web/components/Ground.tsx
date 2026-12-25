@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import mid from '@/ground/mid.webp';
+import tall from '@/ground/tall.webp';
+import wide from '@/ground/wide.webp';
 
 /**
  * The ground from above, behind whatever it is put in. scripts/draw-ground.py draws the pictures.
@@ -10,9 +13,9 @@ export function Ground({ children }: { children?: ReactNode }) {
     <div aria-hidden className="ground">
       <div className="plate">
         <picture>
-          <source media="(min-width: 64rem)" srcSet="/ground/wide.webp" />
-          <source media="(min-width: 40rem)" srcSet="/ground/mid.webp" />
-          <img src="/ground/tall.webp" width={860} height={1190} alt="" fetchPriority="high" />
+          <source media="(min-width: 64rem)" srcSet={wide.src} />
+          <source media="(min-width: 40rem)" srcSet={mid.src} />
+          <img src={tall.src} width={860} height={1190} alt="" fetchPriority="high" />
         </picture>
         {children && (
           <svg viewBox="-100 -100 200 200">

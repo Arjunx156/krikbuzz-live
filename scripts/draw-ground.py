@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-OUT = Path(__file__).parent.parent / "apps/web/public/ground"
+OUT = Path(__file__).parent.parent / "apps/web/ground"
 
 ROPE = 66.0  # metres from the middle to the rope
 CIRCLE = 27.43  # the 30 yard circle

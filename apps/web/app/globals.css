@@ -122,7 +122,7 @@
 }
 /* Grass in the shade of the trees, as a background of its own. */
 .shade {
-  background: var(--shade) url('/ground/shade.webp') center / cover;
+  background: var(--shade) url('../ground/shade.webp') center / cover;
 }
 /* The picture fills the box behind it, like background-size: cover. It is an element and not a
    background so that the shots can be drawn in the same place on it at every size. */
@@ -206,7 +206,7 @@
   margin-bottom: -0.16em;
   padding-bottom: 0.16em;
   color: #fbfbf2;
-  mask: url('/ground/paint.webp') 0 0 / 1.2em;
+  mask: url('../ground/paint.webp') 0 0 / 1.2em;
 }
 
 /* The score and what it means stay in the shade. On a phone the ground is under them. */
