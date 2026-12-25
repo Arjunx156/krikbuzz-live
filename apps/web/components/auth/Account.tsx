@@ -7,6 +7,7 @@ import { Brand } from '@/components/Brand';
 import { Ground } from '@/components/Ground';
 import { ApiError, login, signup } from '@/lib/api';
 import { REPO_URL } from '@/lib/config';
+import { whoIsPlaying } from '@/lib/play';
 import { safeNext, useSession } from '@/lib/session';
 import { Field } from './Field';
 
@@ -62,10 +63,14 @@ export function Account({ isNew, next }: { isNew: boolean; next?: string }) {
     show(found);
     if (Object.keys(found).length > 0) return;
 
+    await enter(async () => logIn(isNew ? await signup(values) : await login(values)));
+  };
+
+  /** Whichever way somebody gets in, they go back to where they were. */
+  const enter = async (getIn: () => Promise<unknown>) => {
     setSending(true);
     try {
-      const granted = isNew ? await signup(values) : await login(values);
-      logIn(granted);
+      await getIn();
       router.push(goingTo);
     } catch (error) {
       setSending(false);
@@ -137,6 +142,14 @@ export function Account({ isNew, next }: { isNew: boolean; next?: string }) {
             </p>
             <button type="submit" disabled={sending} className="button mt-1 w-full">
               {isNew ? 'Create account' : 'Log in'}
+            </button>
+            <button
+              type="button"
+              disabled={sending}
+              onClick={() => void enter(whoIsPlaying)}
+              className="button button-quiet w-full"
+            >
+              Play as a guest
             </button>
             <p>
               {isNew ? 'Been here before? ' : 'New here? '}
