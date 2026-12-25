@@ -89,11 +89,13 @@ export async function startServer(env: Env) {
   if (env.SIM_AUTOSTART) sims.startAll();
 
   // hourly, so each delete is small
+  async function cleanUp(): Promise<void> {
+    const balls = await store.deleteOldInstances(env.RETAIN_INSTANCES);
+    await fans.cleanUp();
+    app.log.info({ balls }, 'clean_up_done');
+  }
   const retention = setInterval(() => {
-    store.deleteOldInstances(env.RETAIN_INSTANCES).then(
-      (deleted) => app.log.info({ deleted }, 'retention_done'),
-      (err: unknown) => app.log.warn({ err }, 'retention_failed'),
-    );
+    cleanUp().catch((err: unknown) => app.log.warn({ err }, 'clean_up_failed'));
   }, RETENTION_MS);
 
   /** Order matters: finish the current ball, tell clients to reconnect, then let go of the db. */

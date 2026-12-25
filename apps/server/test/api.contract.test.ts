@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { newGuest } from '../src/auth/guest';
+import { isAbusiveName } from '../src/chat/wordFilter';
 import { ADMIN, createTestDb, range, startTestServer, until, type TestServer } from './helpers';
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
@@ -114,6 +116,33 @@ describe('POST /api/auth/login', () => {
     expect(wrongPassword.body.error).toBe('invalid_credentials');
     expect(unknownEmail.status).toBe(401);
     expect(unknownEmail.body).toEqual(wrongPassword.body);
+  });
+});
+
+describe('POST /api/auth/guest', () => {
+  const guest = () => server.call('POST', '/api/auth/guest');
+
+  it('hands out a fan with a cricket name, ready to play', async () => {
+    const res = await guest();
+    expect(res.status).toBe(201);
+    expect(res.body.user).toMatchObject({ role: 'fan' });
+    expect(res.body.user.name).toMatch(/^[A-Z][A-Za-z ]+ \d\d$/);
+    const token = res.body.token as string;
+    const body = { text: 'What a shot' };
+    const said = await server.call('POST', '/api/matches/demo/chat', { token, body });
+    expect(said.status).toBe(201);
+    expect(said.body.message.name).toBe(res.body.user.name);
+    expect((await server.call('POST', '/api/matches/demo/simulate', { token })).status).toBe(403);
+  });
+
+  it('gives an account no password can open', async () => {
+    const { email } = (await guest()).body.user;
+    const body = { email, password: 'guest' };
+    expect((await server.call('POST', '/api/auth/login', { body })).status).toBe(401);
+  });
+
+  it('never makes up a name the chat filter would refuse', () => {
+    for (let i = 0; i < 500; i += 1) expect(isAbusiveName(newGuest().name)).toBe(false);
   });
 });
 

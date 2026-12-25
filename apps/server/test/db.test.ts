@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { newGuest } from '../src/auth/guest';
+import { FanStore } from '../src/db/fans';
 import { connectionConfig, createPool } from '../src/db/pool';
 import { createTestDb } from './helpers';
 
@@ -89,6 +91,48 @@ describe('database', () => {
       await client.query('reset role');
       client.release();
     }
+  });
+
+  it('forgets old guests, chat and logs, and nothing else', async () => {
+    const DAYS_OLD = `now() - $2::int * interval '1 day'`;
+    const guest = async (age: number) => {
+      const { rows } = await pool.query<{ id: string }>(
+        `insert into users (email, created_at, name, password_hash)
+         values ($1, ${DAYS_OLD}, 'Gully 11', 'guest') returning id`,
+        [newGuest().email, age],
+      );
+      return rows[0]!.id;
+    };
+    const [oldGuest, guestId] = [await guest(9), await guest(7)];
+    await pool.query(`update users set created_at = '2020-01-01' where email = 'a@test.dev'`);
+    await pool.query(
+      `insert into matches (id, title, status, team_a, team_b, batting_first)
+       values ('demo', 'A v B', 'live', 'HAW', 'PAN', 'HAW')`,
+    );
+    const say = (text: string, age: number) =>
+      pool.query(
+        `insert into chat_messages (match_id, user_id, text, created_at)
+         values ('demo', $1, $3, ${DAYS_OLD})`,
+        [guestId, age, text],
+      );
+    const logAsk = (question: string, age: number) =>
+      pool.query(
+        `insert into ask_log (question, answer, refused, created_at)
+         values ($1, 'yes', false, ${DAYS_OLD})`,
+        [question, age],
+      );
+    await Promise.all([say('two days ago', 2), say('just now', 0)]);
+    await Promise.all([logAsk('last month', 30), logAsk('last week', 7)]);
+
+    await new FanStore(pool).cleanUp();
+    const left = async (sql: string) =>
+      (await pool.query({ text: sql, rowMode: 'array' })).rows.flat();
+    const users = await left('select id from users');
+    expect(users).toContain(guestId);
+    expect(users).not.toContain(oldGuest);
+    expect(await left(`select name from users where email = 'a@test.dev'`)).toEqual(['A']);
+    expect(await left('select text from chat_messages')).toEqual(['just now']);
+    expect(await left('select question from ask_log')).toEqual(['last week']);
   });
 
   it('gives up on a query that runs past two seconds', async () => {

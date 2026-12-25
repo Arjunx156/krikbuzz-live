@@ -1,5 +1,6 @@
 import type { Bucket, ChatMessage, LeaderboardRow, OverId, Prediction } from '@krikbuzz/shared';
 import type pg from 'pg';
+import { GUEST_DOMAIN } from '../auth/guest';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -37,6 +38,11 @@ export interface AskEntry {
   tools: unknown;
   latencyMs: number;
 }
+
+/** In days. Chat is about a match that by then has been over for a day. */
+const KEEP_FOR = { chat_messages: 1, moderation_log: 14, ask_log: 14 };
+/** A login lasts 7 days, so after 8 nobody can come back to a guest account. */
+const KEEP_GUESTS_FOR = 8;
 
 /** What fans write: predictions, chat and questions. Balls are in queries.ts. */
 export class FanStore {
@@ -161,6 +167,20 @@ export class FanStore {
       [matchId, limit],
     );
     return rows.map(toMessage).reverse();
+  }
+
+  /** Old chat and logs, and old guests with everything they guessed. */
+  async cleanUp(): Promise<void> {
+    for (const [table, days] of Object.entries(KEEP_FOR)) {
+      await this.pool.query(
+        `delete from ${table} where created_at < now() - $1 * interval '1 day'`,
+        [days],
+      );
+    }
+    await this.pool.query(
+      `delete from users where email like '%' || $1 and created_at < now() - $2 * interval '1 day'`,
+      [GUEST_DOMAIN, KEEP_GUESTS_FOR],
+    );
   }
 
   async logModeration(entry: ModerationEntry): Promise<void> {

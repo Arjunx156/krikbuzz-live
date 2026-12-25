@@ -1,5 +1,6 @@
 import { loginBody, signupBody } from '@krikbuzz/shared';
 import type { FastifyInstance } from 'fastify';
+import { newGuest } from '../auth/guest';
 import type { Tokens } from '../auth/jwt';
 import { hashPassword, verifyPassword } from '../auth/password';
 import type { Users } from '../auth/users';
@@ -23,6 +24,15 @@ export function authRoutes(
     }
     const user = await users.create({ email, name, passwordHash: await hashPassword(password) });
     if (!user) throw new HttpError(409, 'email_taken', 'That email already has an account.');
+    return reply.code(201).send({ token: await tokens.sign(user), user });
+  });
+
+  // no hashing here, so it costs little, but every guest is a row in the database
+  const guests = { rateLimit: { max: attemptsPerMin * 6, timeWindow: '1 hour' } };
+
+  /** One tap and somebody can play: a judge or a fan should not have to make up a password. */
+  app.post('/api/auth/guest', { config: guests }, async (_request, reply) => {
+    const user = (await users.create(newGuest()))!;
     return reply.code(201).send({ token: await tokens.sign(user), user });
   });
 
