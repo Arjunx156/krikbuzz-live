@@ -18,11 +18,15 @@ Not the direct connection, which is IPv6 only on the free plan, and not port 654
 
 It also asks for `GROQ_API_KEY` and `GEMINI_API_KEY`. Both are optional. If the service already exists, Render does not ask again: add them by hand in the **Environment** tab. Free keys come from [Groq](https://console.groq.com/keys) and [Google AI Studio](https://aistudio.google.com/apikey). Check the limits on your own account page, and if they differ from `.env.example`, set `GROQ_RPM`, `GROQ_RPD`, `GEMINI_RPM` and `GEMINI_RPD` as well.
 
+Groq gives each model its own allowance, so `GROQ_MODEL` is a list and three models mean three times the calls. If one of them is retired, take it off the list. Until then the server leaves it alone and asks the next one.
+
 Render makes up the passwords for the two test logins. Read them in the service's **Environment** tab when the README needs them.
 
 Free hours are shared by every service in a Render workspace: 750 a month, and this server alone uses up to 744. Nothing else in the workspace can be kept awake.
 
-Every deploy builds, applies new migrations and resets the two test logins.
+Every deploy builds, applies new migrations and resets the two test logins. The people watching wait about 8 seconds for the next ball, and then get every one they missed.
+
+One server is enough here. For more than one, give them all the same `REDIS_URL`. [ARCHITECTURE.md](../ARCHITECTURE.md#two-servers-one-match) says how they share a match.
 
 ## 3. Website: Vercel
 
@@ -51,4 +55,11 @@ $$);
 
 See the last few answers with `select created, status_code from net._http_response order by created desc limit 5;`, and stop it with `select cron.unschedule('keep-krikbuzz-awake');`. It is not a migration, because the local database has neither extension.
 
-This keeps the server up but tells nobody when it is down. For a fuller daily check use `/api/health/deep`, which fails if the database is down or the match has stopped.
+This keeps the server up but tells nobody when it is down. `.github/workflows/uptime.yml` does that. Twice an hour it asks `/api/health/deep`, which fails if the database is down or the match has stopped, and opens the website. GitHub emails the owner of the repository when a run fails. Put your own two addresses at the top of the file.
+
+## 6. Switch it off
+
+After January 31 nobody needs to be woken for it.
+
+1. Turn off **uptime** in the repository's **Actions** tab, or the emails start.
+2. Run `select cron.unschedule('keep-krikbuzz-awake');` in Supabase, so that the server may sleep.
