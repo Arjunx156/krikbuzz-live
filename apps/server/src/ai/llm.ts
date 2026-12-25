@@ -238,7 +238,7 @@ export class Llm {
       if (left < 200) break;
       const hasBackup = i < able.length - 1 && left >= ENOUGH_FOR_TWO_MS;
       try {
-        return await provider.call(request, hasBackup ? left * FIRST_GO : left);
+        return await provider.call(request, hasBackup ? Math.round(left * FIRST_GO) : left);
       } catch (err) {
         const { purpose } = request;
         const why = err instanceof Error ? err.message : 'unknown';

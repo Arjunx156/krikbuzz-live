@@ -186,6 +186,15 @@ describe('budgets', () => {
   it('gives a slow first provider only part of the time', async () => {
     groq.next = [{ delayMs: 2_000 }];
     expect((await make().complete(request('ask', 2_000)))!.provider).toBe('gemini');
+    expect(groq.bodies).toHaveLength(1);
+  });
+
+  it('asks the first provider however uneven the time left is', async () => {
+    const llm = make();
+    // part of these is a fraction of a millisecond, which a timer refuses
+    for (const timeoutMs of [2_501, 2_502, 2_503]) {
+      expect((await llm.complete(request('ask', timeoutMs)))!.provider).toBe('groq');
+    }
   });
 
   it('gets the calls back as the minute and the day pass', async () => {
