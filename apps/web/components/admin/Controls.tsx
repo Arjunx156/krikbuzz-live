@@ -50,26 +50,27 @@ function Panel({ session }: { session: Session }) {
   const { data: matches, failed } = useLatest(() => getMatches(), 2_000);
   const [picked, setPicked] = useState('demo');
   const [reply, setReply] = useState<{ ok: boolean; text: string } | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [ballMs, setBallMs] = useState(2500);
+  /** Where the slider is while it is being dragged. */
+  const [dragged, setDragged] = useState<number | null>(null);
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const match = matches?.find((m) => m.id === picked) ?? matches?.[0];
+  const ballMs = dragged ?? match?.ballMs ?? 2500;
 
   const send = async (action: SimulateBody, matchId = picked) => {
     setBusy(true);
     try {
       const answer = await simulate(matchId, action, session.token);
-      setPaused(answer.state.paused);
-      setBallMs(answer.state.ballMs);
       setReply({ ok: true, text: JSON.stringify(answer, null, 2) });
       if (action.action === 'start') setPicked(matchId);
+      if (action.action === 'remove') setPicked('demo');
     } catch (error) {
       const text = error instanceof ApiError ? `${error.status} ${error.message}` : 'Not sent.';
       setReply({ ok: false, text });
     }
     setBusy(false);
     setSure(false);
+    setDragged(null);
   };
 
   const batting = match?.battingTeam ?? 'HAW';
@@ -155,20 +156,27 @@ function Panel({ session }: { session: Session }) {
                 max={3000}
                 step={250}
                 value={ballMs}
-                onChange={(event) => setBallMs(event.target.valueAsNumber)}
+                onChange={(event) => setDragged(event.target.valueAsNumber)}
                 onPointerUp={() => void send({ action: 'speed', ballMs })}
                 onKeyUp={() => void send({ action: 'speed', ballMs })}
                 className="mt-1 h-11 w-full accent-accent"
               />
+              <p className="text-soft">Goes back to 2.50 s after five minutes.</p>
             </div>
-            <Choice hint="The demo match resumes by itself after 10 minutes.">
+            <Choice
+              hint={
+                match?.paused
+                  ? 'No balls are being bowled.'
+                  : 'Starts again by itself after a minute.'
+              }
+            >
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void send({ action: paused ? 'resume' : 'pause' })}
+                onClick={() => void send({ action: match?.paused ? 'resume' : 'pause' })}
                 className="button button-quiet"
               >
-                {paused ? 'Resume play' : 'Pause play'}
+                {match?.paused ? 'Resume play' : 'Pause play'}
               </button>
             </Choice>
             <Choice
@@ -187,6 +195,18 @@ function Panel({ session }: { session: Session }) {
                 {sure ? 'Yes, end it now' : 'Start a fresh match'}
               </button>
             </Choice>
+            {picked !== 'demo' && (
+              <Choice hint="Takes this match off the site, with its chat and its points.">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void send({ action: 'remove' })}
+                  className="button button-quiet"
+                >
+                  Remove {picked}
+                </button>
+              </Choice>
+            )}
             {spare && (
               <Choice hint="Runs next to the demo and shows on the home page.">
                 <button
