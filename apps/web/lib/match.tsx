@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useStore } from 'zustand';
 import type { Snapshot } from './api';
+import { keepSaved, savedMatch } from './saved';
 import { createMatchStore, type MatchState, type MatchStore } from './store';
 import { MatchSocket } from './ws';
 
@@ -35,9 +36,17 @@ export function MatchProvider(props: {
   });
 
   useEffect(() => {
-    context.socket.start();
-    return () => context.socket.stop();
-  }, [context]);
+    const { store, socket } = context;
+    // without a connection the page is an old one, and what this device saw last is newer
+    const saved = savedMatch(matchId);
+    if (saved && saved.balls.at(-1)!.seq > store.getState().lastSeq) store.getState().load(saved);
+    const stopSaving = keepSaved(matchId, store);
+    socket.start();
+    return () => {
+      socket.stop();
+      stopSaving();
+    };
+  }, [context, matchId]);
 
   return <Context value={context}>{children}</Context>;
 }

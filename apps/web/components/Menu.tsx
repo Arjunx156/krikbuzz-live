@@ -3,6 +3,7 @@
 import { ListIcon } from '@phosphor-icons/react/dist/csr/List';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useOffline } from '@/lib/offline';
 import { usePrefs, type Prefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { Panel } from './Panel';
@@ -54,6 +55,7 @@ export function Menu() {
           </li>
         ))}
       </ul>
+      <OnThisDevice />
       <div className="mt-8 flex flex-wrap items-center gap-x-6 border-t border-line pt-3">
         {session ? (
           <>
@@ -84,5 +86,31 @@ export function Menu() {
         </Link>
       </div>
     </Panel>
+  );
+}
+
+/** Says so once the page can be opened without a connection, and installs the app where it can. */
+function OnThisDevice() {
+  const { ready, install } = useOffline();
+  if (!ready) return null;
+  return (
+    <div className="mt-8 border-t border-line pt-5">
+      <p className="text-lg font-semibold">Works without a connection</p>
+      <p className="text-[0.9375rem] text-soft">
+        This page and the last score you saw are kept on this device.
+      </p>
+      {install && (
+        <button
+          type="button"
+          className="button mt-4"
+          onClick={() => {
+            void install.prompt();
+            useOffline.setState({ install: null }); // a browser lets us ask once
+          }}
+        >
+          Install app
+        </button>
+      )}
+    </div>
   );
 }
