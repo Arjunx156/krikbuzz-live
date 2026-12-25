@@ -493,6 +493,11 @@
   }
 }
 
+/* the three boxes to call: their numbers are as big as the boxes allow */
+.buckets {
+  container-type: inline-size;
+}
+
 /* The chat fills what is left between the score and the sections, so only the messages scroll. */
 .chat {
   display: flex;

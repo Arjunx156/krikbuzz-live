@@ -1,6 +1,6 @@
 'use client';
 
-import { plural, type Ball } from '@krikbuzz/shared';
+import { ballName, plural, type Ball } from '@krikbuzz/shared';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { useMemo, useState } from 'react';
 import { dismissal, groupOvers, outcome, whoToWhom, type FeedOver } from '@/lib/feed';
@@ -104,7 +104,7 @@ function BallRow({ ball }: { ball: Ball }) {
       <BallTile ball={ball} className="size-11 text-xl" />
       <div className="min-w-0 self-center">
         <p>
-          <span className="mr-2 text-soft">{ball.display}</span>
+          <span className="mr-2 text-soft">{ballName(ball)}</span>
           {whoToWhom(ball)}, <b className="font-semibold">{outcome(ball)}</b>
         </p>
         <Commentary ball={ball} className="text-soft" />
@@ -136,7 +136,7 @@ const BIG = { four: 'Four', six: 'Six', wicket: 'Out' };
 
 /** A four, a six or a wicket gets a colour of its own, and a map of where the ball went. */
 function Moment({ ball, kind }: { ball: Ball; kind: 'four' | 'six' | 'wicket' }) {
-  const { wicket, batter, display, shot, runsBat } = ball;
+  const { wicket, batter, shot, runsBat } = ball;
   return (
     <li className="arrive moment flex items-center gap-4 p-4" data-kind={kind}>
       <div className="min-w-0 flex-1">
@@ -145,7 +145,7 @@ function Moment({ ball, kind }: { ball: Ball; kind: 'four' | 'six' | 'wicket' })
           {ball.extra && <span className="sr-only">, off a no-ball</span>}
         </p>
         <p className="mt-2.5">
-          <span className="mr-2">{display}</span>
+          <span className="mr-2">{ballName(ball)}</span>
           <b>{wicket ? dismissal(ball) : batter}</b>
         </p>
         <Commentary ball={ball} className="" />

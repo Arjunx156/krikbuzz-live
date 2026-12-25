@@ -15,6 +15,7 @@ export function Leaderboard() {
   const rows = useMatch((state) => state.leaderboard);
   const setRows = useMatch((state) => state.setLeaderboard);
   const me = useSession((state) => state.session?.user.id);
+  const live = useMatch((state) => state.connection.phase === 'live');
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
@@ -26,7 +27,10 @@ export function Leaderboard() {
       () => setFailed(true),
     );
   }, [matchId, setRows]);
-  useEffect(load, [load]);
+  // again after a dropped connection, because overs may have been scored in the meantime
+  useEffect(() => {
+    if (live) load();
+  }, [live, load]);
 
   const mine = rows?.find((row) => row.userId === me);
   return (
