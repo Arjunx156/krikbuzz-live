@@ -63,6 +63,21 @@ sequenceDiagram
 
 The ball is stored before it is sent. That costs a few milliseconds and means no fan ever sees a ball that disappears on reload. If the insert fails it is retried once, then again on the next beat, always with the same ball.
 
+### Where the time goes
+
+Measured on the live site on Dec 25, with 100 fans connected.
+
+| Step                                                       | Half of the balls | 95% of the balls |
+| ---------------------------------------------------------- | ----------------- | ---------------- |
+| Work the ball out, store it, and hand it to every socket   | 7 ms              | 20 ms            |
+| Of that, storing it, from Render to Supabase in one region | 4 ms              | 12 ms            |
+| Of that, handing the same string to 100 sockets            | 2 ms              | 6 ms             |
+| From Singapore to a laptop in India                        | 71 ms             | 80 ms            |
+| From Singapore to GitHub's network                         | 124 ms            | 130 ms           |
+| From the phone's socket to its screen                      | 1 ms              | 2 ms             |
+
+Nearly all of it is distance. Singapore is the nearest place to India where Render has servers, and the database sits next to it, because every ball goes there first.
+
 ## Opening the page
 
 The page asks for everything once: `GET /api/matches/:id/snapshot` has the match, the squads, every ball so far and the highlights. The website fetches it while it builds the HTML, so the first thing a fan sees already has the score, even before any script has run. The socket then opens with the last ball of the snapshot as its `since`, so a ball bowled in between is not lost.
