@@ -40,6 +40,12 @@ export class RingBuffer {
     return this.entries.map((entry) => entry.ball);
   }
 
+  /** Up to `count` balls, ending with `seq`. */
+  upTo(seq: number, count: number): Entry[] {
+    const end = Math.max(0, seq + 1 - (this.entries[0]?.seq ?? seq + 1));
+    return this.entries.slice(Math.max(0, end - count), end);
+  }
+
   /** Up to `limit` balls after `since`, or null if some of them are too old to be here. */
   since(since: number, limit: number): Entry[] | null {
     const oldest = this.entries[0];

@@ -23,6 +23,8 @@ const HEARTBEAT_MS = 25_000;
 const MAX_MISSED_PINGS = 2;
 const STATUS_MS = 5_000;
 const GOODBYE_MS = 1_000;
+/** A line of commentary is written up to about ten seconds after its ball: four balls, and some. */
+const LINES_TO_REPEAT = 6;
 
 /** The reads the hub needs. Tests pass a slow fake to force the replay race. */
 export type HistoryStore = Pick<Store, 'ballsSince' | 'oldestSeq' | 'firstSeqOfInstance'>;
@@ -70,6 +72,12 @@ export class Hub {
   openRoom(matchId: string, instance: number, lastSeq: number, recent: Ball[]): void {
     const ring = new RingBuffer(this.ringSize, recent.map(toEntry));
     this.rooms.set(matchId, { ring, clients: new Set(), lastSeq, instance });
+  }
+
+  /** The match has been taken away, so there is nothing to come back to. */
+  closeRoom(matchId: string): void {
+    for (const { ws } of this.room(matchId).clients) closeWith(ws, CLOSE.unknownMatch);
+    this.rooms.delete(matchId);
   }
 
   // --- sending ---------------------------------------------------------------------------
@@ -145,6 +153,8 @@ export class Hub {
       protocol: 1,
     });
 
+    if (since !== null) this.repeatLines(client, room);
+
     // 2. read what was missed and send it in order; a short page means that was all of it
     await this.skipDeletedBalls(client, matchId, room);
     let replayed = 0;
@@ -172,6 +182,17 @@ export class Hub {
     if (replayed > 0) {
       this.metrics.replaysServed += 1;
       this.metrics.replayBallsServed += replayed;
+    }
+  }
+
+  /**
+   * Commentary follows its ball a few seconds later. A fan who dropped in between has the ball, so
+   * the replay will not send it again, and its line would be lost to them for good.
+   */
+  private repeatLines({ ws, lastSentSeq }: Client, room: Room): void {
+    for (const { seq, ball } of room.ring.upTo(lastSentSeq, LINES_TO_REPEAT)) {
+      const { commentary: text, commentarySource: source } = ball;
+      if (text && source) sendEvent(ws, { type: 'commentary', ballSeq: seq, text, source });
     }
   }
 

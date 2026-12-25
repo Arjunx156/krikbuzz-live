@@ -123,6 +123,29 @@ describe('joining while balls are being bowled', () => {
   });
 });
 
+describe('commentary, which follows its ball a few seconds later', () => {
+  const linesOf = (fan: Listener) => fan.messages.filter((m) => m.type === 'commentary');
+  const returned = (fan: Listener) => fan.messages.some((m) => m.type === 'replay_done');
+
+  it('reaches a fan who dropped after the ball and before its line', async () => {
+    hub.addCommentary('demo', 29, 'Tidy.', 'template');
+    const fan = connect('matchId=demo&since=30');
+    await fan.until(() => returned(fan));
+    expect(fan.balls).toHaveLength(0);
+    expect(linesOf(fan)).toEqual([
+      { type: 'commentary', ballSeq: 29, text: 'Tidy.', source: 'template' },
+    ]);
+  });
+
+  it('comes inside the ball when the ball is replayed as well', async () => {
+    hub.addCommentary('demo', 30, 'Cracked away.', 'llm');
+    const fan = connect('matchId=demo&since=29');
+    await fan.until(() => returned(fan));
+    expect(fan.balls.map((ball) => ball.commentary)).toEqual(['Cracked away.']);
+    expect(linesOf(fan)).toEqual([]);
+  });
+});
+
 describe('replay sources', () => {
   it('serves a short gap from memory without touching the database', async () => {
     const fan = connect('matchId=demo&since=26');
