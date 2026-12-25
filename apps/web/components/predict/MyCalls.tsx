@@ -21,24 +21,26 @@ export function MyCalls() {
   const calls = mine.filter((p) => p.instance === last?.instance).slice(0, SHOWN);
   if (!last || calls.length === 0) return null;
   return (
-    <div className="mt-6">
-      <h3 className="font-bold">Your calls this match</h3>
-      <ul className="mt-2 grid gap-1 tabular-nums">
+    <section aria-labelledby="calls-title" className="xl:col-span-2">
+      <h3 id="calls-title" className="title text-xl">
+        Your calls this match
+      </h3>
+      <ul className="mt-3 grid grid-cols-3 gap-2 xl:grid-cols-6">
         {calls.map((call) => (
-          <li key={call.id} className="flex items-baseline justify-between gap-4">
-            <span>
+          <li key={call.id} className="rounded-lg bg-tint px-3 py-2.5">
+            <p className="text-sm text-soft">
               Over {call.over + 1}
-              {call.innings === 2 && <span className="text-soft">, 2nd innings</span>}
-            </span>
-            <span className="ml-auto text-soft">{call.bucket}</span>
-            <span
-              className={`w-20 text-right font-bold ${call.points ? 'text-good' : 'text-soft'}`}
-            >
-              {pointsText(call, last)}
-            </span>
+              {call.innings === 2 && <span className="sr-only"> of the 2nd innings</span>}
+            </p>
+            <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2">
+              <span className="num text-2xl">{call.bucket}</span>
+              <span className={call.points ? 'font-bold' : 'text-sm text-soft'}>
+                {pointsText(call, last)}
+              </span>
+            </p>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

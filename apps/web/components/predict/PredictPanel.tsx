@@ -17,7 +17,6 @@ import { currentOver } from '@/lib/feed';
 import { useMatch, useMatchId } from '@/lib/match';
 import { whoIsPlaying } from '@/lib/play';
 import { useSession } from '@/lib/session';
-import { MyCalls } from './MyCalls';
 
 const HINTS: Record<Bucket, string> = {
   '0-5': 'quiet over',
@@ -80,73 +79,70 @@ export function PredictPanel() {
 
   return (
     <section aria-labelledby="predict-title">
-      <div className="on-grass shade px-(--gutter) pt-6 pb-5 max-lg:-mx-(--gutter) lg:rounded-lg lg:p-6">
-        <h2 id="predict-title" className="painted text-[3.75rem] first-letter:uppercase">
-          {name}
-        </h2>
-        <p className="mt-4 title text-xl">How many runs will it go for?</p>
-        <Countdown last={last} name={name} />
-        <div
-          className="buckets mt-5 grid grid-cols-3 gap-2"
-          role="group"
-          aria-label={`Runs in ${name}`}
-        >
-          {BUCKETS.map((bucket) => {
-            const chosen = (called?.bucket ?? choice) === bucket;
-            return (
-              <button
-                key={bucket}
-                type="button"
-                aria-pressed={chosen}
-                disabled={called !== undefined || sending || offline}
-                onClick={() => setPicked({ bucket, over: open })}
-                className="press grid min-h-28 content-between justify-items-start rounded-lg bg-white p-3 text-left text-[#13200e] aria-pressed:bg-six disabled:not-aria-pressed:opacity-60"
-              >
-                <span className="num text-[min(2.75rem,13cqw)] whitespace-nowrap">{bucket}</span>
-                <span className="text-sm">{HINTS[bucket]}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-3 grid min-h-12 content-center" role="status">
-          {choice && !called && (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="button flex-1"
-                disabled={sending}
-                onClick={() => void confirm()}
-              >
-                Confirm {choice}
-              </button>
-              <button type="button" className="button button-quiet" onClick={() => setPicked(null)}>
-                Cancel
-              </button>
-            </div>
-          )}
-          {called && (
-            <p>
-              <b>Your call is in: {called.bucket}.</b> 10 points if you are right, 3 if you are one
-              box out.
-            </p>
-          )}
-          {!choice && !called && !problem && !tooLate && (
-            <p>
-              {offline
-                ? 'Calls need a connection.'
-                : '10 points for the right box, 3 for the one next to it.'}
-            </p>
-          )}
-          {tooLate && (
-            <p className="font-semibold">
-              Too late, over {picked.over.over + 1} has started. You can still call {name}.
-            </p>
-          )}
-          {problem && <p className="font-semibold">{problem}</p>}
-        </div>
+      <h2 id="predict-title" className="painted text-[3.75rem] first-letter:uppercase lg:text-7xl">
+        {name}
+      </h2>
+      <p className="mt-4 title text-xl">How many runs will it go for?</p>
+      <Countdown last={last} name={name} />
+      <div
+        className="buckets mt-5 grid grid-cols-3 gap-2"
+        role="group"
+        aria-label={`Runs in ${name}`}
+      >
+        {BUCKETS.map((bucket) => {
+          const chosen = (called?.bucket ?? choice) === bucket;
+          return (
+            <button
+              key={bucket}
+              type="button"
+              aria-pressed={chosen}
+              disabled={called !== undefined || sending || offline}
+              onClick={() => setPicked({ bucket, over: open })}
+              className="press grid min-h-28 content-between justify-items-start rounded-lg bg-white p-3 text-left text-[#13200e] aria-pressed:bg-six disabled:not-aria-pressed:opacity-60"
+            >
+              <span className="num text-[min(2.75rem,13cqw)] whitespace-nowrap">{bucket}</span>
+              <span className="text-sm">{HINTS[bucket]}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 grid min-h-12 content-center text-balance" role="status">
+        {choice && !called && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="button flex-1"
+              disabled={sending}
+              onClick={() => void confirm()}
+            >
+              Confirm {choice}
+            </button>
+            <button type="button" className="button button-quiet" onClick={() => setPicked(null)}>
+              Cancel
+            </button>
+          </div>
+        )}
+        {called && (
+          <p>
+            <b>Your call is in: {called.bucket}.</b> 10 points if you are right, 3 if you are one
+            box out.
+          </p>
+        )}
+        {!choice && !called && !problem && !tooLate && (
+          <p>
+            {offline
+              ? 'Calls need a connection.'
+              : '10 points for the right box, 3 for the one next to it.'}
+          </p>
+        )}
+        {tooLate && (
+          <p className="font-semibold">
+            Too late, over {picked.over.over + 1} has started. You can still call {name}.
+          </p>
+        )}
+        {problem && <p className="font-semibold">{problem}</p>}
       </div>
       <InPlay />
-      <MyCalls />
     </section>
   );
 }
@@ -188,4 +184,4 @@ function InPlay() {
   );
 }
 
-const Skeleton = () => <div aria-hidden className="wait h-96 rounded-lg bg-tint" />;
+const Skeleton = () => <div aria-hidden className="wait h-80 rounded-lg bg-tint" />;

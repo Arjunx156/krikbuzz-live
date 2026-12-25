@@ -35,11 +35,11 @@ export function Leaderboard() {
 
   const mine = rows?.find((row) => row.userId === me);
   return (
-    <section aria-labelledby="board-title">
-      <h2 id="board-title" className="title text-[1.75rem] lg:text-4xl">
+    <section aria-labelledby="board-title" className="flex h-full flex-col">
+      <h2 id="board-title" className="title text-2xl">
         Leaderboard
       </h2>
-      <div className="mt-4 border-t border-line pt-2">
+      <div tabIndex={0} className="mt-2 min-h-0 flex-1 xl:overflow-y-auto">
         {!rows && offline && <p className="py-3">The leaderboard needs a connection.</p>}
         {!rows && !offline && !failed && <Skeleton />}
         {!rows && !offline && failed && (
@@ -50,15 +50,20 @@ export function Leaderboard() {
             </button>
           </div>
         )}
-        {rows?.length === 0 && (
-          <p className="py-3 text-soft">No points yet. Calls are scored at the end of each over.</p>
-        )}
         <ol>
           {rows?.slice(0, SHOWN).map((row) => (
             <Row key={row.userId} row={row} mine={row === mine} />
           ))}
           {mine && mine.rank > SHOWN && <Row row={mine} mine />}
         </ol>
+        {rows?.length === 0 && (
+          <p className="py-3 text-pretty text-soft">
+            Nobody has points yet. Calls are scored at the end of each over.
+          </p>
+        )}
+        {rows && rows.length > 0 && !mine && (
+          <p className="py-3 text-soft">Call an over to get on here.</p>
+        )}
       </div>
     </section>
   );
@@ -67,13 +72,21 @@ export function Leaderboard() {
 function Row({ row, mine }: { row: LeaderboardRow; mine: boolean }) {
   return (
     <li className={`flex min-h-14 items-center gap-3 ${mine ? 'font-bold' : ''}`}>
-      <span className={`num w-7 text-3xl ${row.rank <= 3 ? '' : 'text-soft'}`}>{row.rank}</span>
+      <span className={`num w-6 text-3xl ${row.rank <= 3 ? '' : 'text-soft'}`}>{row.rank}</span>
       <Avatar id={row.userId} name={row.name} />
-      <span className="min-w-0 flex-1 truncate">
-        {row.name}
-        {mine && <span className="font-normal text-soft"> (you)</span>}
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate">
+          {row.name}
+          {mine && <span className="font-normal text-soft"> (you)</span>}
+        </span>
+        <span className="block text-sm font-normal text-soft">
+          {row.exact} right of {row.predictions}
+        </span>
       </span>
-      <span className="num text-3xl">{row.points}</span>
+      <span className="num text-3xl">
+        {row.points}
+        <span className="sr-only"> points</span>
+      </span>
     </li>
   );
 }
