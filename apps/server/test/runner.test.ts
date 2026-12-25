@@ -3,6 +3,7 @@ import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Store } from '../src/db/queries';
 import { newMatch, replay } from '../src/sim/engine';
+import { headerFor } from '../src/sim/runner';
 import { createTestDb, range, startTestServer, until, type TestServer } from './helpers';
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
@@ -153,6 +154,21 @@ describe('simulator', () => {
       seq: stoppedAt + 1,
       display: expect.stringMatching(/^0\.[01]$/),
     });
+  });
+
+  it('goes on after a ball from a server that has other squads', async () => {
+    const server = await start({ SIM_BALL_MS: '20' });
+    const startedAt = lastSeq(server);
+    await until(() => lastSeq(server) >= startedAt + 3);
+    await server.sims.stopAll();
+    // a deploy that changes the squads runs next to this server for a minute, and bowls
+    const { seq, ...ball } = server.sims.get('demo').lastBall!;
+    const theirs = { ...ball, batter: 'Someone Else' };
+    await server.store.insertBall(theirs, seq, headerFor(ball.instance, 'live'));
+
+    server.sims.startAll();
+    await until(() => lastSeq(server) >= seq + 4);
+    expect(server.sims.summaries()[0]!.instance).toBe(ball.instance + 1);
   });
 
   it('deletes old instances but keeps counting seq from where it was', async () => {

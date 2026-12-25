@@ -80,24 +80,31 @@ export class Simulator {
 
   /** Rebuilds the match from stored balls, so a restart carries on from the same score. */
   async load(rowInstance: number, rowLastSeq: number): Promise<void> {
-    const { store, hub, ringSize, seed, log } = this.deps;
+    const { store, hub, ringSize, seed } = this.deps;
     const recent = await store.recentBalls(this.matchId, ringSize);
     const last = recent.at(-1);
     const instance = last?.instance ?? rowInstance;
     const played = recent.filter((b) => b.instance === instance);
-    try {
-      this.state = played.reduce(replay, newMatch(this.matchId, instance));
-    } catch (err) {
-      // the squads or rules changed in this deploy, so that match cannot be continued
-      log.warn({ err, matchId: this.matchId }, 'sim_match_abandoned');
-      this.state = newMatch(this.matchId, instance);
-      this.restartRequested = true;
-    }
+    this.state = this.replayAll(newMatch(this.matchId, instance), played);
     this.lastSeq = last?.seq ?? rowLastSeq;
     this.lastBall = last;
     // seeded by match, and by progress so a resumed match does not repeat its opening overs
     this.rng = createRng(seed + instance + played.length * 7919);
     hub.openRoom(this.matchId, instance, this.lastSeq, recent);
+  }
+
+  /**
+   * The match after these balls. If the squads or the rules have changed since they were bowled, as
+   * a deploy can do, that match cannot be continued and the next beat starts a new one.
+   */
+  private replayAll(from: EngineState, balls: Ball[]): EngineState {
+    try {
+      return balls.reduce(replay, from);
+    } catch (err) {
+      this.deps.log.warn({ err, matchId: this.matchId }, 'sim_match_abandoned');
+      this.restartRequested = true;
+      return newMatch(this.matchId, from.instance);
+    }
   }
 
   // --- the clock -------------------------------------------------------------------------
@@ -208,9 +215,12 @@ export class Simulator {
     metrics.writeConflicts += 1;
     const stored = await store.ballsSince(this.matchId, this.lastSeq, CATCH_UP_LIMIT);
     for (const ball of stored) {
-      const from =
-        ball.instance === this.state.instance ? this.state : newMatch(this.matchId, ball.instance);
-      const state = replay(from, ball);
+      let from = this.state;
+      if (ball.instance !== from.instance) {
+        from = newMatch(this.matchId, ball.instance);
+        this.restartRequested = false;
+      }
+      const state = this.replayAll(from, [ball]);
       hub.publish(ball);
       this.advance(ball, state);
     }
