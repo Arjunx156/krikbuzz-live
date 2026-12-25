@@ -10,7 +10,7 @@ const schema = z.object({
   // only for more than one server, which then share each match
   REDIS_URL: z.string().startsWith('redis').optional(),
   CORS_ORIGINS: z.string().default('http://localhost:3000').transform(list),
-  AUTH_ATTEMPTS_PER_MIN: z.coerce.number().int().min(1).default(10),
+  AUTH_ATTEMPTS_PER_MIN: z.coerce.number().int().min(1).default(30),
   // the contest requires a ball at least every 3 seconds
   SIM_BALL_MS: z.coerce.number().int().min(20).max(3000).default(2500),
   SIM_SEED: z.coerce.number().int().default(20261221),
