@@ -84,6 +84,17 @@ describe('match store', () => {
     expect(store.getState().mine.map((p) => p.points)).toEqual([3, null]);
   });
 
+  it('lets go of what a fan picked when a new innings starts', () => {
+    const store = createMatchStore(null);
+    const { addBalls, setFocus } = store.getState();
+    addBalls(innings([runs(4)]));
+    setFocus({ over: 0 });
+    addBalls(innings([runs(4), runs(1)]));
+    expect(store.getState().focus).toEqual({ over: 0 });
+    addBalls(innings([dot], { firstSeq: 3, number: 2, target: 6 }));
+    expect(store.getState().focus).toBeNull();
+  });
+
   it('keeps chat in order and each message once', () => {
     const store = createMatchStore(null);
     const message = (id: number) => ({ id, userId: 'u', name: 'Asha', text: 'Hi', createdAt: '' });

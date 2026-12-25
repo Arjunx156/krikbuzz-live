@@ -1,12 +1,16 @@
 import {
   describeResult,
+  formatOvers,
   howOut,
   inningsIsOver,
   plural,
+  projectedScore,
   TEAM_NAMES,
   totalRuns,
   type Ball,
+  type MatchSummary,
   type Score,
+  type Scorecard,
 } from '@krikbuzz/shared';
 import type { Scoreline } from './store';
 
@@ -122,8 +126,37 @@ export function chase({ target, runs, ballsLeft }: Score) {
   return target === null ? null : { runs: Math.max(0, target - runs), balls: ballsLeft };
 }
 
+/** One of the two teams. `total` is null until it has come in to bat. */
+export interface Side {
+  team: string;
+  total: { runs: number; wickets: number; overs: string } | null;
+  batting: boolean;
+}
+
+/** Both teams in the order they bat, from the cards, or from a summary while there are none. */
+export function sidesOf(cards: Scorecard[], summary: MatchSummary | null): Side[] {
+  const now = cards.at(-1);
+  if (now) {
+    const sides = cards.map(({ battingTeam: team, runs, wickets, legalBalls }, i) => ({
+      team,
+      total: { runs, wickets, overs: formatOvers(legalBalls) },
+      batting: i === cards.length - 1,
+    }));
+    return cards.length > 1 ? sides : [...sides, yetToBat(now.bowlingTeam)];
+  }
+  if (!summary) return [];
+  const { battingTeam, teams, score, firstInnings } = summary;
+  const other = teams.a === battingTeam ? teams.b : teams.a;
+  const batting = { team: battingTeam, total: score, batting: true };
+  return firstInnings
+    ? [{ team: other, total: firstInnings, batting: false }, batting]
+    : [batting, yetToBat(other)];
+}
+
+const yetToBat = (team: string): Side => ({ team, total: null, batting: false });
+
 /** The one thing the score means right now, in a sentence. */
-export function situation({ score, batting, bowling, innings }: Scoreline): string {
+export function situation({ score, batting, bowling, innings }: Scoreline, card?: Scorecard) {
   if (inningsIsOver(score)) {
     return innings === 1
       ? `${TEAM_NAMES[bowling] ?? bowling} need ${score.runs + 1} to win`
@@ -131,5 +164,48 @@ export function situation({ score, batting, bowling, innings }: Scoreline): stri
   }
   const need = chase(score);
   if (need) return `Need ${plural(need.runs, 'run')} from ${plural(need.balls, 'ball')}`;
-  return 'Batting first';
+  // with nothing to chase yet, it is about the two at the wicket
+  const stand = card?.partnerships.at(-1);
+  if (!stand?.open) return 'Batting first';
+  const [one, other] = stand.batters.map(surname);
+  return `${one} and ${other}: ${stand.runs} from ${stand.balls}`;
+}
+
+/** The same in the few words that fit next to the small score on a phone. */
+export function briefly(score: Score): string {
+  const need = inningsIsOver(score) ? null : chase(score);
+  return need ? `Need ${need.runs} from ${need.balls}` : `${score.runRate.toFixed(2)} an over`;
+}
+
+/** One six would project a score of 720, so wait two overs before guessing. */
+const ENOUGH_TO_PROJECT = 12;
+
+/** How fast the runs are coming, and what that leads to. Null before the first ball. */
+export function pace(score: Score): string | null {
+  const { runs, legalBalls, runRate, target, requiredRate } = score;
+  if (legalBalls === 0) return null;
+  const rate = `${runRate.toFixed(2)} an over`;
+  if (target !== null) {
+    return inningsIsOver(score) || requiredRate === null
+      ? `Chased ${target} at ${rate}`
+      : `Chasing ${target} at ${rate}, needing ${requiredRate.toFixed(2)}`;
+  }
+  if (inningsIsOver(score) || legalBalls < ENOUGH_TO_PROJECT) return rate;
+  return `${rate}, on course for ${projectedScore(runs, legalBalls)}`;
+}
+
+/** What a ball was worth talking about, if it was: a wicket, a fifty, a hundred or a six. */
+export function moment(ball: Ball, card: Scorecard): string | null {
+  const { wicket, runsBat } = ball;
+  const of = (name: string) => card.batting.find((line) => line.name === name);
+  if (wicket) return `${surname(wicket.playerOut)} is out for ${of(wicket.playerOut)?.runs ?? 0}`;
+  const { runs = 0, balls = 0 } = of(ball.batter) ?? {};
+  const name = surname(ball.batter);
+  for (const [mark, word] of [
+    [100, 'A hundred'],
+    [50, 'Fifty'],
+  ] as const) {
+    if (runs >= mark && runs - runsBat < mark) return `${word} for ${name}, from ${balls} balls`;
+  }
+  return runsBat === 6 ? `Six from ${name}, ${runs} off ${balls}` : null;
 }

@@ -30,13 +30,15 @@ describe('the shots of an innings', () => {
   const six = hit(6, { angleDeg: 330, distance: 1 });
 
   it('leaves out balls that were not hit anywhere', () => {
-    expect(shotsOf(innings([dot, single, dot, six])).map((line) => line.runs)).toEqual([1, 6]);
+    expect(shotsOf(innings([dot, single, dot, six])).map((line) => line.ball.runsBat)).toEqual([
+      1, 6,
+    ]);
   });
 
   it('starts again with a new innings', () => {
     const first = innings([single, single]);
     const second = innings([six], { firstSeq: 3, number: 2, target: 3 });
-    expect(shotsOf([...first, ...second]).map((line) => line.seq)).toEqual([3]);
+    expect(shotsOf([...first, ...second]).map((line) => line.ball.seq)).toEqual([3]);
   });
 
   it('is empty before the first ball', () => {

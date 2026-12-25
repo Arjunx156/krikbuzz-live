@@ -14,6 +14,7 @@ import {
 } from '@krikbuzz/shared';
 import { createStore } from 'zustand/vanilla';
 import type { Snapshot } from './api';
+import type { Focus } from './focus';
 
 /** Two matches' worth. Older balls drop off so a tab left open all day stays small. */
 const MAX_BALLS = 600;
@@ -38,6 +39,8 @@ export interface Connection {
 export interface MatchState {
   /** From the server's first render, so there is a real score before the socket opens. */
   summary: MatchSummary | null;
+  /** Every side in batting order, by team code. */
+  squads: Record<string, string[]>;
   /** Oldest first. May include the end of the previous match. */
   balls: Ball[];
   /** One card per innings of the current match, built from the balls. */
@@ -56,6 +59,8 @@ export interface MatchState {
   chat: ChatMessage[] | null;
   /** Three highlights for each finished innings, by inningsKey. */
   highlights: Record<string, string[]>;
+  /** The over or the player somebody has picked. A new innings lets go of it. */
+  focus: Focus | null;
   addBalls: (incoming: Ball[], options?: { live?: boolean }) => void;
   /** Puts a whole match in place of whatever was here. */
   load: (snapshot: Snapshot) => void;
@@ -68,16 +73,18 @@ export interface MatchState {
   settleOver: (over: OverId, runs: number) => void;
   addChat: (messages: ChatMessage[]) => void;
   addHighlights: (key: string, lines: string[]) => void;
+  setFocus: (focus: Focus | null) => void;
   setConnection: (change: Partial<Connection>) => void;
 }
 
 export type MatchStore = ReturnType<typeof createMatchStore>;
 
 /** The part of the state that comes out of a snapshot. */
-function matchFrom({ match, balls, highlights }: Snapshot) {
+function matchFrom({ match, squads = {}, balls, highlights }: Snapshot) {
   const last = balls.at(-1);
   return {
     summary: match,
+    squads,
     balls,
     cards: balls.reduce<Scorecard[]>(addToCards, []),
     lastSeq: last?.seq ?? 0,
@@ -90,6 +97,7 @@ function matchFrom({ match, balls, highlights }: Snapshot) {
 }
 const NOTHING_YET = {
   summary: null,
+  squads: {},
   balls: [],
   cards: [],
   lastSeq: 0,
@@ -113,6 +121,7 @@ export function createMatchStore(first: Snapshot | null) {
     leaderboard: null,
     mine: [],
     chat: null,
+    focus: null,
 
     /** Anything already seen is skipped, so a ball can never count twice. */
     addBalls: (incoming, { live = false } = {}) =>
@@ -120,12 +129,15 @@ export function createMatchStore(first: Snapshot | null) {
         const fresh = incoming.filter((ball) => ball.seq > state.lastSeq);
         const last = fresh.at(-1);
         if (!last) return state;
+        const before = state.balls.at(-1);
+        const sameInnings = before?.innings === last.innings && before.instance === last.instance;
         return {
           balls: [...state.balls, ...fresh].slice(-MAX_BALLS),
           cards: fresh.reduce(addToCards, structuredClone(state.cards)),
           lastSeq: last.seq,
           lastBallAt: last.sentAt,
           animate: live,
+          focus: sameInnings ? state.focus : null,
         };
       }),
 
@@ -161,6 +173,7 @@ export function createMatchStore(first: Snapshot | null) {
       }),
     addHighlights: (key, lines) =>
       set(({ highlights }) => ({ highlights: { ...highlights, [key]: lines } })),
+    setFocus: (focus) => set({ focus }),
     setConnection: (change) =>
       set(({ connection }) => ({ connection: { ...connection, ...change } })),
   }));
@@ -174,7 +187,10 @@ export interface Scoreline {
 }
 
 /** What the scoreboard shows: the newest ball, or the server's summary until one arrives. */
-export function scorelineOf({ balls, summary }: MatchState): Scoreline | null {
+export function scorelineOf({
+  balls,
+  summary,
+}: Pick<MatchState, 'balls' | 'summary'>): Scoreline | null {
   const last = balls.at(-1);
   if (last) {
     const { score, innings, battingTeam: batting, bowlingTeam: bowling } = last;

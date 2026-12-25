@@ -17,6 +17,8 @@ const HIDDEN_FOR_MS = 5 * 60_000;
 /** Long enough to read "Catching up". The balls themselves are already on screen. */
 const SHOW_CATCH_UP_MS = 1_500;
 const LATENCY_SAMPLES = 20;
+/** A page that opens is a ball or two behind its own HTML. Nobody missed those. */
+const NOT_MISSED = 3;
 
 /**
  * Keeps one match on screen up to date: load its history, open the socket, and come back with the
@@ -41,7 +43,7 @@ export class MatchSocket {
   constructor(
     private readonly matchId: string,
     private readonly store: MatchStore,
-    /** False on the list of matches, which nobody would call watching. */
+    /** False on the home page, which nobody would call watching. */
     private readonly watching = true,
   ) {}
 
@@ -130,7 +132,7 @@ export class MatchSocket {
 
   private receive(message: ServerMessage): void {
     const state = this.store.getState();
-    const { addBalls, startOver, setViewers, lastSeq } = state;
+    const { addBalls, startOver, setViewers, lastSeq, connection } = state;
     switch (message.type) {
       case 'hello': {
         this.replay = [];
@@ -140,7 +142,10 @@ export class MatchSocket {
           startOver();
           return void this.open();
         }
-        if (missed > 0) this.setConnection({ phase: 'catching-up', missed });
+        const opening = connection.phase === 'connecting';
+        if (missed > (opening ? NOT_MISSED : 0)) {
+          this.setConnection({ phase: 'catching-up', missed });
+        }
         return;
       }
       case 'ball':

@@ -27,12 +27,14 @@ const Context = createContext<MatchContext | null>(null);
 export function MatchProvider(props: {
   matchId: string;
   snapshot: Snapshot | null;
+  /** False for a page that shows the score, but is not where people watch the match. */
+  watching?: boolean;
   children: ReactNode;
 }) {
-  const { matchId, snapshot, children } = props;
+  const { matchId, snapshot, watching, children } = props;
   const [context] = useState<MatchContext>(() => {
     const store = createMatchStore(snapshot);
-    return { matchId, store, socket: new MatchSocket(matchId, store) };
+    return { matchId, store, socket: new MatchSocket(matchId, store, watching) };
   });
 
   useEffect(() => {
@@ -67,15 +69,15 @@ export function useMatch<T>(pick: (state: MatchState) => T): T {
 /** Reconnects now instead of waiting for the next attempt. */
 export const useRetry = () => useMatchContext().socket.wake;
 
-/** Runs for each ball the instant it arrives live. Replayed balls are skipped. */
-export function useOnBall(listener: (ball: Ball) => void): void {
+/** Runs for each ball the instant it arrives live, once it is on the card. Replays are skipped. */
+export function useOnBall(listener: (ball: Ball, state: MatchState) => void): void {
   const { store } = useMatchContext();
   const onBall = useEffectEvent(listener);
   useEffect(
     () =>
       store.subscribe((now, before) => {
         const ball = now.balls.at(-1);
-        if (ball && now.animate && now.lastSeq > before.lastSeq) onBall(ball);
+        if (ball && now.animate && now.lastSeq > before.lastSeq) onBall(ball, now);
       }),
     [store],
   );

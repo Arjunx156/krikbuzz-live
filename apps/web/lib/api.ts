@@ -81,6 +81,8 @@ const matchPath = (matchId: string, what: string) => `/api/matches/${matchId}/${
 /** Everything a page needs to draw a match. */
 export interface Snapshot {
   match: MatchSummary;
+  /** Every side in batting order. Not there in a match that this device saved long ago. */
+  squads?: Record<string, string[]>;
   /** Every ball of this match, and the last few of the one before. */
   balls: Ball[];
   /** Three lines about each innings that has already finished. */

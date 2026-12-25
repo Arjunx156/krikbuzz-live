@@ -7,6 +7,7 @@ import { innings, runs } from './balls';
 const balls = innings(Array.from({ length: 14 }, () => runs(1)));
 const snapshot = {
   match: { id: 'demo' } as MatchSummary,
+  squads: { HAW: ['Asha', 'Bela'] },
   balls: balls.slice(0, 4),
   highlights: [{ instance: 1, innings: 1 as const, highlights: ['One line'] }],
 };

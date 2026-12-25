@@ -7,11 +7,11 @@ const CREASE = (8.84 / 66) * ROPE;
 /** A six keeps going past the rope. */
 const OVER_THE_ROPE = 1.07;
 
+/** A ball that was hit, and where it ended up. */
 export interface Line {
-  seq: number;
+  ball: Ball;
   x: number;
   y: number;
-  runs: number;
 }
 
 /** Where a shot ended up, as seen from above with the bowler at the top. */
@@ -27,11 +27,11 @@ export function landing({ angleDeg, distance }: Shot, runs: number): { x: number
 
 export const FROM = { x: 0, y: CREASE };
 
-/** Every scoring shot of the innings being played, oldest first. */
+/** Every shot of the innings being played, oldest first. A catch counts: it was hit somewhere. */
 export function shotsOf(balls: Ball[]): Line[] {
   const last = balls.at(-1);
   if (!last) return [];
   return balls
     .filter((b) => b.shot && b.innings === last.innings && b.instance === last.instance)
-    .map((b) => ({ seq: b.seq, runs: b.runsBat, ...landing(b.shot!, b.runsBat) }));
+    .map((ball) => ({ ball, ...landing(ball.shot!, ball.runsBat) }));
 }

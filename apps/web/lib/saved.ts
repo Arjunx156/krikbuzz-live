@@ -6,13 +6,13 @@ import type { MatchState, MatchStore } from './store';
 
 const keyOf = (matchId: string) => `kbz_match_${matchId}`;
 
-function snapshotOf({ summary, balls, highlights }: MatchState): Snapshot | null {
+function snapshotOf({ summary, squads, balls, highlights }: MatchState): Snapshot | null {
   if (!summary || balls.length === 0) return null;
   const done = Object.entries(highlights).map(([key, lines]) => {
     const [instance, innings] = key.split('-').map(Number);
     return { instance: instance!, innings: innings as 1 | 2, highlights: lines };
   });
-  return { match: summary, balls, highlights: done };
+  return { match: summary, squads, balls, highlights: done };
 }
 
 export function savedMatch(matchId: string): Snapshot | null {

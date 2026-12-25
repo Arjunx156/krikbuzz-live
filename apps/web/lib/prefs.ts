@@ -1,8 +1,7 @@
-import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 
 export interface Prefs {
-  /** Nothing moves: one still picture per ball. */
+  /** Nothing on the page moves. */
   still: boolean;
   /** Screen readers hear every ball instead of the main moments. */
   announceAll: boolean;
@@ -41,20 +40,3 @@ export const usePrefs = create<PrefsStore>((set, get) => ({
     }
   },
 }));
-
-const QUERY = '(prefers-reduced-motion: reduce)';
-const watch = (onChange: () => void) => {
-  const media = matchMedia(QUERY);
-  media.addEventListener('change', onChange);
-  return () => media.removeEventListener('change', onChange);
-};
-
-/** True if the fan, or their device, has asked for no movement. */
-export function useStill(): boolean {
-  const byDevice = useSyncExternalStore(
-    watch,
-    () => matchMedia(QUERY).matches,
-    () => false,
-  );
-  return usePrefs((prefs) => prefs.still) || byDevice;
-}

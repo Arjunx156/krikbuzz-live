@@ -1,10 +1,21 @@
-import type { Ball, Delivery } from '@krikbuzz/shared';
-import { beadText, buildScore, onStrike } from '@krikbuzz/shared';
+import type { Ball, Delivery, MatchSummary, Scorecard } from '@krikbuzz/shared';
+import { addToCards, beadText, buildScore, onStrike } from '@krikbuzz/shared';
 import { describe, expect, it } from 'vitest';
-import { currentOver, groupOvers, outcome, situation, spoken } from '../lib/feed';
+import {
+  briefly,
+  currentOver,
+  groupOvers,
+  moment,
+  outcome,
+  pace,
+  sidesOf,
+  situation,
+  spoken,
+} from '../lib/feed';
 import { bowled, dot, innings, runs, wide } from './balls';
 
 const one = (delivery: Partial<Delivery>): Ball => innings([{ ...dot, ...delivery }])[0]!;
+const cardsOf = (balls: Ball[]) => balls.reduce<Scorecard[]>(addToCards, []);
 
 describe('groupOvers', () => {
   it('puts the newest over first, each with its own total', () => {
@@ -93,5 +104,89 @@ describe('situation', () => {
     ['the scores finish level', after(150, 6, 120, 151), 'Match tied'],
   ])('when %s', (_name, got, expected) => {
     expect(got).toBe(expected);
+  });
+
+  it('is about the two at the wicket while there is nothing to chase', () => {
+    const line = (deliveries: Delivery[]) => {
+      const balls = innings(deliveries);
+      const { score, innings: number, battingTeam: batting, bowlingTeam: bowling } = balls.at(-1)!;
+      return situation({ score, batting, bowling, innings: number }, cardsOf(balls)[0]);
+    };
+    expect(line([runs(4), wide, dot])).toBe('Asha and Bela: 5 from 2');
+    expect(line([runs(4), bowled()])).toBe('Batting first'); // the next pair is not in yet
+  });
+});
+
+it.each([
+  ['a first innings', buildScore(50, 1, 40, null), '7.50 an over'],
+  ['a chase', buildScore(50, 1, 40, 152), 'Need 102 from 80'],
+  ['a chase that is over', buildScore(152, 1, 100, 152), '9.12 an over'],
+])('fits %s next to the small score', (_, score, words) => {
+  expect(briefly(score)).toBe(words);
+});
+
+it.each([
+  ['before the first ball', buildScore(0, 0, 0, null), null],
+  ['too early to guess', buildScore(12, 0, 11, null), '6.55 an over'],
+  ['after two overs', buildScore(18, 0, 12, null), '9.00 an over, on course for 180'],
+  ['once a first innings is over', buildScore(180, 4, 120, null), '9.00 an over'],
+  ['in a chase', buildScore(60, 2, 60, 151), 'Chasing 151 at 6.00 an over, needing 9.10'],
+  ['once it is won', buildScore(151, 2, 90, 151), 'Chased 151 at 10.07 an over'],
+])('tells how fast the runs come %s', (_, score, words) => {
+  expect(pace(score)).toBe(words);
+});
+
+describe('moments worth talking about', () => {
+  const after = (deliveries: Delivery[]) => {
+    const balls = innings(deliveries);
+    return moment(balls.at(-1)!, cardsOf(balls)[0]!);
+  };
+  const sixes = (n: number) => Array<Delivery>(n).fill(runs(6));
+
+  it.each([
+    ['a dot', [dot], null],
+    ['a four', [runs(4)], null],
+    ['a six', [runs(1), runs(6)], 'Six from Asha, 7 off 2'],
+    ['the six that makes it fifty', sixes(9), 'Fifty for Asha, from 9 balls'],
+    ['the six after it', sixes(10), 'Six from Asha, 60 off 10'],
+    ['the six that makes it a hundred', sixes(17), 'A hundred for Asha, from 17 balls'],
+    ['a wicket', [runs(4), bowled()], 'Asha is out for 4'],
+  ])('%s', (_, deliveries, words) => {
+    expect(after(deliveries)).toBe(words);
+  });
+});
+
+describe('the two sides', () => {
+  const first = innings([runs(4), dot]);
+  const chasing = innings([runs(1)], { firstSeq: 3, number: 2, target: 5 });
+  const total = (runs: number, wickets: number, overs: string) => ({ runs, wickets, overs });
+
+  it('come from the cards, in the order they bat', () => {
+    expect(sidesOf(cardsOf(first), null)).toEqual([
+      { team: 'HAW', total: total(4, 0, '0.2'), batting: true },
+      { team: 'PAN', total: null, batting: false },
+    ]);
+    expect(sidesOf(cardsOf([...first, ...chasing]), null)).toEqual([
+      { team: 'HAW', total: total(4, 0, '0.2'), batting: false },
+      { team: 'PAN', total: total(1, 0, '0.1'), batting: true },
+    ]);
+  });
+
+  it('come from the summary until there is a ball', () => {
+    const summary = {
+      battingTeam: 'PAN',
+      teams: { a: 'HAW', b: 'PAN' },
+      score: buildScore(30, 1, 24, 151),
+      firstInnings: buildScore(150, 6, 120, null),
+    } as MatchSummary;
+    expect(sidesOf([], summary)).toMatchObject([
+      { team: 'HAW', total: { runs: 150, wickets: 6 }, batting: false },
+      { team: 'PAN', total: { runs: 30, wickets: 1 }, batting: true },
+    ]);
+    expect(sidesOf([], { ...summary, firstInnings: null })).toMatchObject([
+      { team: 'PAN', total: { runs: 30 }, batting: true },
+      { team: 'HAW', total: null, batting: false },
+    ]);
+    expect(sidesOf([], null)).toEqual([]);
   });
 });

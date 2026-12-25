@@ -159,6 +159,15 @@ describe('MatchSocket', () => {
     expect(phase()).toBe('live');
   });
 
+  it.each([
+    [3, 'live'],
+    [4, 'catching-up'],
+  ])('when a page opens %i balls behind it is %s', (missed, expected) => {
+    FakeSocket.latest.accept(5 + missed, ALL.slice(5, 5 + missed));
+    expect(phase()).toBe(expected);
+    expect(seqs()).toHaveLength(5 + missed);
+  });
+
   it('treats six silent seconds as a dead connection', async () => {
     FakeSocket.latest.accept(5);
     await vi.advanceTimersByTimeAsync(5_900);
