@@ -30,7 +30,12 @@ export const viewport: Viewport = { themeColor: '#2c4520', viewportFit: 'cover' 
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${text.variable} ${numbers.variable}`}>
+    // the last one tells Next.js to jump, not glide, to the top of a new page
+    <html
+      lang="en"
+      className={`${text.variable} ${numbers.variable}`}
+      data-scroll-behavior="smooth"
+    >
       <body className="antialiased">
         <LoadSaved />
         {children}

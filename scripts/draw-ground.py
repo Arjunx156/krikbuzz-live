@@ -4,8 +4,8 @@
 # ///
 """Draws the cricket ground behind the score: uv run scripts/draw-ground.py
 
-Everything is worked out from the size of a real ground, in metres, so the picture is ours and the
-page knows exactly where each shot landed on it. The seeds are fixed: the same ground every time.
+Everything is in metres, measured from the middle of a real sized ground, so the picture is ours and
+the page knows exactly where each shot landed on it. The seeds are fixed: the same ground every time.
 """
 
 from pathlib import Path
@@ -16,69 +16,17 @@ from scipy import ndimage
 
 OUT = Path(__file__).parent.parent / "apps/web/ground"
 
-ROPE = 66.0  # metres from the middle to the rope
+ROPE = 66.0  # from the middle to the rope
 CIRCLE = 27.43  # the 30 yard circle
-STRIPE = 5.4  # width of one pass of the mower
+STRIPE = 5.5  # width of one pass of the mower
 TURN = 24  # degrees the pitch leans, the same as in Ground.tsx
+SUN = np.radians(27)  # how high the sun is, so a shadow is about twice as long as its tree
+SHADE = "#2c4520"  # the page's own colour behind the picture, the same as --shade in globals.css
 
-# width, height, middle of the ground (x, y), pixels per metre: .plate in globals.css has the same.
-# Then the trees: single crowns (x, y, size), and a wall of shade given as points (y, x) in metres.
-PICTURES = {
-    "wide": (
-        (1920, 900, 1330, 470, 7.6),
-        [
-            (-84, -58, 15),
-            (-70, -34, 13),
-            (-80, -10, 14),
-            (-66, 12, 12),
-            (-78, 34, 15),
-            (-64, 56, 13),
-            (-58, -66, 11),
-        ],
-        [(-70, -88), (-40, -96), (-15, -88), (8, -92), (32, -86), (60, -84)],
-        8,
-    ),
-    "mid": (
-        (1400, 1000, 960, 560, 6.6),
-        [
-            (-46, -74, 15),
-            (-56, -46, 14),
-            (-64, -20, 13),
-            (-68, 8, 14),
-            (-74, 36, 14),
-            (-20, -86, 13),
-            (8, -92, 11),
-        ],
-        [(-90, -30), (-70, -54), (-40, -72), (-15, -80), (10, -84), (40, -90), (70, -92)],
-        15,
-    ),
-    "tall": (
-        (860, 1190, 480, 1036, 5.68),
-        [
-            (-66, -50, 13),
-            (-46, -64, 14),
-            (-20, -68, 13),
-            (8, -72, 13),
-            (34, -68, 12),
-            (58, -62, 12),
-            (-80, -30, 12),
-            (-86, -6, 10),
-        ],
-        [
-            (-190, 80),
-            (-92, 80),
-            (-86, 60),
-            (-80, 30),
-            (-74, -14),
-            (-66, -48),
-            (-50, -72),
-            (-30, -90),
-            (0, -98),
-            (40, -104),
-        ],
-        15,
-    ),
-}
+# left, right, top and bottom edge in metres, then pixels per metre. .plate in globals.css has the
+# same edges.
+WIDE = (-270, 130, -90, 90, 8)
+TALL = (-100, 100, -206, 125, 6)
 
 
 def light(colour: str) -> np.ndarray:
@@ -106,25 +54,25 @@ def over(under: np.ndarray, colour: np.ndarray, amount: np.ndarray) -> np.ndarra
 
 
 class Ground:
-    def __init__(self, width: int, height: int, cx: float, cy: float, scale: float):
-        self.shape, self.scale = (height, width), scale
+    def __init__(self, left: float, right: float, top: float, bottom: float, scale: float):
+        self.left, self.top, self.scale = left, top, scale
+        self.shape = (round((bottom - top) * scale), round((right - left) * scale))
         self.random = np.random.default_rng(7)
-        y, x = np.mgrid[0:height, 0:width].astype(np.float32)
-        # metres from the middle, first along the page, then across and along the pitch
-        self.x, self.y = (x - cx) / scale, (y - cy) / scale
+        y, x = np.mgrid[0 : self.shape[0], 0 : self.shape[1]].astype(np.float32)
+        # first along the page, then across and along the pitch
+        self.x, self.y = x / scale + left, y / scale + top
         turn = np.radians(TURN)
         self.across = self.x * np.cos(turn) + self.y * np.sin(turn)
         self.along = -self.x * np.sin(turn) + self.y * np.cos(turn)
         self.out = np.hypot(self.x, self.y)
 
-    def lumps(self, metres: float, squash: tuple[float, float] = (1, 1)) -> np.ndarray:
+    def lumps(self, metres: float) -> np.ndarray:
         """Soft random lumps about this big, from about -1 to 1. Nothing outdoors is one colour."""
         h, w = self.shape
         size = max(metres * self.scale, 0.5)
         k = max(1, int(size / 4))  # big lumps are made small and blown up, which is far quicker
-        blur = (size / k / 2 * squash[0], size / k / 2 * squash[1])
         dots = self.random.standard_normal((h // k + 8, w // k + 8)).astype(np.float32)
-        soft = ndimage.gaussian_filter(dots, blur)
+        soft = ndimage.gaussian_filter(dots, size / k / 2)
         soft = ndimage.zoom(soft, k, order=1) if k > 1 else soft
         return soft[:h, :w] / (soft[:h, :w].std() * 2)
 
@@ -135,86 +83,115 @@ class Ground:
 
     def grass(self) -> np.ndarray:
         inside = step(0.15, -0.15, self.out - ROPE)
-        # the mower goes up and down, and never quite straight
-        wobble = self.lumps(9) * 0.22 + self.lumps(1.6) * 0.10
-        row = (self.across + wobble) / STRIPE
-        up = step(-0.07, 0.07, np.sin(np.pi * row) / np.pi)
-        each = self.random.uniform(-0.05, 0.05, 60)[np.clip(np.floor(row).astype(int) + 30, 0, 59)]
-        mown = 0.82 + 0.25 * up + each * 0.8
-        rough = 0.80 + self.lumps(14) * 0.05
+        wobble = self.lumps(11) * 0.16 + self.lumps(2.2) * 0.07  # nobody mows quite straight
+
+        def mow(d: np.ndarray, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+            """Up one way and down the other: which way, how each pass differs, and its edges."""
+            row = (d + wobble) / STRIPE
+            up = step(-0.05, 0.05, np.sin(np.pi * row) / np.pi)
+            passes = np.random.default_rng(seed).uniform(-1, 1, 80)
+            each = passes[np.clip(np.floor(row).astype(int) + 40, 0, 79)]
+            return up, each, np.abs((row % 1) - 0.5) * 2
+
+        up, each, edge = mow(self.across, 1)
+        # last week it was mown the other way, and that still shows a little
+        old_up, old_each, _ = mow(self.along, 2)
+        mown = 0.80 + 0.26 * up + 0.055 * old_up + 0.035 * each + 0.02 * old_each + 0.03 * edge
+        # dark enough outside the rope for small white words
+        rough = 0.68 + self.lumps(14) * 0.05 + self.lumps(3) * 0.04
         shade = rough * (1 - inside) + mown * inside
-        uneven = sum(
-            self.lumps(m) * a for m, a in ((22, 0.06), (5, 0.045), (1.3, 0.05), (0.35, 0.08))
-        )
-        shade = (shade * (1 + uneven))[..., None]
-        colour = light("#668a3e") * shade
-        dry = np.clip(self.lumps(17) * 0.5 + self.lumps(4) * 0.35 + 0.10, 0, 1) * 0.30
-        colour = over(colour, light("#8f9a52") * shade, dry)
-        return over(colour, light("#5b7638") * shade, (1 - inside) * 0.35)
+        for metres, amount in ((26, 0.05), (6, 0.045), (1.7, 0.05), (0.55, 0.075), (0.24, 0.10)):
+            shade = shade * (1 + self.lumps(metres) * amount)
+        shade = shade[..., None]
+        colour = light("#6c9240") * shade
+        dry = np.clip(self.lumps(17) * 0.5 + self.lumps(4) * 0.35 + 0.05, 0, 1) * 0.30
+        colour = over(colour, light("#99a457") * shade, dry)
+        lush = np.clip(self.lumps(21) * 0.6 + self.lumps(6) * 0.3 - 0.05, 0, 1) * 0.25
+        colour = over(colour, light("#4f7f36") * shade, lush)
+        return over(colour, light("#59743a") * shade, (1 - inside) * 0.4)
 
     def worn(self, colour: np.ndarray) -> np.ndarray:
         """Bare patches behind each end, where the bowlers run in."""
         bare = np.zeros(self.shape)
         for side in (-1, 1):
-            d = np.hypot((self.across - 0.9 * side) / 2.0, (self.along - side * 19) / 8.5)
-            bare = np.maximum(bare, step(1.25, 0.1, d) * 0.55)
-        bare = np.clip(bare * (1 + self.lumps(1.2) * 0.9 + self.lumps(3) * 0.4), 0, 0.8)
-        return over(colour, light("#a1935c"), bare)
+            d = np.hypot((self.across - 0.9 * side) / 1.7, (self.along - side * 18.6) / 8.2)
+            bare = np.maximum(bare, step(1.25, 0.1, d) * 0.5)
+        bare = np.clip(bare * (1 + self.lumps(1.2) * 0.9 + self.lumps(0.5) * 0.7), 0, 0.75)
+        return over(colour, light("#a89a62"), bare)
 
     def square(self, colour: np.ndarray) -> np.ndarray:
         """Strips side by side in the middle, each at its own stage of drying, one in use today."""
-        ragged = self.lumps(0.7) * 0.10
-        turf = (1 + self.lumps(1) * 0.05 + self.lumps(0.3) * 0.05)[..., None]
-        colour = over(
-            colour, light("#7c9446") * turf, self.box(15.2, 12.6, ragged=ragged, soft=0.2) * 0.75
-        )
+        ragged = self.lumps(0.7) * 0.08
+        turf = (1 + self.lumps(1) * 0.05 + self.lumps(0.3) * 0.07)[..., None]
+        square = self.box(15.2, 12.4, ragged=ragged, soft=0.2) * 0.8
+        colour = over(colour, light("#7f9749") * turf, square)
         strips = {
             -4: ("#93994f", 0.55),
-            -3: ("#a89e60", 0.6),
+            -3: ("#aca363", 0.6),
             -2: ("#8f9a4d", 0.5),
-            -1: ("#b3a469", 0.55),
+            -1: ("#b7a86d", 0.6),
             1: ("#9a9c55", 0.55),
-            2: ("#b0a168", 0.62),
+            2: ("#b5a56c", 0.65),
             3: ("#8a964a", 0.4),
             4: ("#a29c5c", 0.5),
         }
         for i, (tone, amount) in strips.items():
-            strip = self.box(1.5, 11.3, middle=i * 3.35, ragged=ragged * 0.8, soft=0.08)
-            turf = (1 + self.lumps(1.1) * 0.07 + self.lumps(0.3) * 0.06)[..., None]
+            strip = self.box(1.5, 11.2, middle=i * 3.35, ragged=ragged * 0.8, soft=0.08)
+            turf = (1 + self.lumps(1.1) * 0.07 + self.lumps(0.3) * 0.08)[..., None]
             colour = over(colour, light(tone) * turf, strip * amount)
-        soil = 1 + sum(self.lumps(m) * 0.05 for m in (2.2, 0.5, 0.22))
-        for end in (-1, 1):
-            soil -= (
-                step(1.2, 0.2, np.hypot(self.across / 1.1, (self.along - end * 8.3) / 1.6)) * 0.10
-            )
-        pitch = self.box(1.52, 11.6, ragged=ragged * 0.3)
-        return over(colour, light("#d2bf8d") * soil[..., None], pitch)
+        soil = 1 + sum(self.lumps(metres) * 0.05 for metres in (2.2, 0.5, 0.22))
+        for end in (-1, 1):  # where the ball bounces and the batters stand
+            d = np.hypot(self.across / 1.1, (self.along - end * 8.0) / 1.7)
+            soil -= step(1.2, 0.2, d) * 0.13
+        pitch = self.box(1.52, 11.5, ragged=ragged * 0.25)
+        return over(colour, light("#d9c593") * soil[..., None], pitch)
 
-    def sunlight(self, crowns: list, wall: list, seed: int) -> np.ndarray:
-        """1 where the sun gets through and 0 in the shade of the trees."""
-        random = np.random.default_rng(seed)
-        # metres outside the shade: from the wall of trees, then from every branch of every crown
-        ys, xs = zip(*wall)
-        d = (self.x - np.interp(self.y, ys, xs)).astype(np.float32)
-        for x, y, size in crowns:
-            for _ in range(9):
+    def sunlight(self, trees: list, away: float, wood: np.ndarray) -> np.ndarray:
+        """How much sun gets past the trees, 0 to 1. `wood` is how far out of the wood a spot is.
+
+        A tree is a few boughs, a bough is a cloud of leaves, and every clump of leaves throws an
+        oval of shade that is stretched the way the shadows fall.
+        """
+        random = np.random.default_rng(11)
+        sun = np.ones(self.shape, np.float32)
+        h, w = self.shape
+        reach, stretch = 1 / np.tan(SUN), 1 / np.sin(SUN)
+        cos, sin = np.cos(away), np.sin(away)
+        for tree_x, tree_y, tall, wide in trees:
+            for _ in range(random.integers(9, 14)):
                 angle = random.uniform(0, 2 * np.pi)
-                reach = size * np.sqrt(random.uniform(0, 0.6))
-                bx, by = x + reach * np.cos(angle) * 1.25, y + reach * np.sin(angle)
-                branch = size * random.uniform(0.28, 0.55)
-                d = np.minimum(d, np.hypot((self.x - bx) / 1.2, self.y - by) - branch)
-        smear = (0.7, 1.5)  # a low sun drags the shade of a leaf sideways
-        big, mid, small = (self.lumps(m, smear) for m in (5, 1.7, 0.75))
-        thick = step(-0.9, 1.1, d + big * 1.3 + mid * 1.1 + small * 0.5)
-        twigs = step(-0.7, 0.9, d - 1.6 + big * 1.6 + mid * 2.2 + small * 1.3)
-        gaps = step(0.95, 1.45, mid + small * 0.6) * step(-7, -0.5, d)
-        sun = 0.45 * thick + 0.55 * twigs
-        return np.clip(sun + (1 - sun) * gaps * 0.5, 0, 1)
+                out = wide * np.sqrt(random.uniform(0, 1)) * 0.72
+                up = random.uniform(0.42, 0.95)
+                out *= np.sqrt(max(0.15, 1 - ((up - 0.55) / 0.5) ** 2))  # a crown is round
+                x, y, z = tree_x + out * np.cos(angle), tree_y + out * np.sin(angle), tall * up
+                size = wide * random.uniform(0.26, 0.42)
+                for _ in range(int(26 * size)):
+                    way = random.normal(size=3)
+                    way *= size * random.uniform(0.55, 1.05) / np.linalg.norm(way)
+                    height = max(1.5, z + way[2] * 0.8)
+                    clump = random.uniform(0.28, 0.8)
+                    # where its shade falls, in pixels, and how long and wide that is
+                    col = (x + way[0] + height * reach * cos - self.left) * self.scale
+                    row = (y + way[1] + height * reach * sin - self.top) * self.scale
+                    long, short = clump * stretch * 0.8 * self.scale, clump * self.scale
+                    m = int(long) + 2
+                    rows = slice(max(0, int(row) - m), min(h, int(row) + m + 1))
+                    cols = slice(max(0, int(col) - m), min(w, int(col) + m + 1))
+                    if rows.start >= rows.stop or cols.start >= cols.stop:
+                        continue
+                    gy, gx = np.ogrid[rows, cols]
+                    along = (gx - col) * cos + (gy - row) * sin
+                    aside = -(gx - col) * sin + (gy - row) * cos
+                    d = np.sqrt((along / long) ** 2 + (aside / short) ** 2)
+                    soft = 0.10 + 0.01 * height  # the higher the leaf, the softer its shade
+                    sun[rows, cols] *= 1 - 0.62 * np.clip((1 + soft - d) / (2 * soft), 0, 1)
+        sun = ndimage.gaussian_filter(sun, 0.055 * self.scale)
+        return sun * step(-1.5, 2.5, wood + self.lumps(6) * 2 + self.lumps(1.5) * 1.4)
 
     def lines(self) -> np.ndarray:
         """The creases, and the white discs that mark the 30 yard circle."""
         white = np.zeros(self.shape)
-        width = max(0.10, 0.75 / self.scale)  # never thinner than a screen can show
+        width = max(0.09, 0.7 / self.scale)  # never thinner than a screen can show
         across, along = np.abs(self.across), np.abs(self.along)
 
         def line(d: np.ndarray) -> np.ndarray:
@@ -224,7 +201,7 @@ class Ground:
         white = np.maximum(white, line(along - 10.06) * (across < 1.32))
         white = np.maximum(white, line(across - 1.32) * (along > 8.84) * (along < 11.3))
 
-        size = max(0.34, 1.5 / self.scale)
+        size = max(0.32, 1.4 / self.scale)
         discs = [(x, y) for x in (-CIRCLE, CIRCLE) for y in np.arange(-6.7, 7, 4.5)]
         for angle in np.radians(np.arange(0, 180, 9.5)):
             x, y = CIRCLE * np.cos(angle), 10.06 + CIRCLE * np.sin(angle)
@@ -234,23 +211,93 @@ class Ground:
             white = np.maximum(white, step(size * 1.15, size * 0.7, d))
         return white
 
-    def draw(self, crowns: list, wall: list, seed: int) -> Image.Image:
+    def draw(self, trees: list, away: float, wood: np.ndarray) -> Image.Image:
+        """`away` is which way the shadows fall, in degrees clockwise from the right."""
+        away = np.radians(away)
         colour = self.square(self.worn(self.grass()))
-        sun = self.sunlight(crowns, wall, seed)[..., None]
-        colour *= sun + (1 - sun) * np.array([0.30, 0.37, 0.42])  # shade is lit by the blue sky
+        sun = self.sunlight(trees, away, wood)
 
         # the rope is a ring of cushions, end to end, with a small shadow of its own
-        thick = 0.42
-        shadow = np.abs(np.hypot(self.x - 0.55, self.y - 0.55) - ROPE)
-        colour *= 1 - 0.45 * step(thick * 1.5, thick * 0.4, shadow)[..., None] * sun
+        thick = 0.38
+        cast = np.hypot(self.x - 0.9 * np.cos(away), self.y - 0.9 * np.sin(away))
+        sun = sun * (1 - 0.8 * step(thick * 1.6, thick * 0.3, np.abs(cast - ROPE)))
         round_it = np.arctan2(self.y, self.x) % (2 * np.pi) * ROPE
-        joins = 1 - 0.55 * step(0.16, 0.05, np.abs(round_it % 3 - 1.5))
+        joins = 1 - 0.5 * step(0.14, 0.04, np.abs(round_it % 3 - 1.5))
         rope = step(thick * 1.1, thick * 0.75, np.abs(self.out - ROPE)) * joins
 
-        paint = light("#f3f2e6") * (sun + (1 - sun) * np.array([0.50, 0.56, 0.62]))
+        sun = sun[..., None]
+        colour *= sun + (1 - sun) * np.array([0.27, 0.345, 0.40])  # shade is lit by the blue sky
+        paint = light("#f6f4ea") * (sun + (1 - sun) * np.array([0.48, 0.55, 0.62]))
         colour = over(colour, paint, np.maximum(self.lines() * 0.92, rope))
-        colour = colour * np.array([1.05, 1.0, 0.90])  # evening
+        colour = colour * np.array([1.06, 1.0, 0.88])  # evening
+        # deep in the wood it becomes the colour of the page, so a big screen shows no edge
+        colour = over(colour, light(SHADE), step(-60, -165, wood))
         return Image.fromarray((screen(colour) * 255).astype("uint8"))
+
+
+def draw_wide() -> Image.Image:
+    """For wide screens: trees along the left, where the score goes."""
+    ground = Ground(*WIDE)
+    random = np.random.default_rng(3)
+    trees = [
+        (-88, -58, 15, 8.2),
+        (-84, -22, 17, 9),
+        (-92, 6, 13, 7),
+        (-82, 38, 16, 8.6),
+        (-90, 66, 14, 7.5),
+    ]
+
+    def row(x: float, spread: float, ys: np.ndarray, tall: tuple, wide: tuple) -> None:
+        for y in ys:
+            at = (x + random.uniform(-spread, spread), y + random.uniform(-2.5, 2.5))
+            trees.append((*at, random.uniform(*tall), random.uniform(*wide)))
+
+    row(-96, 5, np.arange(-108, 108, 11.5), (9.5, 15), (5, 7.6))
+    row(-111, 4, np.arange(-110, 110, 10), (14, 18), (6, 8))
+    return ground.draw(trees, away=14, wood=ground.x + 85)
+
+
+def draw_tall() -> Image.Image:
+    """For phones: trees along the top."""
+    ground = Ground(*TALL)
+    random = np.random.default_rng(5)
+    away, trees = 62, []
+
+    def plant(x: float, end: float, tall: float, wide: float) -> None:
+        """A tree whose shadow ends around y = end."""
+        shadow = tall / np.tan(SUN)
+        dx, dy = shadow * np.cos(np.radians(away)), shadow * np.sin(np.radians(away))
+        trees.append((x - dx * 0.75, end - dy * 0.75 - wide * 0.6, tall, wide))
+
+    def row(xs: np.ndarray, spread: float, end: tuple, tall: tuple, wide: tuple) -> None:
+        for x in xs:
+            at = (x + random.uniform(-spread, spread), random.uniform(*end))
+            plant(*at, random.uniform(*tall), random.uniform(*wide))
+
+    row(np.arange(-110, 111, 15.5), 4, (-68, -52), (12, 17), (7, 9.5))
+    row(np.arange(-115, 116, 9), 3, (-76, -70), (11, 16), (6, 8.5))
+    # the shade reaches almost to the rope, because the words end just above it
+    return ground.draw(trees, away=away, wood=ground.y + 72)
+
+
+def draw_shade(scale: int = 24) -> Image.Image:
+    """Mown grass with no sun on it, for cards. A page can lay it like tiles, and no seam shows."""
+    turn, pair = np.radians(TURN), 2 * STRIPE
+    # a whole number of stripes fits across and down, so what runs off one edge is at the other
+    wide, tall = round(2 * pair / np.cos(turn) * scale), round(pair / np.sin(turn) * scale)
+    y, x = np.mgrid[0:tall, 0:wide]
+    random = np.random.default_rng(9)
+
+    def lumps(metres: float) -> np.ndarray:
+        dots = random.standard_normal((tall, wide))
+        soft = ndimage.gaussian_filter(dots, metres * scale / 2, mode="wrap")
+        return soft / soft.std()
+
+    row = 2 * x / wide + y / tall + lumps(3) * 0.008
+    grass = 0.91 + 0.18 * step(-0.06, 0.06, np.sin(2 * np.pi * row))
+    for metres, amount in ((4, 0.025), (0.35, 0.03), (0.07, 0.07)):
+        grass = grass * (1 + lumps(metres) * amount)
+    return Image.fromarray((screen(light(SHADE) * grass[..., None]) * 255).astype("uint8"))
 
 
 def paint_mask(size: int = 320) -> Image.Image:
@@ -280,9 +327,7 @@ def save(picture: Image.Image, name: str, **options: int) -> None:
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, (size, crowns, wall, seed) in PICTURES.items():
-        picture = Ground(*size).draw(crowns, wall, seed)
-        save(picture, name, quality=78)
-        if name == "wide":  # a piece with nothing but shade in it, for the predict card
-            save(picture.crop((0, 60, 560, 480)), "shade", quality=70)
+    save(draw_wide(), "wide", quality=60)
+    save(draw_tall(), "tall", quality=62)
+    save(draw_shade(), "shade", quality=80)
     save(paint_mask(), "paint", quality=40, alpha_quality=55)

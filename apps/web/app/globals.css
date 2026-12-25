@@ -11,7 +11,7 @@
 /* The drawer opens from inside the grass, so it has to take its own colours back. */
 :root,
 .drawer {
-  --page: #fcfdfa;
+  --paper: #fcfdfa;
   --tint: #edf2e6;
   --line: #d5decb;
   --text: #13200e;
@@ -21,11 +21,15 @@
   --out: #bf1920;
   --good: #1f7a2e;
   --six: #f7c325;
+  /* a cricket ball, on grass */
+  --ball: #d92b32;
   /* the grass where the trees keep the sun off it */
   --shade: #2c4520;
 }
 :root {
   --gutter: 1rem;
+  /* the widest a page gets */
+  --page: 104rem;
   --ease-land: cubic-bezier(0.16, 1, 0.3, 1);
 }
 @media (min-width: 40rem) {
@@ -40,7 +44,6 @@
 }
 
 @theme inline {
-  --color-page: var(--page);
   --color-tint: var(--tint);
   --color-line: var(--line);
   --color-text: var(--text);
@@ -48,7 +51,6 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-out: var(--out);
-  --color-good: var(--good);
   --color-six: var(--six);
   --color-shade: var(--shade);
   --font-sans: var(--font-text), system-ui, sans-serif;
@@ -61,7 +63,7 @@
     -webkit-text-size-adjust: 100%;
     /* past 2000 px everything grows a little, or it gets lost on a big screen */
     font-size: max(100%, 0.8vw);
-    background: var(--page);
+    background: var(--paper);
     color-scheme: light;
   }
   body {
@@ -69,6 +71,11 @@
     font-family: var(--font-sans);
     font-size: 1.0625rem;
     line-height: 1.45;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-still]) {
+      scroll-behavior: smooth;
+    }
   }
   button {
     cursor: pointer;
@@ -102,9 +109,14 @@
 }
 @utility wrap {
   width: 100%;
-  max-width: 90rem;
+  max-width: var(--page);
   margin-inline: auto;
   padding-inline: var(--gutter);
+}
+
+/* Mown grass in the shade, as a background of its own. The picture repeats without a seam. */
+@utility shade {
+  background: var(--shade) url('../ground/shade.webp') 0 0 / 24rem;
 }
 
 /* ---- the ground ---- */
@@ -112,7 +124,7 @@
 /* White on grass, for anything that sits on it. */
 .on-grass {
   --text: #ffffff;
-  --soft: #d6e2c8;
+  --soft: #dde8d2;
   --line: rgb(255 255 255 / 0.28);
   --accent: #ffffff;
   --on-accent: #13200e;
@@ -120,66 +132,56 @@
   --out: #ffc9c4;
   color: var(--text);
 }
-/* Grass in the shade of the trees, as a background of its own. */
-.shade {
-  background: var(--shade) url('../ground/shade.webp') center / cover;
-}
-/* The picture fills the box behind it, like background-size: cover. It is an element and not a
-   background so that the shots can be drawn in the same place on it at every size. */
-.ground {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
+/* A header with the ground in it. The words come first, and on a phone the ground fills what is left
+   under them. On a wide screen it is behind everything, on the right. */
+.grounds {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
   overflow: clip;
-  container-type: size;
   background: var(--shade);
 }
+.ground {
+  position: relative;
+  z-index: -1;
+  flex: 1 0 var(--room, 0px);
+  container-type: size;
+}
+/* The picture, an element so that the shots can be drawn on the same spot of it at every size.
+   scripts/draw-ground.py draws it in metres from the middle of the ground. So here it only takes how
+   many pixels a metre is (--m) and where the middle goes (--x and --y). */
 .plate {
+  --left: 100;
+  --top: 206;
+  --wide: 200;
+  --tall: 331;
+  --m: max(min(100cqw - 1.5rem, 100cqh - 1.25rem) / 132, 100cqw / 200);
+  --x: 50cqw;
+  /* where the ground is taller than its box, the far side runs out of sight */
+  --y: max(50cqh, 66 * var(--m) + 0.625rem);
   position: absolute;
-  right: 0;
-  /* a header with less in it moves the ground down, so that its words stay in the shade */
-  bottom: calc(-1 * var(--sink, 0px));
-  height: max(100cqh, 100cqw / (var(--w) / var(--h)));
-  aspect-ratio: var(--w) / var(--h);
-  /* the size of the picture, the middle of the ground on it, and from there to the rope */
-  --w: 860;
-  --h: 1190;
-  --x: 480;
-  --y: 1036;
-  --rope: 374.9;
-}
-@media (min-width: 40rem) {
-  .plate {
-    --w: 1400;
-    --h: 1000;
-    --x: 960;
-    --y: 560;
-    --rope: 435.6;
-    --sink: 0px;
-  }
+  top: calc(var(--y) - var(--top) * var(--m));
+  left: calc(var(--x) - var(--left) * var(--m));
+  width: calc(var(--wide) * var(--m));
+  height: calc(var(--tall) * var(--m));
 }
 @media (min-width: 64rem) {
-  .plate {
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
-    --w: 1920;
-    --h: 900;
-    --x: 1330;
-    --y: 470;
-    --rope: 501.6;
+  .ground:not([data-tall]) {
+    position: absolute;
+    inset: 0;
   }
-}
-/* A tall box is too narrow for the whole picture. This keeps the shade in it, where the words are,
-   and lets the far side of the ground run out of sight. */
-@media (min-width: 40rem) {
-  .keep-shade .plate {
-    right: clamp(-46cqh, 100cqw - 140cqh, 0px);
-  }
-}
-@media (min-width: 64rem) {
-  .keep-shade .plate {
-    right: clamp(-74cqh, 100cqw - 213cqh, 0px);
+  .ground:not([data-tall]) > .plate {
+    --left: 270;
+    --top: 90;
+    --wide: 400;
+    --tall: 180;
+    --m: calc(min(100cqh - 4.75rem, 54cqw) / 132);
+    /* the rope ends where the text of the page does */
+    --x: calc(100cqw - max(0px, (100cqw - var(--page)) / 2) - var(--gutter) - 66 * var(--m));
+    /* a little low, so that a six does not run through the words at the top, but never so low that
+       the picture starts below the top edge */
+    --y: min(50cqh + 1.25rem, var(--top) * var(--m));
   }
 }
 .plate img {
@@ -188,12 +190,13 @@
   width: 100%;
   height: 100%;
 }
+/* 100 in the drawing is the 66 metres from the middle to the rope */
 .plate > svg {
   position: absolute;
-  top: calc(var(--y) / var(--h) * 100%);
-  left: calc(var(--x) / var(--w) * 100%);
-  width: calc(var(--rope) * 2 / var(--w) * 100%);
-  transform: translate(-50%, -50%);
+  top: calc((var(--top) - 66) * var(--m));
+  left: calc((var(--left) - 66) * var(--m));
+  width: calc(132 * var(--m));
+  height: calc(132 * var(--m));
   overflow: visible;
 }
 
@@ -206,69 +209,248 @@
   margin-bottom: -0.16em;
   padding-bottom: 0.16em;
   color: #fbfbf2;
+  text-wrap: balance;
   mask: url('../ground/paint.webp') 0 0 / 1.2em;
 }
 
-/* The score and what it means stay in the shade. On a phone the ground is under them. */
-.board {
-  /* as much ground as the phone is wide, less the bit that runs off the bottom */
-  padding-block: 0.25rem 67vw;
+/* ---- the first screen of a match ---- */
+
+/* The ground takes what the window has, less the sections bar and a light strip that says who is
+   playing. So nothing that matters is ever below the first screen. */
+.first-screen {
+  --high: max(
+    26rem,
+    100svh - 3.75rem - env(safe-area-inset-bottom) - clamp(7.25rem, 40svh - 10rem, 11rem)
+  );
 }
-.board-score {
-  font-size: min(9.25rem, (100vw - 2 * var(--gutter)) / (var(--chars) * 0.47));
+.words {
+  container-type: inline-size;
 }
-@media (min-width: 40rem) {
-  .board {
-    padding-block: 1.5rem 3rem;
-  }
-  .board-score {
-    font-size: min(9.5rem, 44vw / (var(--chars) * 0.47));
-  }
+.score {
+  /* six characters have to fit in the space of four */
+  font-size: min(clamp(5.25rem, 17.5svh, 8.25rem), 100cqw / (var(--chars) * 0.45));
 }
 @media (min-width: 64rem) {
-  .board {
-    padding-block: 1.25rem 3.5rem;
+  /* The ground lies under two rows, the words and the chart. Who is playing is the third. A row that
+     needs more room makes the ground taller, so the words and the chart can never meet. */
+  .first-screen {
+    display: grid;
+    grid-template: 1fr auto auto / minmax(0, 1fr);
+    min-height: calc(var(--high) + var(--strip));
+    --strip: clamp(6.25rem, 14svh, 7.75rem);
+    --high: max(32.5rem, min(100svh - var(--strip), 64vw));
   }
-  .board-score {
-    font-size: min(18rem, 40vw / (var(--chars) * 0.47));
+  .first-screen > .grounds {
+    display: grid;
+    grid-area: 1 / 1 / 3;
+    grid-template-rows: subgrid;
+  }
+  .chart-place {
+    --chart: clamp(6rem, (var(--high) - 22rem) * 0.5, 16rem);
+  }
+  /* what the ground leaves free on the left */
+  .words,
+  .chart-place {
+    width: calc(100% - min(var(--high) - 4.75rem, 54vw) - 2.5rem);
+  }
+  .score {
+    font-size: min(var(--high) * 0.3, 100cqw / (var(--chars) * 0.45));
+  }
+}
+
+/* The home page is one screen of ground, with the match that is on. */
+.slogan {
+  font-size: min(clamp(5.25rem, 14vw, 7.25rem), 100cqw / 4.15);
+}
+@media (min-width: 64rem) {
+  .home-screen {
+    --high: max(34rem, min(100svh, 72vw));
+  }
+  .slogan {
+    font-size: min(var(--high) * 0.155, 100cqw / 4.15);
+  }
+}
+
+/* The small score slides in at the top once the big one is gone. */
+.score-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  transition:
+    transform 200ms var(--ease-land),
+    visibility 200ms;
+}
+.score-bar:not([data-shown]) {
+  transform: translateY(-100%);
+  visibility: hidden;
+}
+/* only one section of a phone has a big one */
+@media (max-width: 63.99rem) {
+  .score-bar[data-always] {
+    position: sticky;
+    transform: none;
+    visibility: visible;
   }
 }
 
 /* ---- where the runs went ---- */
+
+/* A shot runs out from the bat, with the ball at the end of it. When the page opens they all do, one
+   after the other, in the order they were hit. */
 .shot {
   fill: none;
   stroke: #fff;
   stroke-width: 1.25px;
-  stroke-opacity: 0.55;
   stroke-linecap: round;
+  transform-origin: var(--bat);
+  animation: run 520ms calc(var(--i) * 14ms) cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  transition: opacity 150ms;
+}
+.shot path {
   vector-effect: non-scaling-stroke;
 }
-.shot[data-runs='4'] {
-  stroke-width: 2px;
-  stroke-opacity: 0.95;
+.shot[data-kind='runs'] path,
+.shot[data-kind='wicket'] path {
+  stroke-opacity: 0.6;
 }
-.shot[data-runs='6'] {
-  stroke: var(--six);
+.shot[data-kind='four'] {
   stroke-width: 2.25px;
-  stroke-opacity: 1;
 }
-/* the newest one runs out along the grass. It grows, because dashes come out the wrong length on a
-   line that keeps its width */
-.shot[data-new] {
-  animation: run 620ms cubic-bezier(0.2, 0.7, 0.3, 1);
+.shot[data-kind='six'] {
+  stroke: var(--six);
+  stroke-width: 2.5px;
+}
+.shot circle {
+  stroke: none;
+  fill: #fff;
+}
+.shot[data-kind='wicket'] circle {
+  fill: var(--ball);
+  stroke: #fff;
+  stroke-width: 0.8px;
+}
+.shot[data-faded] {
+  opacity: 0.12;
 }
 @keyframes run {
   from {
     transform: scale(0);
   }
 }
-.landed {
-  animation: land 200ms 480ms backwards;
+
+/* A whole ground the size of a coin, mown in stripes like the big one. */
+.coin {
+  flex: none;
+  overflow: visible;
+  border: 1.5px solid #fbfbf2;
+  border-radius: 50%;
+  background: repeating-linear-gradient(114deg, #7ba046 0 14%, #648a38 0 28%);
+  outline: 1.5px solid #4a6a2b;
 }
-@keyframes land {
-  from {
-    opacity: 0;
-  }
+.coin path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.coin .pitch {
+  fill: #dcc28c;
+  stroke: none;
+}
+.coin circle {
+  fill: #fff;
+}
+.coin [data-kind='six'] > :not(.pitch) {
+  fill: var(--six);
+  stroke: var(--six);
+}
+.coin [data-kind='wicket'] circle {
+  fill: var(--ball);
+}
+
+/* ---- the innings, an over at a time ---- */
+.chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  height: var(--chart, 9rem);
+  cursor: pointer;
+  /* two wickets fit on top of the best over */
+  --run: calc((var(--chart, 9rem) - 1.75rem) / var(--most));
+}
+.chart > div {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  border-radius: 3px;
+  padding-inline: 12%;
+}
+.chart > div:hover,
+.chart > div[data-picked] {
+  background: rgb(255 255 255 / 0.12);
+}
+/* An over that is still to come, and one without a run, is a line on the ground. */
+.chart > div::after {
+  content: '';
+  position: absolute;
+  inset: auto 12% 0;
+  height: 2px;
+  background: rgb(255 255 255 / 0.35);
+}
+.brick {
+  flex: none;
+  width: 100%;
+  height: calc(var(--runs) * var(--run));
+  border-bottom: 1.5px solid transparent;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.55) padding-box;
+  transition: opacity 150ms;
+}
+.brick[data-kind='four'] {
+  background-color: #fff;
+}
+.brick[data-kind='six'] {
+  background-color: var(--six);
+}
+.brick[data-kind='wicket'] {
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-top: 0.15rem;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: var(--ball);
+}
+.brick[data-faded] {
+  opacity: 0.25;
+}
+/* the same colours, small, to say what they mean */
+.key {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.55);
+}
+.key[data-kind='four'] {
+  background: #fff;
+}
+.key[data-kind='six'] {
+  background: var(--six);
+}
+.key[data-kind='wicket'] {
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: var(--ball);
+}
+/* what the other side made in the same over */
+.rival {
+  position: absolute;
+  bottom: calc(var(--runs) * var(--run) - 1.5px);
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: #fff;
+  outline: 1.5px solid var(--shade);
 }
 
 /* ---- buttons ---- */
@@ -377,20 +559,76 @@
   border: 1.5px dashed #bcc8b1;
 }
 
-/* ---- a four, a six or a wicket in the feed ---- */
+/* ---- a six or a wicket in the feed ---- */
 .moment {
   border-radius: 0.5rem;
   color: #fff;
 }
-.moment[data-kind='four'] {
-  background: #1f5a24;
-}
 .moment[data-kind='six'] {
+  --soft: #3f4a14;
   background: var(--six);
   color: #13200e;
 }
 .moment[data-kind='wicket'] {
+  --soft: #ffd9d6;
   background: #bf1920;
+}
+
+/* ---- the tools next to the feed ---- */
+
+/* A card on a wide screen. A phone gives each tool the whole screen instead. */
+@media (min-width: 64rem) {
+  /* All of them stay in reach while the feed goes by. They are taller than most windows, so it is
+     their last line that stops at the bottom edge. */
+  .beside {
+    position: sticky;
+    bottom: 1.25rem;
+    align-self: end;
+  }
+  @media (min-height: 100rem) {
+    .beside {
+      inset: 5.5rem auto auto;
+      align-self: start;
+    }
+  }
+  .tool {
+    padding: 1.5rem;
+    border-radius: 0.5rem;
+    background: var(--tint);
+  }
+  /* what is tinted on the page is white in here */
+  .tool > * {
+    --tint: var(--paper);
+  }
+}
+
+/* ---- what a wide screen shows on the left ---- */
+.tab {
+  margin-bottom: -2px;
+  padding-block: 0.25rem 0.75rem;
+  border-bottom: 3px solid transparent;
+  color: var(--soft);
+}
+.tab:hover {
+  color: var(--text);
+}
+.tab[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* ---- the strip under the ground ---- */
+.player {
+  border-radius: 0.375rem;
+}
+.player:hover > :first-child,
+.player[aria-pressed='true'] > :first-child {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.player[aria-pressed='true'] {
+  color: var(--accent);
 }
 
 /* ---- movement: only when something has changed ---- */
@@ -400,11 +638,8 @@
   display: inline-flex;
   overflow: hidden;
 }
-.digits > span {
+.roll {
   animation: roll 300ms var(--ease-land) both;
-}
-.digits[data-still='true'] > span {
-  animation: none;
 }
 @keyframes roll {
   from {
@@ -422,11 +657,11 @@
   }
 }
 .drop {
-  animation: drop 300ms var(--ease-land) both;
+  animation: drop 200ms var(--ease-land) both;
 }
 @keyframes drop {
   from {
-    transform: scale(0.6);
+    transform: translateY(-0.75rem);
     opacity: 0;
   }
 }
@@ -447,9 +682,9 @@
     transition: none !important;
   }
 }
-[data-still] *,
-[data-still] *::before,
-[data-still] *::after {
+html[data-still] *,
+html[data-still] *::before,
+html[data-still] *::after {
   animation: none !important;
   transition: none !important;
 }
@@ -463,7 +698,7 @@
   grid-template-columns: repeat(5, 1fr);
   padding: 0 0.25rem env(safe-area-inset-bottom);
   border-top: 1px solid var(--line);
-  background: var(--page);
+  background: var(--paper);
 }
 .section-nav > button {
   position: relative;
@@ -507,7 +742,7 @@
 }
 @media (min-width: 64rem) {
   .chat {
-    height: 40rem;
+    height: clamp(22rem, 100svh - 13rem, 36rem);
   }
 }
 
@@ -517,7 +752,7 @@
   max-width: 28rem;
   max-height: 88dvh;
   margin: auto 0 0;
-  background: var(--page);
+  background: var(--paper);
   color: var(--text);
 }
 .drawer[open] {
@@ -602,37 +837,67 @@
   border-collapse: collapse;
 }
 .card-table caption {
-  padding-bottom: 0.9rem;
+  padding-bottom: 0.75rem;
   font-size: 1.25rem;
   font-weight: 700;
   text-align: left;
 }
+.card-table th {
+  text-align: left;
+}
 .card-table thead th {
-  padding: 0 0 0.5rem;
+  padding-bottom: 0.375rem;
   border-bottom: 2px solid var(--text);
   color: var(--soft);
   font-size: 0.9375rem;
   font-weight: 500;
 }
-.card-table th {
-  text-align: left;
+.card-table td,
+.card-table thead th:not(:first-child) {
+  width: 2.5rem;
+  text-align: right;
 }
-.card-table tbody th {
-  padding: 0.5rem 0.5rem 0.5rem 0;
+.card-table :is(tbody, tfoot) :is(th, td) {
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.card-table :is(tbody, tfoot) th {
   font-weight: 600;
   line-height: 1.3;
 }
-.card-table tbody tr:first-child > * {
-  padding-top: 0.9rem;
+/* how a batter got out, and what the extras were */
+.card-table th > span {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 400;
 }
-.card-table td,
-.card-table thead th:not(:first-child) {
-  width: 3.1rem;
-  text-align: right;
+.card-table th > span[data-in] {
+  color: var(--accent);
+  font-weight: 600;
 }
 .card-table td {
+  color: var(--soft);
   font-family: var(--font-paint);
-  font-size: 1.375rem;
+  font-size: 1.25rem;
+}
+.card-table td[data-main] {
+  color: var(--text);
+  font-size: 1.75rem;
+  line-height: 1;
+}
+.card-table tfoot tr:last-child > * {
+  border: 0;
+}
+.stand {
+  width: calc(var(--share) * 100%);
+  min-width: 3px;
+  height: 0.5rem;
+  margin-block: 0.25rem 0.3rem;
+  border-radius: 2px;
+  background: #b4c7a4;
+}
+.stand[data-best] {
+  background: var(--accent);
 }
 
 .skip-link {
