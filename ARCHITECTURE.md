@@ -239,7 +239,7 @@ The demo loops forever under one id. Each new match is an `instance`, so `seq` k
 
 ## Protocol
 
-REST errors are always `{ "error": "<code>", "message": "<text>" }`.
+REST errors are always `{ "error": "<code>", "message": "<text>" }`. The paths below are on the server. The website passes `/api` on to it, for anybody who only has that address, but its own pages do not take that detour.
 
 | Method and path                     | Auth  | Answers                                                                                 |
 | ----------------------------------- | ----- | --------------------------------------------------------------------------------------- |

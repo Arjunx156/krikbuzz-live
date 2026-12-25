@@ -9,6 +9,7 @@ The match is simulated. Every team and player is invented.
 **Watch it:** [krikbuzz-match.vercel.app](https://krikbuzz-match.vercel.app/match/demo). No login needed.
 
 **The server:** [krikbuzz-api-pd23.onrender.com](https://krikbuzz-api-pd23.onrender.com/api/matches), and [how it is doing right now](https://krikbuzz-match.vercel.app/status).
+The REST API also answers at the address of the site. The WebSocket is only on the server: `wss://krikbuzz-api-pd23.onrender.com/ws?matchId=demo`.
 
 [![Tests](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/ci.yml/badge.svg)](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/ci.yml) [![Uptime](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/uptime.yml/badge.svg)](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/uptime.yml)
 
