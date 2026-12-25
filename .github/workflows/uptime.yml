@@ -1,0 +1,28 @@
+name: uptime
+
+# The live site has to stay up until January 31. GitHub emails the owner when this fails.
+# Turn it off in the Actions tab after that.
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  API: https://krikbuzz-api-pd23.onrender.com
+  SITE: https://krikbuzz-match.vercel.app
+  # a deploy or a nap takes about a minute, and only a longer silence is worth an email
+  CURL: curl --fail-with-body --silent --show-error --max-time 60 --retry 5 --retry-delay 20 --retry-all-errors
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # answers 503 if the database is down or no ball has been bowled for 10 seconds
+      - name: The server, its database and the match
+        run: $CURL "$API/api/health/deep"
+      - name: The website
+        run: $CURL --output /dev/null --write-out '%{http_code} in %{time_total} s\n' "$SITE/match/demo"
