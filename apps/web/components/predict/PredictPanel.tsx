@@ -40,6 +40,7 @@ export function PredictPanel() {
   const token = useSession((state) => state.session?.token);
   const mine = useMatch((state) => state.mine);
   const setMine = useMatch((state) => state.setMine);
+  const forgetMine = useMatch((state) => state.forgetMine);
   const addMine = useMatch((state) => state.addMine);
   const last = useMatch((state) => state.balls.at(-1));
   const offline = useMatch((state) => state.connection.phase === 'offline');
@@ -50,9 +51,9 @@ export function PredictPanel() {
 
   // again after a dropped connection, because overs may have been scored in the meantime
   useEffect(() => {
-    if (!token) setMine([]);
+    if (!token) forgetMine();
     else if (live) getPredictions(matchId, token).then(setMine, () => undefined);
-  }, [matchId, token, live, setMine]);
+  }, [matchId, token, live, setMine, forgetMine]);
 
   if (!last) return <Skeleton />;
   const open = openOver(last);

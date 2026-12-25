@@ -1,4 +1,4 @@
-import type { MatchSummary } from '@krikbuzz/shared';
+import type { MatchSummary, Prediction } from '@krikbuzz/shared';
 import { describe, expect, it } from 'vitest';
 import { createMatchStore, scorelineOf } from '../lib/store';
 import { bowled, dot, innings, runs, wide } from './balls';
@@ -82,6 +82,19 @@ describe('match store', () => {
     ]);
     store.getState().settleOver({ instance: 1, innings: 1, over: 3 }, 12);
     expect(store.getState().mine.map((p) => p.points)).toEqual([3, null]);
+  });
+
+  it('keeps a call that was made while the list of calls was on its way', () => {
+    const store = createMatchStore(null);
+    const ids = () => store.getState().mine.map(({ id }) => id);
+    store.getState().addMine({ id: 8 } as Prediction);
+    store.getState().setMine([]);
+    expect(ids()).toEqual([8]);
+    store.getState().addMine({ id: 9 } as Prediction);
+    store.getState().setMine([{ id: 8 }, { id: 7 }] as Prediction[]);
+    expect(ids()).toEqual([9, 8, 7]);
+    store.getState().forgetMine();
+    expect(ids()).toEqual([]);
   });
 
   it('lets go of what a fan picked when a new innings starts', () => {

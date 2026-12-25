@@ -68,7 +68,9 @@ export interface MatchState {
   setViewers: (viewers: number) => void;
   addCommentary: (seq: number, text: string, source: CommentarySource) => void;
   setLeaderboard: (rows: LeaderboardRow[]) => void;
-  setMine: (mine: Prediction[]) => void;
+  /** The server's list, newest first. */
+  setMine: (stored: Prediction[]) => void;
+  forgetMine: () => void;
   addMine: (call: Prediction) => void;
   settleOver: (over: OverId, runs: number) => void;
   addChat: (messages: ChatMessage[]) => void;
@@ -153,7 +155,12 @@ export function createMatchStore(first: Snapshot | null) {
       })),
 
     setLeaderboard: (leaderboard) => set({ leaderboard }),
-    setMine: (mine) => set({ mine }),
+    // a call that was made while the list was on its way is newer than all that is in it
+    setMine: (stored) =>
+      set(({ mine }) => ({
+        mine: [...mine.filter(({ id }) => id > (stored[0]?.id ?? 0)), ...stored],
+      })),
+    forgetMine: () => set({ mine: [] }),
     addMine: (call) =>
       set(({ mine }) => ({ mine: [call, ...mine.filter(({ id }) => id !== call.id)] })),
     settleOver: ({ instance, innings, over }, runs) =>
