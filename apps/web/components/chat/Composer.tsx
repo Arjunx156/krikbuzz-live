@@ -43,7 +43,7 @@ export function Composer({ offline }: { offline: boolean }) {
 
   const placeholder = name ? `Say something as ${name}` : 'Say something';
   return (
-    <form onSubmit={(event) => void send(event)} className="border-t border-line py-3">
+    <form onSubmit={(event) => void send(event)} className="border-t border-line py-3 lg:pb-0">
       <p role="status" className="px-1 pb-2 font-semibold text-out empty:hidden">
         {waiting ? `Slow down. You can send again in ${waitS} s` : problem}
       </p>

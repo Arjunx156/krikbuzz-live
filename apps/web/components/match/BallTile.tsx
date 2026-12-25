@@ -1,7 +1,8 @@
 import { beadText, type Ball } from '@krikbuzz/shared';
 import { outcome } from '@/lib/feed';
 
-function kindOf(ball: Ball): string {
+/** What colour a ball gets, everywhere it is drawn. */
+export function kindOf(ball: Ball): string {
   if (ball.wicket) return 'wicket';
   if (ball.runsBat === 6) return 'six';
   if (ball.runsBat === 4) return 'four';

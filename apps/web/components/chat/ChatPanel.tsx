@@ -17,6 +17,7 @@ export function ChatPanel() {
   const messages = useMatch((state) => state.chat);
   const addChat = useMatch((state) => state.addChat);
   const phase = useMatch((state) => state.connection.phase);
+  const viewers = useMatch((state) => state.viewers);
   const live = phase === 'live' || phase === 'catching-up';
   const offline = phase === 'offline';
   const [failed, setFailed] = useState(false);
@@ -36,11 +37,16 @@ export function ChatPanel() {
   }, [live, load]);
 
   return (
-    <section aria-labelledby="chat-title">
-      <h2 id="chat-title" className="title text-4xl max-lg:sr-only">
-        Fan chat
-      </h2>
-      <div className="chat lg:mt-4 lg:border-t lg:border-line">
+    <section aria-labelledby="chat-title" className="tool">
+      <div className="flex items-baseline justify-between gap-4 max-lg:sr-only">
+        <h2 id="chat-title" className="title text-2xl">
+          Fan chat
+        </h2>
+        {viewers !== null && (
+          <p className="text-soft tabular-nums">{viewers.toLocaleString('en-IN')} watching</p>
+        )}
+      </div>
+      <div className="chat lg:mt-3">
         {messages ? (
           <Messages messages={messages} />
         ) : (
@@ -105,7 +111,7 @@ function Messages({ messages }: { messages: ChatMessage[] }) {
           following.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM_PX;
           if (following.current) setBehind(false);
         }}
-        className="h-full overflow-y-auto overscroll-contain py-4"
+        className="h-full overflow-y-auto overscroll-contain py-4 lg:pt-0"
       >
         <ul className="grid gap-4">
           {messages.map(({ id, userId, name, text, createdAt }) => (
@@ -118,7 +124,7 @@ function Messages({ messages }: { messages: ChatMessage[] }) {
                     {ago(now - Date.parse(createdAt))}
                   </time>
                 </p>
-                <p className="break-words">{text}</p>
+                <p className="line-clamp-8 break-words">{text}</p>
               </div>
             </li>
           ))}

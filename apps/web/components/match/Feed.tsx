@@ -1,15 +1,16 @@
 'use client';
 
-import { ballName, plural, type Ball } from '@krikbuzz/shared';
+import { plural, type Ball } from '@krikbuzz/shared';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { useMemo, useState } from 'react';
-import { dismissal, groupOvers, outcome, whoToWhom, type FeedOver } from '@/lib/feed';
 import { Flag } from '@/components/Flag';
+import { dismissal, groupOvers, type FeedOver } from '@/lib/feed';
+import { describeFocus, inFocus } from '@/lib/focus';
 import { useMatch, useRetry } from '@/lib/match';
-import { landing } from '@/lib/shots';
 import { inningsKey } from '@/lib/store';
 import { nameOf } from '@/lib/teams';
-import { BallTile } from './BallTile';
+import { BallTile, kindOf } from './BallTile';
+import { Commentary } from './Commentary';
 import { ShotMap } from './Shots';
 
 /** This over and the one before are open; older ones are a row of balls until somebody asks. */
@@ -20,19 +21,35 @@ const MORE = 20;
 /** Every ball, newest first, an over at a time. */
 export function Feed() {
   const balls = useMatch((state) => state.balls);
-  const overs = useMemo(() => groupOvers(balls), [balls]);
+  const focus = useMatch((state) => state.focus);
+  const setFocus = useMatch((state) => state.setFocus);
+  const card = useMatch((state) => state.cards.at(-1));
   const [count, setCount] = useState(FIRST);
+  const overs = useMemo(() => {
+    const last = balls.at(-1);
+    const isPicked = (ball: Ball) =>
+      ball.instance === last?.instance && ball.innings === last.innings && inFocus(ball, focus);
+    return groupOvers(focus ? balls.filter(isPicked) : balls);
+  }, [balls, focus]);
   return (
     <section aria-labelledby="feed-title">
-      <h2 id="feed-title" className="title text-[1.75rem] lg:text-4xl">
+      <h2 id="feed-title" className="sr-only">
         Ball by ball
       </h2>
+      {focus && card && (
+        <div className="flex items-center justify-between gap-4 pt-4">
+          <p className="title text-xl tabular-nums">{describeFocus(focus, card)}</p>
+          <button type="button" onClick={() => setFocus(null)} className="link min-h-11 flex-none">
+            Show every ball
+          </button>
+        </div>
+      )}
       {overs.length === 0 && <NoBallsYet />}
-      <ol className="mt-4">
+      <ol>
         {overs.slice(0, count).map((over, i) => (
           <li key={over.key}>
             {over.ending && <Ending over={over} />}
-            <Over over={over} startsOpen={i < OPEN} />
+            <Over over={over} startsOpen={i < OPEN || focus !== null} />
           </li>
         ))}
       </ol>
@@ -45,6 +62,12 @@ export function Feed() {
           Older overs
         </button>
       )}
+      {overs.length > 0 && (
+        <p className="mt-5 text-pretty text-soft">
+          Lines marked AI are written by AI from that ball&apos;s data, and checked against it
+          before anyone sees them.
+        </p>
+      )}
     </section>
   );
 }
@@ -55,14 +78,14 @@ function Over({ over, startsOpen }: { over: FeedOver; startsOpen: boolean }) {
   const open = chosen ?? startsOpen;
   const { balls, last, runs, wickets, key } = over;
   return (
-    <div className="border-t border-line">
+    <div className="border-b border-line">
       <h3>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={`over-${key}`}
           onClick={() => setChosen(!open)}
-          className="flex min-h-15 w-full flex-wrap items-center gap-x-4 gap-y-2 py-2 text-left"
+          className="flex min-h-14 w-full flex-wrap items-center gap-x-4 gap-y-2 py-2 text-left"
         >
           <span className="text-lg font-bold">Over {last.over + 1}</span>
           {!open && (
@@ -85,7 +108,7 @@ function Over({ over, startsOpen }: { over: FeedOver; startsOpen: boolean }) {
         </button>
       </h3>
       {open && (
-        <ol id={`over-${key}`} className="grid gap-2 pb-5">
+        <ol id={`over-${key}`} className="grid gap-4 pt-1 pb-5">
           {balls.toReversed().map((ball) => (
             <BallRow key={ball.seq} ball={ball} />
           ))}
@@ -96,63 +119,53 @@ function Over({ over, startsOpen }: { over: FeedOver; startsOpen: boolean }) {
 }
 
 function BallRow({ ball }: { ball: Ball }) {
-  if (ball.wicket) return <Moment ball={ball} kind="wicket" />;
-  if (ball.runsBat === 6) return <Moment ball={ball} kind="six" />;
-  if (ball.runsBat === 4) return <Moment ball={ball} kind="four" />;
+  const kind = kindOf(ball);
+  if (kind === 'wicket') return <Out ball={ball} />;
+  if (kind === 'six') return <Six ball={ball} />;
   return (
-    <li className="arrive grid grid-cols-[2.75rem_1fr] gap-x-3 py-1">
+    <li className="arrive grid grid-cols-[2.75rem_1fr_auto] gap-x-3.5">
       <BallTile ball={ball} className="size-11 text-xl" />
-      <div className="min-w-0 self-center">
-        <p>
-          <span className="mr-2 text-soft">{ballName(ball)}</span>
-          {whoToWhom(ball)}, <b className="font-semibold">{outcome(ball)}</b>
-        </p>
-        <Commentary ball={ball} className="text-soft" />
-      </div>
+      <Commentary ball={ball} />
+      <ShotMap ball={ball} className="mt-0.5 size-10" />
     </li>
   );
 }
 
-/** Arrives a moment after its ball, into a line kept free for it. Lines a model wrote say so. */
-function Commentary({ ball, className }: { ball: Ball; className: string }) {
-  const { commentary, commentarySource } = ball;
-  if (!commentary) return <p aria-hidden className={`h-lh ${className}`} />;
+/** A six gets its colour, and a map of where it went. */
+function Six({ ball }: { ball: Ball }) {
   return (
-    <p className={`arrive text-pretty ${className}`}>
-      {commentary}
-      {commentarySource === 'llm' && (
-        <abbr
-          title="Written by AI from this ball's data only"
-          className="ml-2 rounded border border-current px-1 align-middle text-xs font-semibold no-underline opacity-80"
-        >
-          AI
-        </abbr>
-      )}
-    </p>
+    <li className="arrive moment flex items-start gap-4 p-4" data-kind="six">
+      <Commentary ball={ball} className="flex-1">
+        <p className="mt-1.5 mb-2 num text-5xl">Six</p>
+      </Commentary>
+      <ShotMap ball={ball} className="size-20 sm:size-24" />
+    </li>
   );
 }
 
-const BIG = { four: 'Four', six: 'Six', wicket: 'Out' };
-
-/** A four, a six or a wicket gets a colour of its own, and a map of where the ball went. */
-function Moment({ ball, kind }: { ball: Ball; kind: 'four' | 'six' | 'wicket' }) {
-  const { wicket, batter, shot, runsBat } = ball;
+/** A wicket gets its colour, and what the batter had made of the day. */
+function Out({ ball }: { ball: Ball }) {
+  const batter = useMatch((state) =>
+    state.cards
+      .find((card) => card.instance === ball.instance && card.innings === ball.innings)
+      ?.batting.find(({ name }) => name === ball.wicket!.playerOut),
+  );
   return (
-    <li className="arrive moment flex items-center gap-4 p-4" data-kind={kind}>
-      <div className="min-w-0 flex-1">
-        <p className="num text-[3.5rem]">
-          {BIG[kind]}
-          {ball.extra && <span className="sr-only">, off a no-ball</span>}
+    <li className="arrive moment flex items-start gap-4 p-4" data-kind="wicket">
+      <Commentary ball={ball} className="flex-1">
+        <p className="mt-1.5 flex items-baseline gap-3">
+          <span className="num text-5xl">Out</span>
+          {batter && (
+            <span className="tabular-nums">
+              {batter.runs} from {plural(batter.balls, 'ball')}
+              {batter.fours > 0 && `, ${plural(batter.fours, 'four')}`}
+              {batter.sixes > 0 && `, ${plural(batter.sixes, 'six')}`}
+            </span>
+          )}
         </p>
-        <p className="mt-2.5">
-          <span className="mr-2">{ballName(ball)}</span>
-          <b>{wicket ? dismissal(ball) : batter}</b>
-        </p>
-        <Commentary ball={ball} className="" />
-      </div>
-      {!wicket && shot && (
-        <ShotMap {...landing(shot, runsBat)} className="size-22 self-start sm:size-26" />
-      )}
+        <p className="mt-2 mb-1 font-bold">{dismissal(ball)}</p>
+      </Commentary>
+      <ShotMap ball={ball} className="size-20 sm:size-24" />
     </li>
   );
 }
@@ -162,7 +175,7 @@ function Ending({ over: { last, ending } }: { over: FeedOver }) {
   const { battingTeam, score, instance, innings } = last;
   const highlights = useMatch((state) => state.highlights[inningsKey(instance, innings)]);
   return (
-    <div className="on-grass shade mb-5 rounded-lg p-5 pt-6 lg:p-7">
+    <div className="on-grass shade my-5 rounded-lg p-5 pt-6 lg:p-7">
       <p className="painted text-[3.25rem] lg:text-6xl">{ending}</p>
       <p className="mt-4 flex items-start gap-2.5">
         <Flag team={battingTeam} className="mt-1 h-4" />
@@ -187,7 +200,7 @@ function NoBallsYet() {
   const retry = useRetry();
   if (phase === 'reconnecting' || phase === 'offline') {
     return (
-      <div role="status" className="mt-4 border-t border-line pt-5">
+      <div role="status" className="pt-5">
         <p className="font-semibold">Can&apos;t reach the match. Retrying.</p>
         {phase === 'reconnecting' && (
           <button type="button" onClick={retry} className="button mt-4">
@@ -197,12 +210,10 @@ function NoBallsYet() {
       </div>
     );
   }
-  if (!started && phase === 'live') {
-    return <p className="mt-4 border-t border-line pt-5">First ball coming up</p>;
-  }
+  if (!started && phase === 'live') return <p className="pt-5">First ball coming up</p>;
   return (
-    <div aria-hidden className="mt-4 grid gap-3">
-      {[60, 44, 13, 13].map((height, i) => (
+    <div aria-hidden className="grid gap-3 pt-5">
+      {[13, 44, 13, 13].map((height, i) => (
         <div key={i} className="wait rounded-lg bg-tint" style={{ height: `${height / 4}rem` }} />
       ))}
     </div>

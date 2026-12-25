@@ -53,17 +53,17 @@ export function AskPanel() {
   }, [exchanges]);
 
   return (
-    <section aria-labelledby="ask-title">
-      <h2 id="ask-title" className="title text-4xl max-lg:sr-only">
+    <section aria-labelledby="ask-title" className="tool">
+      <h2 id="ask-title" className="title text-2xl max-lg:sr-only">
         Ask the match
       </h2>
-      <div className="chat lg:mt-4 lg:border-t lg:border-line">
+      <div className="chat lg:mt-3">
         <div
           ref={list}
           tabIndex={0}
           role="log"
           aria-label="Questions and answers"
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 lg:pt-0"
         >
           <p className="text-soft">Answers come only from the live scorecard.</p>
           {!newest && (
@@ -74,7 +74,7 @@ export function AskPanel() {
                     type="button"
                     disabled={offline || listening}
                     onClick={() => void send(question)}
-                    className="press min-h-14 w-full rounded-lg bg-tint px-4 text-left text-lg font-semibold hover:bg-line disabled:opacity-60"
+                    className="press min-h-13 w-full rounded-lg bg-tint px-4 text-left font-semibold hover:bg-line disabled:opacity-60"
                   >
                     {question}
                   </button>
@@ -119,7 +119,7 @@ export function AskPanel() {
           </ul>
         )}
         <form
-          className="border-t border-line py-3"
+          className="border-t border-line py-3 lg:pb-0"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
             void send(typed);
@@ -131,7 +131,7 @@ export function AskPanel() {
           <div className="flex gap-2">
             <input
               aria-label="Your question"
-              placeholder={listening ? 'Listening' : 'Ask about this match'}
+              placeholder={listening ? 'Listening' : 'Type a question'}
               autoComplete="off"
               enterKeyHint="go"
               maxLength={300}

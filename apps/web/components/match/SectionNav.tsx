@@ -13,9 +13,10 @@ const SECTIONS = [
 ] as const;
 
 export type Section = (typeof SECTIONS)[number]['id'];
+type OnPick = (section: Section) => void;
 
 /** Phones show one section at a time. A wide screen shows them all, so it hides this bar. */
-export function SectionNav(props: { current: Section; onPick: (section: Section) => void }) {
+export function SectionNav(props: { current: Section; onPick: OnPick }) {
   return (
     <nav aria-label="Match sections" className="section-nav">
       {SECTIONS.map(({ id, label, Icon }) => (
@@ -26,6 +27,24 @@ export function SectionNav(props: { current: Section; onPick: (section: Section)
           onClick={() => props.onPick(id)}
         >
           <Icon size={24} weight={props.current === id ? 'fill' : 'regular'} aria-hidden />
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** The same sections on a wide screen, where they are further down the page. */
+export function SectionLinks({ onPick }: { onPick: OnPick }) {
+  return (
+    <nav aria-label="On this page" className="flex gap-x-1 max-lg:hidden">
+      {SECTIONS.slice(1).map(({ id, label }) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => onPick(id)}
+          className="press min-h-11 rounded-lg px-3 font-semibold hover:bg-tint"
+        >
           {label}
         </button>
       ))}

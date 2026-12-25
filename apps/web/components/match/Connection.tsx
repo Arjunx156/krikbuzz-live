@@ -72,7 +72,7 @@ export function ConnectionButton() {
           <span className="flex text-left max-sm:flex-col max-sm:text-sm/4.5">
             {state}
             {detail && (
-              <span>
+              <span className="max-sm:text-soft">
                 <span aria-hidden className="mx-1.5 max-sm:hidden">
                   ·
                 </span>

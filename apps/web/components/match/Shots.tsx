@@ -1,45 +1,50 @@
 'use client';
 
-import { useMemo } from 'react';
+import type { Ball } from '@krikbuzz/shared';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { inFocus } from '@/lib/focus';
 import { useMatch } from '@/lib/match';
-import { FROM, shotsOf } from '@/lib/shots';
+import { FROM, landing, shotsOf } from '@/lib/shots';
+import { kindOf } from './BallTile';
 
-/** Every scoring shot of this innings, drawn on the grass from the bat to where it went. */
+const BAT = `${FROM.x} ${FROM.y.toFixed(1)}`;
+
+/** Every shot of this innings, drawn on the grass from the bat to where it went. */
 export function Shots() {
   const balls = useMatch((state) => state.balls);
-  const live = useMatch((state) => state.animate);
+  const focus = useMatch((state) => state.focus);
   const lines = useMemo(() => shotsOf(balls), [balls]);
-  const newest = balls.at(-1)?.seq;
-  return lines.map(({ seq, x, y, runs }) => {
-    const isNew = seq === newest;
+  const newest = balls.at(-1)?.seq ?? 0;
+  // the first ones run out in turn, and after that a new one goes right away
+  const [opening, setOpening] = useState(newest);
+  if (opening === 0 && newest > 0) setOpening(newest);
+  return lines.map(({ ball, x, y }, i) => {
+    const kind = kindOf(ball);
     return (
-      <g key={seq}>
-        <path
-          className="shot"
-          data-runs={runs}
-          data-new={(isNew && live) || undefined}
-          style={{ transformOrigin: `${FROM.x}px ${FROM.y}px` }}
-          d={`M${FROM.x} ${FROM.y.toFixed(1)}L${x} ${y}`}
-        />
-        {isNew && <circle className="landed" cx={x} cy={y} r={2.2} fill="#fff" />}
+      <g
+        key={ball.seq}
+        className="shot"
+        data-kind={kind}
+        data-faded={!inFocus(ball, focus) || undefined}
+        style={{ '--bat': `0 ${FROM.y}px`, '--i': ball.seq <= opening ? i : 0 } as CSSProperties}
+      >
+        <path d={`M${BAT}L${x} ${y}`} />
+        {(kind === 'wicket' || ball.seq === newest) && <circle cx={x} cy={y} r={2.4} />}
       </g>
     );
   });
 }
 
-/** One shot on a ground the size of a coin. */
-export function ShotMap({ x, y, className }: { x: number; y: number; className: string }) {
+/** Where one ball went, on a ground the size of a coin. */
+export function ShotMap({ ball, className }: { ball: Ball; className: string }) {
+  if (!ball.shot) return null;
+  const { x, y } = landing(ball.shot, ball.runsBat);
   return (
-    <svg aria-hidden viewBox="-120 -120 240 240" className={`flex-none ${className}`}>
-      <g transform="rotate(24)" fill="none" stroke="currentColor">
-        <circle r="98" strokeWidth="5" strokeOpacity=".55" />
-        <path d="M-5-16h10v32h-10z" fill="currentColor" stroke="none" fillOpacity=".55" />
-        <path
-          d={`M${FROM.x} ${FROM.y.toFixed(1)}L${x} ${y}`}
-          strokeWidth="8"
-          strokeLinecap="round"
-        />
-        <circle cx={x} cy={y} r="11" fill="currentColor" stroke="none" />
+    <svg aria-hidden viewBox="-100 -100 200 200" className={`coin ${className}`}>
+      <g transform="rotate(24)" data-kind={kindOf(ball)}>
+        <path className="pitch" d="M-6-17h12v34h-12z" />
+        <path d={`M${BAT}L${x} ${y}`} />
+        <circle cx={x} cy={y} r="13" />
       </g>
     </svg>
   );
