@@ -15,8 +15,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Live cricket, ball by ball.',
     start_url: '/match/demo',
     display: 'standalone',
-    background_color: '#2c4520',
-    theme_color: '#2c4520',
+    background_color: '#1d3fb5',
+    theme_color: '#1d3fb5',
     icons: [
       icon('192', '192x192', 'any'),
       icon('512', '512x512', 'any'),
