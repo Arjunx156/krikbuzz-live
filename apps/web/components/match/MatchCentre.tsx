@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AskPanel } from '@/components/ask/AskPanel';
 import { ChatPanel } from '@/components/chat/ChatPanel';
@@ -39,6 +39,7 @@ function Match() {
   const [tab, setTab] = useState<'live' | 'card'>('live');
   const [scrolledPast, setScrolledPast] = useState(false);
   const underScore = useRef<HTMLDivElement>(null);
+  const scoreBar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const watcher = new IntersectionObserver(([entry]) =>
@@ -47,6 +48,11 @@ function Match() {
     watcher.observe(underScore.current!);
     return () => watcher.disconnect();
   }, []);
+
+  // the small score slides while you scroll. After a tap it is there, or gone, at once
+  useLayoutEffect(() => {
+    for (const slide of scoreBar.current!.getAnimations()) slide.finish();
+  }, [section]);
 
   const pick = (next: Section) => {
     // drawn first, because the page cannot scroll to what is still hidden
@@ -82,6 +88,7 @@ function Match() {
         </section>
       </div>
       <div
+        ref={scoreBar}
         className="score-bar"
         data-shown={scrolledPast || undefined}
         data-always={section !== 'live' || undefined}
