@@ -1,6 +1,13 @@
 'use client';
 
-import { BALLS_PER_OVER, formatOvers, onStrike, plural, totalRuns } from '@krikbuzz/shared';
+import {
+  BALLS_PER_OVER,
+  ballName,
+  formatOvers,
+  onStrike,
+  plural,
+  totalRuns,
+} from '@krikbuzz/shared';
 import { CricketIcon } from '@phosphor-icons/react/dist/csr/Cricket';
 import type { ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -154,17 +161,19 @@ function ThisOver() {
   );
 }
 
-/** The newest thing that was said. An AI's line comes a few seconds after its ball. */
+/**
+ * The newest thing that was said. An AI's line comes a few seconds after its ball, when the next one
+ * may have been bowled already, so it says which ball it is about.
+ */
 function Latest() {
-  const line = useMatch(
-    (state) => state.balls.findLast(({ commentary }) => commentary !== null)?.commentary,
-  );
+  const ball = useMatch((state) => state.balls.findLast(({ commentary }) => commentary !== null));
   return (
     <p
-      key={line}
+      key={ball?.seq}
       className="arrive line-clamp-2 h-[2lh] text-pretty xl:mt-(--lap) xl:line-clamp-3 xl:h-auto xl:self-center xl:text-xl"
     >
-      {line}
+      {ball && <b className="mr-1.5 tabular-nums">{ballName(ball)}</b>}
+      {ball?.commentary}
     </p>
   );
 }
