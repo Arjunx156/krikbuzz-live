@@ -55,14 +55,27 @@ export function phaseOf(legalBalls: number): Phase {
   return over <= 15 ? 'middle' : 'death';
 }
 
-/** A steep chase makes batters swing harder: more boundaries, more wickets. */
-export function weightsFor(legalBalls: number, requiredRate: number | null): Weights {
+/** How well each place in the order bats. The first four are batters, the last few are not. */
+const SKILL = [1, 1, 1, 1, 0.95, 0.85, 0.7, 0.5, 0.35, 0.25, 0.15];
+
+/**
+ * What the next ball is likely to be. A steep chase makes batters swing harder, so there are more
+ * boundaries and more wickets. A weaker batter misses more, gets out more and hits less.
+ */
+export function weightsFor(
+  legalBalls: number,
+  requiredRate: number | null,
+  battingPlace: number,
+): Weights {
   const base = PHASE_WEIGHTS[phaseOf(legalBalls)];
-  if (requiredRate === null || requiredRate <= PRESSURE_RATE) return base;
+  const boost = requiredRate !== null && requiredRate > PRESSURE_RATE ? PRESSURE_BOOST : 1;
+  const lack = 1 - SKILL[battingPlace]!;
+  const boundaries = boost * (1.05 - 0.75 * lack);
   return {
     ...base,
-    four: base.four * PRESSURE_BOOST,
-    six: base.six * PRESSURE_BOOST,
-    wicket: base.wicket * PRESSURE_BOOST,
+    dot: base.dot * (1 + 0.6 * lack),
+    four: base.four * boundaries,
+    six: base.six * boundaries,
+    wicket: base.wicket * boost * (0.85 + 2.2 * lack),
   };
 }

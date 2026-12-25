@@ -108,6 +108,11 @@ const strikers: Team = {
 
 export const TEAMS = [hawks, panthers, drifters, strikers] as const;
 
+const leftHanders = new Set(
+  TEAMS.flatMap((team) => team.players.filter((p) => p.leftHanded).map((p) => p.name)),
+);
+export const isLeftHanded = (name: string): boolean => leftHanders.has(name);
+
 /**
  * Who plays instance n, batting side first. Fixtures alternate, and each pair swaps who bats
  * first the next time it meets. Working it out from n means a restart needs nothing saved.

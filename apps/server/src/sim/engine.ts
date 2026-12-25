@@ -15,8 +15,8 @@ import {
   type Shot,
   type WicketKind,
 } from '@krikbuzz/shared';
-import { fixture, type Player, type Team } from './players';
-import { pick, pickWeighted, type Rng } from './rng';
+import { fixture, isLeftHanded, type Player, type Team } from './players';
+import { pick, pickBy, pickWeighted, type Rng } from './rng';
 import { weightsFor, type Outcome } from './weights';
 
 // The engine is pure: state and rng in, ball and new state out. No clock, no I/O.
@@ -90,8 +90,9 @@ export function next(
   if (state.result !== null) throw new Error('match is over');
   const current = state.inningsOver ? startChase(state) : state;
   const bowler = current.bowler ?? pickBowler(current, rng);
-  const outcome =
-    forced ?? pickWeighted(rng, weightsFor(current.score.legalBalls, current.score.requiredRate));
+  const { legalBalls, requiredRate } = current.score;
+  const place = current.batting.players.findIndex((p) => p.name === current.striker);
+  const outcome = forced ?? pickWeighted(rng, weightsFor(legalBalls, requiredRate, place));
   const delivery = playOut(current, bowler, outcome, rng);
   return apply(current, bowler, delivery);
 }
@@ -112,14 +113,25 @@ export function replay(state: EngineState, ball: EngineBall): EngineState {
 }
 
 /**
- * Least-used bowler goes next, never the one who just bowled. Keeping everyone within one over
- * of each other means five bowlers with four overs each always cover all twenty.
+ * Who bowls each over: the quicks start and finish, the spinners have the middle. 0 to 2 are the
+ * last three quicks in the order, 3 and 4 the spinners, 5 the quick who bats a bit.
+ */
+const BOWLING_PLAN = [0, 1, 0, 1, 2, 3, 4, 3, 4, 2, 3, 4, 5, 3, 4, 2, 0, 1, 0, 1];
+
+/**
+ * The bowler the plan names, unless they have just bowled or have no overs left. That only happens
+ * in a match that was already on when the plan changed, and then the least-used bowler steps in.
  */
 function pickBowler(state: EngineState, rng: Rng): string {
   const bowled = (p: Player) => state.oversBowled[p.name] ?? 0;
   const available = state.bowling.players.filter(
     (p) => p.bowls && p.name !== state.lastBowler && bowled(p) < MAX_OVERS_PER_BOWLER,
   );
+  const quicks = state.bowling.players.filter((p) => p.bowls === 'pace').toReversed();
+  const spinners = state.bowling.players.filter((p) => p.bowls === 'spin');
+  const attack = [...quicks.slice(0, 3), ...spinners, ...quicks.slice(3)];
+  const planned = attack[BOWLING_PLAN[Math.floor(state.score.legalBalls / BALLS_PER_OVER)]!];
+  if (planned && available.includes(planned)) return planned.name;
   const fewest = Math.min(...available.map(bowled));
   return pick(
     rng,
@@ -176,36 +188,76 @@ function dismissal(state: EngineState, bowlerName: string, rng: Rng): Delivery {
     return { runsBat, extra: null, wicket, shot: shotFor(state, runsBat, rng) };
   }
 
-  let fielder: string | null = null;
-  if (kind === 'caught') fielder = pick(rng, fielders).name;
-  if (kind === 'stumped') fielder = fielders.find((p) => p.keeper)!.name;
-  return {
+  const out = (fielder: string | null, shot: Shot | null = null): Delivery => ({
     runsBat: 0,
     extra: null,
     wicket: { kind, playerOut: state.striker, fielder },
-    shot: null,
-  };
+    shot,
+  });
+  const keeper = fielders.find((p) => p.keeper)!.name;
+  if (kind === 'stumped') return out(keeper);
+  if (kind !== 'caught') return out(null);
+
+  // where the catch was taken goes with the ball, so the page can mark it on the ground
+  const by = pickWeighted(rng, { keeper: 0.2, bowler: 0.04, inTheDeep: 0.5, inTheRing: 0.26 });
+  if (by === 'keeper') return out(keeper, shotTo(state, between(rng, 172, 188), 0.17));
+  if (by === 'bowler') return out(bowlerName, shotTo(state, between(rng, -6, 6), 0.24));
+  const others = fielders.filter((p) => p.name !== bowlerName && !p.keeper);
+  const distance = by === 'inTheDeep' ? between(rng, 0.76, 0.96) : between(rng, 0.36, 0.46);
+  return out(pick(rng, others).name, shotTo(state, direction(rng, CATCHES), distance));
 }
 
 const between = (rng: Rng, low: number, high: number) => low + rng() * (high - low);
 
-/** Where a scoring shot went, for a right-hander, then mirrored for a left-hander. */
+/**
+ * Where the ball goes for a right-hander, as slices of the ground: from, to, and how often. 0 is
+ * straight back past the bowler, 90 is square on the off side, and minus counts the other way.
+ */
+type Slice = readonly [from: number, to: number, often: number];
+const ALONG_THE_GRASS: readonly Slice[] = [
+  [-20, 30, 20],
+  [30, 105, 30],
+  [105, 165, 10],
+  [195, 240, 10],
+  [240, 340, 30],
+];
+const FOURS: readonly Slice[] = [
+  [-20, 25, 14],
+  [30, 85, 32],
+  [85, 165, 18],
+  [195, 265, 16],
+  [275, 335, 20],
+];
+const SIXES: readonly Slice[] = [
+  [-85, -20, 52],
+  [-20, 25, 28],
+  [25, 70, 12],
+  [200, 250, 8],
+];
+const CATCHES: readonly Slice[] = [
+  [-85, -10, 45],
+  [-10, 80, 35],
+  [80, 150, 12],
+  [200, 260, 8],
+];
+
+function direction(rng: Rng, slices: readonly Slice[]): number {
+  const [from, to] = pickBy(rng, slices, ([, , often]) => often);
+  return between(rng, from, to);
+}
+
+/** Mirrored for a left-hander, whose off side is on the other side of the ground. */
+function shotTo(state: EngineState, angle: number, distance: number): Shot {
+  const angleDeg = Math.round(isLeftHanded(state.striker) ? -angle : angle);
+  return { angleDeg: (angleDeg + 720) % 360, distance: Math.round(distance * 100) / 100 };
+}
+
 function shotFor(state: EngineState, runs: number, rng: Rng): Shot | null {
   if (runs === 0) return null;
-  let angle: number;
-  let distance = 1;
-  if (runs === 6) {
-    angle = between(rng, 300, 420); // straight and leg side, wrapping past 360
-  } else if (runs === 4) {
-    angle = between(rng, 0, 360);
-  } else {
-    angle = rng() < 0.5 ? between(rng, 60, 120) : between(rng, 240, 300);
-    const [low, high] = runs === 1 ? [0.3, 0.6] : runs === 2 ? [0.55, 0.85] : [0.8, 0.95];
-    distance = Math.round(between(rng, low, high) * 100) / 100;
-  }
-  const angleDeg = Math.round(angle) % 360;
-  const striker = state.batting.players.find((p) => p.name === state.striker);
-  return { angleDeg: striker?.leftHanded ? (360 - angleDeg) % 360 : angleDeg, distance };
+  if (runs === 6) return shotTo(state, direction(rng, SIXES), 1);
+  if (runs === 4) return shotTo(state, direction(rng, FOURS), 1);
+  const [low, high] = runs === 1 ? [0.3, 0.6] : runs === 2 ? [0.55, 0.85] : [0.8, 0.95];
+  return shotTo(state, direction(rng, ALONG_THE_GRASS), between(rng, low!, high!));
 }
 
 /** Applies the laws of the game to one delivery. The only place match state changes. */

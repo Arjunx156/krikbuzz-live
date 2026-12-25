@@ -18,15 +18,17 @@ export function pick<T>(rng: Rng, items: readonly T[]): T {
   return item;
 }
 
-/** Picks a key with probability proportional to its weight. Weights need not sum to 1. */
-export function pickWeighted<K extends string>(rng: Rng, weights: Readonly<Record<K, number>>): K {
-  const entries = Object.entries(weights) as [K, number][];
-  const total = entries.reduce((sum, [, w]) => sum + w, 0);
-  let roll = rng() * total;
-  for (const [key, weight] of entries) {
-    roll -= weight;
-    if (roll < 0) return key;
+/** Picks one item, the heavier ones more often. Weights need not sum to 1. */
+export function pickBy<T>(rng: Rng, items: readonly T[], weightOf: (item: T) => number): T {
+  let roll = rng() * items.reduce((sum, item) => sum + weightOf(item), 0);
+  for (const item of items) {
+    roll -= weightOf(item);
+    if (roll < 0) return item;
   }
   // float dust can leave roll at exactly 0 after the last subtraction
-  return entries[entries.length - 1]![0];
+  return items[items.length - 1]!;
+}
+
+export function pickWeighted<K extends string>(rng: Rng, weights: Readonly<Record<K, number>>): K {
+  return pickBy(rng, Object.entries(weights) as [K, number][], ([, weight]) => weight)[0];
 }

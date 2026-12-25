@@ -1,4 +1,10 @@
-import { addBall, emptyScorecard, type EngineBall, type Scorecard } from '@krikbuzz/shared';
+import {
+  addBall,
+  addToCards,
+  emptyScorecard,
+  type EngineBall,
+  type Scorecard,
+} from '@krikbuzz/shared';
 import { describe, expect, it } from 'vitest';
 import { newMatch, next, replay, type EngineState } from '../src/sim/engine';
 import { TEAMS, fixture } from '../src/sim/players';
@@ -161,21 +167,63 @@ describe('over 200 full matches', () => {
     }
   });
 
-  it('gives a shot to every scoring stroke and to nothing else', () => {
-    for (const ball of allInnings.flat()) {
-      expect(ball.shot !== null).toBe(ball.runsBat > 0);
-      if (ball.shot) {
-        expect(ball.shot.angleDeg).toBeGreaterThanOrEqual(0);
-        expect(ball.shot.angleDeg).toBeLessThan(360);
+  it('says where every scoring stroke and every catch went, and nothing else', () => {
+    for (const { shot, runsBat, wicket } of allInnings.flat()) {
+      expect(shot !== null).toBe(runsBat > 0 || wicket?.kind === 'caught');
+      if (!shot) continue;
+      expect(shot.angleDeg).toBeGreaterThanOrEqual(0);
+      expect(shot.angleDeg).toBeLessThan(360);
+      // only a boundary reaches the rope
+      expect(shot.distance === 1).toBe(runsBat >= 4);
+    }
+  });
+
+  it('has each catch taken where that fielder stands', () => {
+    const catches = allInnings.flat().filter((ball) => ball.wicket?.kind === 'caught');
+    const keepers = new Set(
+      TEAMS.flatMap((t) => t.players.filter((p) => p.keeper)).map((p) => p.name),
+    );
+    let behind = 0;
+    for (const { wicket, shot, bowler } of catches) {
+      const fielder = wicket!.fielder!;
+      const angle = shot!.angleDeg;
+      if (keepers.has(fielder)) {
+        behind += 1;
+        expect(Math.abs(angle - 180)).toBeLessThanOrEqual(8);
+      } else if (fielder === bowler) {
+        expect(Math.min(angle, 360 - angle)).toBeLessThanOrEqual(6);
       }
     }
+    expect(behind / catches.length).toBeGreaterThan(0.12);
+    expect(behind / catches.length).toBeLessThan(0.28);
   });
 
   it('averages a believable first innings', () => {
     const totals = matches.map((m) => m.balls.filter((b) => b.innings === 1).at(-1)!.score.runs);
     const mean = totals.reduce((a, b) => a + b, 0) / totals.length;
-    expect(mean).toBeGreaterThan(145);
-    expect(mean).toBeLessThan(195);
+    expect(mean).toBeGreaterThan(155);
+    expect(mean).toBeLessThan(180);
+  });
+
+  it('has batters who can bat and tail-enders who cannot', () => {
+    const cards = matches.flatMap(({ balls }) => balls.reduce<Scorecard[]>(addToCards, []));
+    const averageAt = (place: number) => {
+      const lines = cards.flatMap((card) => card.batting[place] ?? []);
+      const outs = lines.filter((line) => line.out).length;
+      return lines.reduce((sum, line) => sum + line.runs, 0) / outs;
+    };
+    expect(averageAt(0)).toBeGreaterThan(26);
+    expect(averageAt(0)).toBeLessThan(42);
+    expect(averageAt(6)).toBeLessThan(averageAt(0));
+    expect(averageAt(10)).toBeLessThan(9);
+  });
+
+  it('starts and finishes with pace, and has spin in the middle', () => {
+    const style = new Map(TEAMS.flatMap((t) => t.players.map((p) => [p.name, p.bowls])));
+    for (const ball of allInnings.flat()) {
+      if (ball.over < 4 || ball.over >= 16) expect(style.get(ball.bowler)).toBe('pace');
+      if (ball.over === 6 || ball.over === 13) expect(style.get(ball.bowler)).toBe('spin');
+    }
   });
 
   it('rebuilds the exact state by replaying stored balls', () => {
