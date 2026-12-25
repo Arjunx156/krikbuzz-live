@@ -875,6 +875,13 @@
   transform: translateY(-100%);
   visibility: hidden;
 }
+/* a link to a section stops short of the bar, and of the tabs over it if there are any */
+.below-bar {
+  scroll-margin-top: 4.75rem;
+}
+.below-tabs {
+  scroll-margin-top: 8rem;
+}
 /* only one section of a phone has a big one */
 @media (max-width: 63.99rem) {
   .score-bar[data-always] {

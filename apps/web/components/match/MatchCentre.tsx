@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AskPanel } from '@/components/ask/AskPanel';
 import { ChatPanel } from '@/components/chat/ChatPanel';
 import { Footer } from '@/components/Footer';
@@ -48,8 +49,11 @@ function Match() {
   }, []);
 
   const pick = (next: Section) => {
-    setSection(next);
-    if (next === 'live' || next === 'card') setTab(next);
+    // drawn first, because the page cannot scroll to what is still hidden
+    flushSync(() => {
+      setSection(next);
+      if (next === 'live' || next === 'card') setTab(next);
+    });
     if (isWide()) document.getElementById(next)?.scrollIntoView();
     else scrollTo({ top: 0, behavior: 'instant' });
   };
@@ -109,21 +113,27 @@ function Match() {
               </button>
             ))}
           </div>
-          <div id="live" className={`${on('live')} ${tab === 'live' ? '' : 'lg:hidden'}`}>
+          <div
+            id="live"
+            className={`below-tabs ${on('live')} ${tab === 'live' ? '' : 'lg:hidden'}`}
+          >
             <Feed />
           </div>
-          <div id="card" className={`${on('card')} ${tab === 'card' ? '' : 'lg:hidden'}`}>
+          <div
+            id="card"
+            className={`below-tabs ${on('card')} ${tab === 'card' ? '' : 'lg:hidden'}`}
+          >
             <Scorecard onShots={showShots} />
           </div>
         </div>
         <div className="beside grid grid-cols-1 gap-5 xl:grid-cols-2">
-          <div id="predict" className={`xl:col-span-2 ${on('predict')}`}>
+          <div id="predict" className={`below-bar xl:col-span-2 ${on('predict')}`}>
             <Predictions />
           </div>
-          <div id="chat" className={on('chat')}>
+          <div id="chat" className={`below-bar ${on('chat')}`}>
             <ChatPanel />
           </div>
-          <div id="ask" className={on('ask')}>
+          <div id="ask" className={`below-bar ${on('ask')}`}>
             <AskPanel />
           </div>
         </div>
