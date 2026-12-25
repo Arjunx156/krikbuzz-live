@@ -130,6 +130,13 @@ describe('POST /api/matches/:id/chat', () => {
     await other.close();
   });
 
+  it('drops characters nobody can see, and does not trip over them', async () => {
+    const { token } = await server.signupFan();
+    const res = await say('good\u0000 ball\u202E', token);
+    expect(res.status).toBe(201);
+    expect(res.body.message.text).toBe('good ball');
+  });
+
   it('answers 422 to abuse and links, and never shows them', async () => {
     const { token } = await server.signupFan();
     const other = server.connect('matchId=demo');
@@ -169,7 +176,7 @@ describe('POST /api/matches/:id/chat', () => {
   it('is 401 without a token, 400 for bad text and 404 for no such match', async () => {
     const { token } = await server.signupFan();
     expect((await say('hello')).status).toBe(401);
-    for (const text of ['', '   ', 'x'.repeat(281), 5, undefined]) {
+    for (const text of ['', '   ', '\u200B\u2060', 'x'.repeat(281), 5, undefined]) {
       expect((await say(text, token)).status).toBe(400);
     }
     const path = '/api/matches/nope/chat';

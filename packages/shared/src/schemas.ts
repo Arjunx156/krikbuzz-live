@@ -2,16 +2,36 @@ import { z } from 'zod';
 import { BUCKETS } from './predictions';
 import { MAX_CHAT_LENGTH } from './types';
 
+/**
+ * Text as people see it. Control characters and every kind of space become one plain space, and
+ * characters that show nothing or turn the line around are dropped. The two joiners stay, because
+ * Hindi and other scripts are written with them.
+ */
+const asSeen = (text: string): string =>
+  text
+    .replace(/[\p{Cc}\p{Z}]+/gu, ' ')
+    .replace(/(?![\u200C\u200D])\p{Cf}|[\u115F\u1160\u2800\u3164\uFFA0]/gu, '')
+    .trim();
+const HAS_LETTER = /[\p{L}\p{N}]/u;
+const HAS_SOMETHING = /[^\s\u200C\u200D]/u;
+
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+// bcrypt ignores everything past 72 bytes, so a longer password would be a false promise. In most
+// Indian scripts that is 24 letters, which is why it counts bytes.
+const password = z
+  .string()
+  .refine((text) => new TextEncoder().encode(text).length <= 72, 'is too long');
 
 export const signupBody = z.object({
   email,
-  // bcrypt ignores everything past 72 bytes, so a longer password would be a false promise
-  password: z.string().min(8).max(72),
-  name: z.string().trim().min(1).max(60),
+  password: password.refine((text) => text.length >= 8, 'needs at least 8 characters'),
+  name: z.string().transform(asSeen).pipe(z.string().max(60).regex(HAS_LETTER, 'needs a letter')),
 });
 
-export const loginBody = z.object({ email, password: z.string().min(1).max(72) });
+export const loginBody = z.object({
+  email,
+  password: password.refine((text) => text !== '', 'is missing'),
+});
 
 export const matchId = z.string().regex(/^[a-z0-9-]{1,32}$/);
 
@@ -30,11 +50,13 @@ export const predictionBody = z.object({
 export const chatBody = z.object({
   text: z
     .string()
-    .transform((text) => text.replace(/\s+/g, ' ').trim())
-    .pipe(z.string().min(1).max(MAX_CHAT_LENGTH)),
+    .transform(asSeen)
+    .pipe(z.string().max(MAX_CHAT_LENGTH).regex(HAS_SOMETHING, 'is empty')),
 });
 
-export const askBody = z.object({ question: z.string().trim().min(1).max(300) });
+export const askBody = z.object({
+  question: z.string().transform(asSeen).pipe(z.string().max(300).regex(HAS_SOMETHING, 'is empty')),
+});
 
 export const simulateBody = z.discriminatedUnion('action', [
   z.object({ action: z.literal('pause') }),
@@ -43,6 +65,7 @@ export const simulateBody = z.discriminatedUnion('action', [
   z.object({ action: z.literal('inject'), event: z.enum(['wicket', 'four', 'six', 'wide']) }),
   z.object({ action: z.literal('restart') }),
   z.object({ action: z.literal('start') }),
+  z.object({ action: z.literal('remove') }),
 ]);
 
 export type SimulateBody = z.infer<typeof simulateBody>;

@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Tokens } from '../auth/jwt';
 import { hashPassword, verifyPassword } from '../auth/password';
 import type { Users } from '../auth/users';
-import { isAbusive } from '../chat/wordFilter';
+import { hasLink, isAbusive } from '../chat/wordFilter';
 import { HttpError } from '../errors';
 
 export function authRoutes(
@@ -18,7 +18,9 @@ export function authRoutes(
   app.post('/api/auth/signup', { config }, async (request, reply) => {
     const { email, name, password } = signupBody.parse(request.body);
     // names show up in chat and on the leaderboard, so they follow the same rules as a message
-    if (isAbusive(name)) throw new HttpError(422, 'bad_name', 'Pick a different name.');
+    if (isAbusive(name) || hasLink(name)) {
+      throw new HttpError(422, 'bad_name', 'Pick a different name.');
+    }
     const user = await users.create({ email, name, passwordHash: await hashPassword(password) });
     if (!user) throw new HttpError(409, 'email_taken', 'That email already has an account.');
     return reply.code(201).send({ token: await tokens.sign(user), user });
