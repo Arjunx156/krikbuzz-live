@@ -1,6 +1,6 @@
 # Deploying
 
-About ten minutes, all on free plans. The server needs a database first.
+About fifteen minutes, all on free plans. The server needs a database first, and the website needs the server.
 
 ## 1. Database: Supabase
 
@@ -24,14 +24,20 @@ Free hours are shared by every service in a Render workspace: 750 a month, and t
 
 Every deploy builds, applies new migrations and resets the two test logins.
 
-## 3. Check it
+## 3. Website: Vercel
+
+1. Import this repository and set the root directory to `apps/web`. `vercel.json` there keeps the pages in Singapore, next to the server.
+2. Add two environment variables: `NEXT_PUBLIC_API_URL`, the server's address, and `NEXT_PUBLIC_SITE_URL`, the website's own. They are built into the pages, so a change needs a new deploy.
+3. Put the website's address in `CORS_ORIGINS` in `render.yaml`, or browsers will refuse to talk to the server.
+
+## 4. Check it
 
 ```sh
 pnpm smoke --api https://<name>.onrender.com
 pnpm load --url wss://<name>.onrender.com/ws --clients 100 --seconds 60
 ```
 
-## 4. Keep it awake
+## 5. Keep it awake
 
 A free Render service sleeps after 15 minutes without traffic and takes about a minute to wake. The database can visit it every 5 minutes instead of a separate monitoring service. Run this once in Supabase's **SQL Editor**, with your own address:
 
