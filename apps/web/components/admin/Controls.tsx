@@ -232,9 +232,7 @@ function Header() {
   return (
     <header className="on-cloth hero lg:min-h-[30rem]" data-team={batting}>
       <TopBar>
-        <div className="ml-auto">
-          <Menu />
-        </div>
+        <Menu />
       </TopBar>
       <Cloth team={batting} />
       <div className="hero-words wrap pt-2 pb-8 lg:pb-12">

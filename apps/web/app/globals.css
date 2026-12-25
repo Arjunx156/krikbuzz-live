@@ -369,9 +369,32 @@
   --y: calc(100cqh - 95 * var(--s));
   grid-area: 1 / 1 / -1 / -1;
 }
+/* and on the lower side clear of the line that goes all the way across */
+.across .layer {
+  --x: 112cqw;
+  --y: calc(100cqh - 68 * var(--s));
+}
 /* a phone's picture ends in the middle of the page, so it fades out there */
 .meeting .cloth .plate {
   mask-image: linear-gradient(90deg, transparent, #000 14%);
+}
+/* the way to the match is on the first screen of a phone, with the browser's own bars on it too */
+@media (max-width: 39.99rem) and (max-height: 49rem) {
+  .meeting {
+    --badge: 5.25rem;
+  }
+  .slogan {
+    padding-top: 0.25rem;
+  }
+  .slogan h1 {
+    font-size: min(2.875rem, 100cqw / 6.6);
+  }
+  .one {
+    padding-block: 1.25rem 1rem;
+  }
+  .two {
+    padding-block: 1.75rem 0.25rem;
+  }
 }
 @media (min-width: 30rem) {
   .meeting .layer {
@@ -427,9 +450,11 @@
     margin: 0;
     padding: 0;
   }
+  .meeting > :is(.slogan, .onward) {
+    padding-right: 2rem;
+  }
   .meeting > .slogan {
     grid-area: 3 / 2;
-    padding-right: 2rem;
   }
   .slogan h1 {
     font-size: min(6rem, 100cqw / 6.6);
@@ -437,7 +462,6 @@
   .meeting > .onward {
     grid-area: 4 / 2;
     margin-top: 3rem;
-    padding-right: 1rem;
   }
   /* The badge is on the middle of the print, a little higher so that the score is clear of it. */
   .meeting .layer {

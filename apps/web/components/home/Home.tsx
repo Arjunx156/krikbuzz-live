@@ -59,14 +59,15 @@ function LiveMatch() {
   return (
     <header className="on-cloth hero meeting">
       <TopBar>
-        <div className="ml-auto flex items-center gap-5">
-          {loggedOut && (
-            <Link href="/login" className="press inline-flex min-h-11 items-center font-semibold">
-              Log in
-            </Link>
-          )}
-          <Menu />
-        </div>
+        {loggedOut && (
+          <Link
+            href="/login"
+            className="press inline-flex min-h-11 items-center px-3 font-semibold"
+          >
+            Log in
+          </Link>
+        )}
+        <Menu />
       </TopBar>
       <Cloth team={batting?.team ?? 'HAW'} />
       <div aria-hidden className="across">

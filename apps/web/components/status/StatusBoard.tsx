@@ -39,9 +39,7 @@ export function StatusBoard({ first }: { first: ServerStatus | null }) {
       <main className="min-h-svh pb-16">
         <header className="on-cloth hero lg:min-h-[28rem]">
           <TopBar>
-            <div className="ml-auto">
-              <Menu />
-            </div>
+            <Menu />
           </TopBar>
           <Cloth team="HAW" />
           <div className="hero-words wrap pt-2 pb-10 lg:pb-14">

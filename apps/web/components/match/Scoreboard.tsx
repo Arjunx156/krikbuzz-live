@@ -27,13 +27,10 @@ export function Scoreboard({ small, links }: { small: boolean; links: ReactNode 
     <header
       className={`on-cloth hero ${small ? 'bar-only max-lg:after:hidden' : 'max-lg:h-(--high)'}`}
     >
-      <TopBar>
-        {links}
-        <div className="label ml-auto flex items-center">
-          <ConnectionButton />
-          <AlertsButton />
-          <Menu />
-        </div>
+      <TopBar links={links}>
+        <ConnectionButton />
+        <AlertsButton />
+        <Menu />
       </TopBar>
       <Cloth team={batting} />
       <div className={`hero-words wrap ${onPhone}`}>
