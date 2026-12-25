@@ -251,6 +251,14 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Lesson.** The page and the match never noticed, because nothing that has to work depends on a model.
 - **Where.** `COMMENTARY_SHARE` in `apps/server/src/ai/llm.ts`, `BUDGET_MS` in `ask.ts`.
 
+### 35. Half an answer was taken for a whole one (Dec 25, `0f5562f`)
+
+- **Symptom.** One browser test in ten failed, and passed when it was run again. But its picture did not show a slow page. It showed "This page broke while loading".
+- **Cause.** The website gives the server 2.5 seconds for the first picture of a match. If the time was up after the answer had begun, reading the rest failed, and `response.json().catch(() => ({}))` turned that into an empty object. The status was still 200, so the page took `{}` for a match and crashed on the balls that were not in it.
+- **Fix.** An answer that says "ok" and cannot be read counts as no answer. The page then opens with "Finding the match", and the browser keeps trying. Three tests send half an answer, a page of some other server, and an error without JSON.
+- **Lesson.** A test that fails once and then passes has still failed once. Its error said more than running it again did.
+- **Where.** `api()` in `apps/web/lib/api.ts`, and `apps/web/test/api.test.ts`.
+
 ## Where the build differs from the plan
 
 `CLAUDE.md` was written before the first line of code. These parts of it were changed on purpose.
