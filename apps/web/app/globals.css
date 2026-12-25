@@ -998,9 +998,21 @@
   height: 2px;
   background: var(--line);
 }
+/* Satin stitch: the threads run across, and in the middle, where it is rounder, they shine. */
 .brick,
 .key {
-  background: color-mix(in oklab, var(--cloth) 42%, #fff) padding-box;
+  background:
+    linear-gradient(
+        90deg,
+        rgb(0 0 0 / 0.16),
+        transparent 22%,
+        rgb(255 255 255 / 0.22) 42%,
+        transparent 68%,
+        rgb(0 0 0 / 0.16)
+      )
+      padding-box,
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 0.75px, transparent 0 2px) padding-box,
+    color-mix(in oklab, var(--cloth) 42%, #fff) padding-box;
 }
 .brick {
   flex: none;
@@ -1052,7 +1064,10 @@
 }
 
 /* ---- buttons ---- */
+
+/* A patch of cloth, with a row of stitches just inside its edge. */
 .button {
+  position: relative;
   display: inline-flex;
   min-height: 3rem;
   align-items: center;
@@ -1060,23 +1075,34 @@
   gap: 0.6rem;
   padding: 0 1.35rem;
   border-radius: 0.5rem;
-  background: var(--accent);
+  background:
+    url('../kit/knit.webp') 0 0 / 1.5rem,
+    var(--accent);
+  background-blend-mode: hard-light;
   color: var(--on-accent);
   font-weight: 600;
   white-space: nowrap;
   transition:
     transform 160ms var(--ease-land),
-    background 160ms;
+    background-color 160ms;
+}
+.button::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed;
+  border-radius: 0.3rem;
+  opacity: 0.5;
+  pointer-events: none;
 }
 .button:hover {
-  background: color-mix(in oklab, var(--accent) 86%, var(--text));
+  background-color: color-mix(in oklab, var(--accent) 86%, var(--text));
 }
 .on-cloth .button:hover {
-  background: #e6e9f0;
+  background-color: #e6e9f0;
 }
 /* the light on the folds falls on the cloth, and not on this */
 .hero .button {
-  position: relative;
   z-index: 1;
 }
 .button:active {
@@ -1089,11 +1115,47 @@
   background: var(--tint);
   color: var(--text);
 }
+.button-quiet::after {
+  opacity: 0.3;
+}
 .button-quiet:hover {
-  background: var(--line);
+  background-color: var(--line);
 }
 .on-cloth .button-quiet:hover {
-  background: rgb(255 255 255 / 0.26);
+  background-color: rgb(255 255 255 / 0.26);
+}
+/* A question is a woven label. It is sewn on at both ends, over a band in the colour of the side. */
+.question {
+  --band: 0.75rem;
+  --stitches: repeating-linear-gradient(180deg, var(--thread) 0 4px, transparent 0 7px);
+  position: relative;
+  padding-inline: calc(var(--band) + 1rem);
+  border-radius: 2px;
+  background:
+    linear-gradient(
+      90deg,
+      var(--cloth) var(--band),
+      transparent 0 calc(100% - var(--band)),
+      var(--cloth) 0
+    ),
+    linear-gradient(#fff, #f7f8fa 45%, #eceef3);
+  box-shadow: 0 1px 2px rgb(21 23 28 / 0.25);
+  font-weight: 600;
+}
+.question::after {
+  content: '';
+  position: absolute;
+  inset: 5px calc(var(--band) / 2 - 0.75px);
+  background:
+    var(--stitches) left / 1.5px 100% no-repeat,
+    var(--stitches) right / 1.5px 100% no-repeat;
+  pointer-events: none;
+}
+.question:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+.question:disabled {
+  opacity: 0.6;
 }
 .press {
   transition: transform 160ms var(--ease-land);
@@ -1559,10 +1621,13 @@ html[data-still] *::after {
   height: 0.5rem;
   margin-block: 0.25rem 0.3rem;
   border-radius: 2px;
-  background: color-mix(in oklab, var(--cloth) 34%, #fff);
+  background:
+    linear-gradient(rgb(255 255 255 / 0.25), transparent 45%, rgb(0 0 0 / 0.14)),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.1) 0 0.75px, transparent 0 2px),
+    color-mix(in oklab, var(--cloth) 34%, #fff);
 }
 .stand[data-best] {
-  background: var(--accent);
+  background-color: var(--accent);
 }
 
 .skip-link {

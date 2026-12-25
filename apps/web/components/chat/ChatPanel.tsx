@@ -134,7 +134,7 @@ function Messages({ messages }: { messages: ChatMessage[] }) {
         <button
           type="button"
           onClick={toBottom}
-          className="button absolute bottom-3 left-1/2 min-h-11! -translate-x-1/2"
+          className="button absolute! bottom-3 left-1/2 min-h-11! -translate-x-1/2"
         >
           New messages
         </button>
