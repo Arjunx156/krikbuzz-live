@@ -21,7 +21,8 @@ test('a new fan can predict, chat and ask without a form', async ({ page, isMobi
 
   await open('Chat');
   const message = page.getByLabel('Message', { exact: true });
-  const line = `Good over that, number ${Date.now() % 1000}`;
+  // no two runs may say the same, and on the live site other fans read this
+  const line = `Hello from seat ${Date.now() % 1000}`;
   await message.fill(line);
   await message.press('Enter');
   await expect(page.getByRole('log', { name: 'Messages' }).getByText(line)).toBeVisible();

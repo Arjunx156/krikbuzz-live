@@ -20,6 +20,8 @@ test('after a dropped connection the missed balls come first', async ({ page, re
     matches = new URL('/api/matches', socket.url().replace(/^ws/, 'http')).href;
     const server = socket.connectToServer();
     server.onMessage((text) => {
+      // sent while the line was being cut, so the page never gets it
+      if (down) return;
       const message = JSON.parse(String(text)) as { type: string; seq: number };
       if (message.type === 'ball') seqs.push(message.seq);
       socket.send(text);
