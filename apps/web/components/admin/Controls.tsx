@@ -9,7 +9,7 @@ import { Ground } from '@/components/Ground';
 import { Menu } from '@/components/Menu';
 import { ApiError, getMatches, simulate, type Session } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { nameOf, worldOf } from '@/lib/teams';
+import { nameOf } from '@/lib/teams';
 import { useLatest } from '@/lib/useLatest';
 
 /** What the next ball can be made to do. */
@@ -26,13 +26,14 @@ export function Controls() {
   if (session === undefined) return <div className="min-h-svh" />;
   if (session?.user.role === 'admin') return <Panel session={session} />;
   return (
-    <main className="photo photo-low min-h-svh" data-kind="wicket" style={worldOf('PAN')}>
-      <div className="wrap flex min-h-14 items-center lg:min-h-18">
+    <main className="keep-shade on-grass relative isolate min-h-svh">
+      <Ground />
+      <div className="wrap flex min-h-15 items-center lg:min-h-18">
         <Brand />
       </div>
-      <div className="wrap pt-[8svh] lg:pt-[20svh]">
-        <h1 className="title text-5xl lg:text-7xl">Admins only</h1>
-        <p className="mt-5 mb-7 max-w-[40ch] text-lg">
+      <div className="wrap pt-[5svh] lg:pt-[18svh]">
+        <h1 className="painted text-[min(6rem,23vw)] sm:text-[6rem] lg:text-[9rem]">Admins only</h1>
+        <p className="mt-6 mb-6 max-w-[30ch] text-lg lg:text-xl">
           {session
             ? 'Your account can watch, but only match admins can change what happens.'
             : 'These controls are for match admins. Log in with an admin account to use them.'}
@@ -72,38 +73,39 @@ function Panel({ session }: { session: Session }) {
   };
 
   const batting = match?.battingTeam ?? 'HAW';
-  const bowling = match && (match.teams.a === batting ? match.teams.b : match.teams.a);
   const spare = [2, 3, 4, 5]
     .map((n) => `match-${n}`)
     .find((id) => !matches?.some((m) => m.id === id));
 
   return (
-    <div className="world" style={worldOf(batting, bowling)}>
-      <Ground />
-      <main className="wrap">
-        <div className="flex min-h-14 items-center justify-between lg:min-h-18">
-          <Brand />
-          <Menu />
+    <>
+      <div className="on-grass relative isolate [--sink:34cqw]">
+        <Ground />
+        <div className="wrap pb-36 lg:pb-20">
+          <div className="flex min-h-15 items-center justify-between lg:min-h-18">
+            <Brand />
+            <Menu />
+          </div>
+          <h1 className="painted max-w-min pt-4 text-[min(5.75rem,20vw)] sm:text-[5.75rem] lg:text-[8rem]">
+            Match controls
+          </h1>
+          <p className="mt-5 max-w-[30ch] text-lg sm:max-lg:max-w-[22ch] lg:mt-7 lg:text-xl">
+            {failed
+              ? "Can't reach the server. Trying again."
+              : 'Choose what the next ball does. Every fan sees it at the same moment.'}
+          </p>
         </div>
-        <h1 className="mt-6 text-center title text-4xl lg:text-6xl">Match controls</h1>
-        <p className="mx-auto mt-3 max-w-[30ch] text-center text-lg lg:max-w-[60ch]">
-          {failed
-            ? "Can't reach the server. Trying again."
-            : 'Choose what the next ball does. Every fan sees it at the same moment.'}
-        </p>
+      </div>
+      <main className="wrap">
         {matches && matches.length > 1 && (
-          <div
-            className="mt-6 flex flex-wrap justify-center gap-2"
-            role="group"
-            aria-label="Match to control"
-          >
+          <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Match to control">
             {matches.map(({ id }) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={id === picked}
                 onClick={() => setPicked(id)}
-                className={`press min-h-11 rounded-xl px-4 font-semibold ${id === picked ? 'bg-accent text-on-accent' : 'bg-raised'}`}
+                className={`press min-h-11 rounded-lg px-4 font-semibold ${id === picked ? 'bg-accent text-on-accent' : 'bg-tint'}`}
               >
                 {id}
               </button>
@@ -111,16 +113,16 @@ function Panel({ session }: { session: Session }) {
           </div>
         )}
 
-        <ul className="mt-8 grid grid-cols-2 gap-3 lg:mt-24 lg:grid-cols-4">
+        <ul className="mt-8 grid grid-cols-2 gap-3 lg:mt-12 lg:grid-cols-4">
           {EVENTS.map(({ event, label, kind, ball }) => (
             <li key={event}>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void send({ action: 'inject', event })}
-                className="press strap flex min-h-24 w-full items-center gap-3 px-3 title text-lg lg:gap-4 lg:px-6 lg:text-2xl"
+                className="press flex min-h-20 w-full items-center gap-3 rounded-lg bg-tint px-4 title text-lg hover:bg-line lg:gap-4 lg:px-6 lg:text-2xl"
               >
-                <span aria-hidden className="ball num size-14 text-2xl" data-kind={kind}>
+                <span aria-hidden className="ball num size-12 text-2xl" data-kind={kind}>
                   {ball}
                 </span>
                 {label}
@@ -205,7 +207,7 @@ function Panel({ session }: { session: Session }) {
             </h2>
             <pre
               role="status"
-              className={`mt-5 panel-box overflow-x-auto p-5 font-mono text-[0.9375rem] ${reply && !reply.ok ? 'text-out' : ''}`}
+              className={`mt-5 overflow-x-auto rounded-lg bg-tint p-5 font-mono text-[0.9375rem] ${reply && !reply.ok ? 'text-out' : ''}`}
             >
               {reply?.text ?? 'Nothing sent yet.'}
             </pre>
@@ -213,7 +215,7 @@ function Panel({ session }: { session: Session }) {
         </div>
       </main>
       <Footer />
-    </div>
+    </>
   );
 }
 

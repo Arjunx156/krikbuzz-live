@@ -7,7 +7,6 @@ import { Footer } from '@/components/Footer';
 import { Ground } from '@/components/Ground';
 import { Menu } from '@/components/Menu';
 import { getStatus, type ServerStatus } from '@/lib/api';
-import { worldOf } from '@/lib/teams';
 import { duration } from '@/lib/time';
 import { useLatest } from '@/lib/useLatest';
 
@@ -34,23 +33,29 @@ export function StatusBoard({ first }: { first: ServerStatus | null }) {
   const { data: status, failed } = useLatest(() => getStatus(), 2_000, first);
   const { word, line } = stateOf(status, failed);
   return (
-    <div className="world" style={worldOf('HAW', 'PAN')}>
-      <Ground />
+    <>
       {/* a full screen tall, so numbers that arrive late never push the footer around */}
-      <main className="wrap min-h-svh">
-        <div className="flex min-h-14 items-center justify-between lg:min-h-18">
-          <Brand />
-          <Menu />
-        </div>
-        <h1 className="mt-6 text-center text-lg font-bold lg:mt-4 lg:text-xl">Server status</h1>
-        <div role="status" className="text-center">
-          <p className="mt-3 score text-[min(7rem,22vw)] lg:text-[11rem]">{word}</p>
-          <p className="mt-8 text-lg tabular-nums lg:mt-12 lg:text-xl">{line}</p>
+      <main className="min-h-svh">
+        <div className="on-grass relative isolate [--sink:24cqw]">
+          <Ground />
+          <div className="wrap pb-36 lg:pb-24">
+            <div className="flex min-h-15 items-center justify-between lg:min-h-18">
+              <Brand />
+              <Menu />
+            </div>
+            <h1 className="mt-4 title text-xl lg:mt-8 lg:text-3xl">Server status</h1>
+            <div role="status">
+              <p className="painted mt-3 text-[min(7rem,25vw)] sm:text-[7rem] lg:text-[11rem]">
+                {word}
+              </p>
+              <p className="mt-5 max-w-[30ch] text-lg tabular-nums lg:mt-7 lg:text-xl">{line}</p>
+            </div>
+          </div>
         </div>
         {status && <Numbers status={status} />}
       </main>
       <Footer />
-    </div>
+    </>
   );
 }
 
@@ -58,27 +63,23 @@ function Numbers({ status }: { status: ServerStatus }) {
   const { ws, latency, db, sim, ai, chat } = status;
   const spent = Math.round(latency.tickToSendMs.p95 ?? 0);
   return (
-    <div className="mt-10 grid gap-4 lg:grid-cols-12">
-      <section
-        aria-labelledby="second"
-        className="photo rounded-2xl p-6 max-lg:[--at:62%] lg:col-span-7 lg:p-9"
-        data-kind="six"
-      >
+    <div className="wrap mt-10 grid gap-x-20 gap-y-14 lg:mt-16 lg:grid-cols-2">
+      <section aria-labelledby="second">
         <h2 id="second" className="title text-2xl lg:text-3xl">
           What we do with one second
         </h2>
-        <p className="mt-6 score text-8xl text-accent lg:text-9xl">{spent} ms</p>
-        <p className="mt-5 max-w-[38ch] text-lg">
+        <p className="mt-4 num text-8xl lg:text-[9rem]">{spent} ms</p>
+        <p className="mt-4 max-w-[48ch] text-soft">
           A ball has 1000 ms to reach every fan. This is how much the server uses, for 95 of every
           100 balls. The rest is left for the network.
         </p>
       </section>
-      <section aria-labelledby="fans" className="panel-box p-6 lg:col-span-5 lg:p-9">
+      <section aria-labelledby="fans">
         <h2 id="fans" className="title text-2xl lg:text-3xl">
           Watching now
         </h2>
-        <p className="mt-6 score text-8xl lg:text-9xl">{count(ws.connected)}</p>
-        <p className="mt-5 text-lg text-soft">
+        <p className="mt-4 num text-8xl lg:text-[9rem]">{count(ws.connected)}</p>
+        <p className="mt-4 max-w-[48ch] text-soft">
           The most at once was {ws.peak}. People whose connection dropped have been sent{' '}
           {plural(ws.replayBallsServed, 'missed ball')} again.
         </p>
@@ -128,14 +129,14 @@ const ms = (value: number | null) => (value === null ? 'No data yet' : `${value.
 const count = (value: number) => value.toLocaleString('en-IN');
 
 const List = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section aria-label={title} className="panel-box p-5 lg:col-span-6 lg:p-7">
-    <h2 className="mb-2 text-xl font-bold">{title}</h2>
+  <section aria-label={title}>
+    <h2 className="mb-3 title text-2xl">{title}</h2>
     <dl>{children}</dl>
   </section>
 );
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex items-baseline justify-between gap-4 py-1.5">
+  <div className="flex items-baseline justify-between gap-4 border-t border-line py-2.5">
     <dt className="text-soft">{label}</dt>
     <dd className="font-bold tabular-nums">{children}</dd>
   </div>

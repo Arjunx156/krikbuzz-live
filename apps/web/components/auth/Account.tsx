@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { Brand } from '@/components/Brand';
+import { Ground } from '@/components/Ground';
 import { ApiError, login, signup } from '@/lib/api';
 import { REPO_URL } from '@/lib/config';
 import { safeNext, useSession } from '@/lib/session';
-import { worldOf } from '@/lib/teams';
 import { Field } from './Field';
 
 type Errors = Partial<Record<'name' | 'email' | 'password' | 'form', string>>;
@@ -77,22 +77,19 @@ export function Account({ isNew, next }: { isNew: boolean; next?: string }) {
   const loggedIn = session && !sending;
 
   return (
-    <main
-      className="grid min-h-svh content-start lg:grid-cols-[1.25fr_1fr] lg:content-stretch"
-      style={worldOf('PAN')}
-    >
-      <div className="photo" data-kind="six">
-        <div className="flex h-full min-h-72 flex-col px-(--gutter) pb-7 lg:pb-14">
-          <div className="flex min-h-14 items-center lg:min-h-18">
+    <main className="grid min-h-svh content-start lg:grid-cols-[1.35fr_1fr] lg:content-stretch">
+      <div className="keep-shade on-grass relative isolate [--sink:58cqw]">
+        <Ground />
+        <div className="px-(--gutter) pb-7 lg:pb-14">
+          <div className="flex min-h-15 items-center lg:min-h-18">
             <Brand />
           </div>
-          <p className="mt-auto max-w-[13ch] title text-3xl lg:text-6xl">
-            Call the next over before it starts
-          </p>
+          <h1 className="painted pt-3 text-[5.75rem] lg:pt-[14svh] lg:text-[min(11rem,13vw)]">
+            {isNew ? 'Sign up' : 'Log in'}
+          </h1>
         </div>
       </div>
       <div className="px-(--gutter) pt-8 pb-12 lg:self-center lg:pl-16">
-        <h1 className="mb-7 title text-3xl lg:text-4xl">{isNew ? 'Sign up' : 'Log in'}</h1>
         {loggedIn ? (
           <div className="grid max-w-md justify-items-start gap-6">
             <p className="text-lg">You are already logged in as {session.user.email}.</p>
