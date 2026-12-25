@@ -114,6 +114,32 @@ describe('simulator', () => {
     expectConsistent(await allBalls(old));
   });
 
+  it('leaves the next ball to a server that was bowling a moment ago', async () => {
+    const old = await start({ SIM_BALL_MS: '1000' });
+    const from = lastSeq(old);
+    await until(() => lastSeq(old) > from);
+    await old.sims.stopAll();
+    const fresh = await start({ SIM_BALL_MS: '1000' });
+    await until(() => lastSeq(fresh) > lastSeq(old));
+    const [theirs, ours] = await fresh.store.ballsSince('demo', lastSeq(old) - 1, 2);
+    expect(ours!.sentAt - theirs!.sentAt).toBeGreaterThan(1200);
+  });
+
+  it('sets its clock by a server that bowls at other times', async () => {
+    const server = await start({ SIM_BALL_MS: '1500' });
+    const other = await start({ SIM_AUTOSTART: 'false' });
+    const sim = other.sims.get('demo') as unknown as { tick: () => Promise<void> };
+    const from = lastSeq(server);
+    await until(() => lastSeq(server) > from);
+    await sim.tick(); // reads our ball
+    await sim.tick(); // and bowls the next one right away, almost a whole beat before we would
+    const taken = lastSeq(other);
+    await until(() => lastSeq(server) > taken);
+    const [theirs, ours] = await server.store.ballsSince('demo', taken - 1, 2);
+    // on our old clock this would be 3000, and our fans would get every ball that late
+    expect(ours!.sentAt - theirs!.sentAt).toBeLessThan(2400);
+  });
+
   // 600 writes, which take a busy machine a while
   it('rolls into the next match with seq still rising', { timeout: 20_000 }, async () => {
     const server = await start({ SIM_BALL_MS: '20', SIM_AUTOSTART: 'false' });

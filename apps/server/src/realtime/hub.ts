@@ -88,7 +88,7 @@ export class Hub {
   publish(ball: Ball): void {
     const room = this.room(ball.matchId);
     const startedAt = performance.now();
-    const entry = toEntry({ ...ball, sentAt: Date.now() });
+    const entry = toEntry(ball);
     room.ring.push(entry);
     room.lastSeq = entry.seq;
     room.instance = ball.instance;

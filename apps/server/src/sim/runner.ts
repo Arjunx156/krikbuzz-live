@@ -19,6 +19,8 @@ const RETRY_MS = 200;
 const PAUSE_MS = 60_000;
 const ODD_SPEED_MS = 5 * 60_000;
 const CATCH_UP_LIMIT = 1000;
+/** How much longer than usual a server waits when another one is bowling, before it takes over. */
+const HEAD_START_MS = 300;
 
 export interface SimulatorDeps {
   store: Store;
@@ -112,8 +114,18 @@ export class Simulator {
   start(): void {
     if (this.running || this.isFinished()) return;
     this.running = true;
-    this.nextAt = performance.now();
+    this.nextAt = this.dueAfterOthers(); // during a deploy the old server is still bowling
     this.schedule();
+  }
+
+  /**
+   * When to bowl if the last ball may have come from another server. That server is about to bowl
+   * the next one too, so this is a little later: only if nothing has come from it by then.
+   */
+  private dueAfterOthers(): number {
+    const longest = this.ballMs + HEAD_START_MS;
+    const sinceLast = Date.now() - (this.lastBall?.sentAt ?? 0);
+    return performance.now() + Math.min(longest, Math.max(0, longest - sinceLast));
   }
 
   /** Stops the clock and waits for a ball that is already on its way to the database. */
@@ -143,12 +155,12 @@ export class Simulator {
    * after this one is done.
    */
   private async beat(): Promise<void> {
+    this.nextAt += this.ballMs; // before the tick, which moves it if another server is bowling
     try {
       await this.tick();
     } catch (err) {
       this.deps.log.error({ err, matchId: this.matchId }, 'sim_tick_failed');
     }
-    this.nextAt += this.ballMs;
     const now = performance.now();
     if (this.nextAt < now) {
       // slow database or a sleeping laptop: skip the missed beats, never bowl them in a burst
@@ -175,7 +187,7 @@ export class Simulator {
     if (seq === null) return this.catchUp();
 
     // stored first, sent second: no fan ever sees a ball that a reload would lose
-    const bare = { commentary: null, commentarySource: null, sentAt: 0 };
+    const bare = { commentary: null, commentarySource: null, sentAt: Date.now() };
     const stored: Ball = { type: 'ball', seq, ...ball, ...bare };
     const line = this.deps.lineFor?.(stored);
     if (line) Object.assign(stored, { commentary: line, commentarySource: 'template' });
@@ -224,6 +236,7 @@ export class Simulator {
       hub.publish(ball);
       this.advance(ball, state);
     }
+    this.nextAt = this.dueAfterOthers();
   }
 
   /** Moves to the state after a published ball. */
