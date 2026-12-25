@@ -1,32 +1,75 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Moderator } from '../src/ai/moderation';
 import { SlidingWindow } from '../src/chat/rateLimit';
-import { hasLink, isAbusive } from '../src/chat/wordFilter';
+import { isAbusive, isAbusiveName, isAdvert } from '../src/chat/wordFilter';
 import { FakeLlm } from './fakeLlm';
 import { createTestDb, startTestServer, until, type TestServer } from './helpers';
 
 describe('the word filter', () => {
   it.each([
     'you are a fucking idiot',
+    'FUUUUCK',
+    'what a b1tch',
+    'saala kutta',
+    'madarchod',
+    'tu chutiya hai',
+    'mc kya ball thi',
+    'kya shot tha bc',
+    'stfu everyone',
+    'tatti bowling, randi',
+    'poda punda',
+    'nee oru thevdiya',
+    'lanja kodaka',
+    'khankir chele',
+    // in disguise
     'f u c k you',
     'f.u.c.k this',
-    'FUUUUCK',
+    'f-u-c-k',
     'fück off',
     'sh1t captain',
     '$h!t bowling',
-    'what a b1tch',
     'f**k that',
+    'ｆｕｃｋ this',
+    '𝓯𝓾𝓬𝓴 this',
+    'fu\u200bck this',
+    'fuсk this', // the c is Cyrillic
+    'phuck you',
+    'fvck this',
+    'fuuck',
+    'kcuf',
+    'chu tiya captain',
+    'be hen chod',
+    'ass hole',
+    'chuuttiyaa',
+    'idioot',
+    'n i g g e r',
+    'चूतिया है ये',
+    'साले मादरचोद',
+    'भोसड़ी के',
+    'डेढ़ सौ का गाँड', // with the other nasal sign
+    'போடா புண்டை',
+    // at somebody
     'you are so stupid',
     'ur useless',
     'you guys are pathetic',
     "you're trash",
     'You suck',
+    'you absolute clown',
+    'you are a monkey',
+    'tu gadha hai kya',
+    'tum log nikamme ho',
+    'teri maa ki',
+    'get back to the kitchen',
+    'go back to your country',
+    // threats
     'go kill yourself',
+    'kill your family',
     'i will find you',
+    'I know where you live',
     'I hope you die',
-    'tu chutiya hai',
-    'saala kutta',
-    'madarchod',
+    'ghar aake maarunga tujhe',
+    'tujhe jaan se maar dunga',
+    'tumhe kaat dalenge',
   ])('blocks "%s"', (text) => {
     expect(isAbusive(text)).toBe(true);
   });
@@ -37,6 +80,7 @@ describe('the word filter', () => {
     'a classic innings, great assessment',
     'I am from Scunthorpe',
     'mishit straight to the fielder',
+    'the captain´s hit is safe',
     'he sniggered at the umpire',
     'pass the ball',
     'this is a useless shot',
@@ -47,18 +91,68 @@ describe('the word filter', () => {
     'dicky pitch, tricky spinner',
     'the bowler was hit for six 5 times!!!',
     'cocktail hour at the grape bar',
+    'this pressure will kill your run rate',
+    'shoot you a message later',
+    'four *or* six, **it** counts',
+    'my mother fan of Hawks since forever',
+    'Niger, Essex and Sussex',
+    'fire retardant pads, swanky bat',
+    'bc he bowls faster',
+    'M C Sharma to B C Roy',
+    'gud shot, sexy cover drive',
+    // Hinglish that only looks bad
     'kya shot hai yaar, mast!',
+    'kya chakka maara, uske baad chauka',
+    'saala kya over tha',
+    'pakki baat hai, jeet pakki',
+    'aaj chutti hai',
+    'chutti aaj hai kya',
+    'meri bhen chali gayi',
+    'unko hara milna mushkil hai',
+    'Gandhi ground par match hai',
+    'team ki ke liye tension',
+    'Hawks ne Panthers ko maar dala',
+    'tera record tod dunga',
+    'phir se six! photo le lo',
+    'क्या शॉट है, मज़ा आ गया',
+    'आज छुट्टी है, गांधी मैदान चलो',
+    'அருமையான ஷாட்',
   ])('lets "%s" through', (text) => {
     expect(isAbusive(text)).toBe(false);
   });
 
-  it('spots links but not scores or sentences run together', () => {
-    expect(
-      ['see http://x.co', 'www.win.xyz', 'free money at bets.com', 't.co/abc'].every(hasLink),
-    ).toBe(true);
-    expect(['15.3 overs', 'out.in the end', 'run rate 9.10', 'wow...nice'].some(hasLink)).toBe(
-      false,
-    );
+  it('allows initials in a name, though the same letters are abuse in chat', () => {
+    expect(['MC Mary', 'B.C. Roy', 'M C Sharma'].some(isAbusiveName)).toBe(false);
+    expect(isAbusiveName('chutiya no 1')).toBe(true);
+  });
+
+  it.each([
+    'see http://x.co',
+    'www.win.xyz',
+    'free money at bets.com',
+    't.co/abc',
+    'free money at bets dot com',
+    '1xbet . com',
+    'call 98765 43210',
+    'whatsapp +91-9876543210',
+    'telegram @hawks_tips',
+    'join my telegram group',
+  ])('takes "%s" for an advert', (text) => {
+    expect(isAdvert(text)).toBe(true);
+  });
+
+  it.each([
+    '15.3 overs',
+    'out.in the end',
+    'run rate 9.10',
+    'wow...nice',
+    '1 4 6 4 1 2 0 0 6 4 1 1',
+    '163 all out, then 164 for 1',
+    'we need 35 from 27',
+    'saw it on insta',
+    'dot dot dot, come on',
+  ])('does not take "%s" for one', (text) => {
+    expect(isAdvert(text)).toBe(false);
   });
 });
 

@@ -7,7 +7,7 @@ import { HttpError, tooMany } from '../errors';
 import type { Metrics } from '../metrics/metrics';
 import type { Hub } from '../realtime/hub';
 import { SlidingWindow } from './rateLimit';
-import { hasLink, isAbusive } from './wordFilter';
+import { isAbusive, isAdvert } from './wordFilter';
 
 const MESSAGES = 5;
 const WINDOW_MS = 10_000;
@@ -69,7 +69,7 @@ export class Chat {
     if (isAbusive(text)) {
       return { verdict: 'block', layer: 'local', reason: 'abusive_language' };
     }
-    if (hasLink(text) && user.role !== 'admin') {
+    if (isAdvert(text) && user.role !== 'admin') {
       return { verdict: 'block', layer: 'local', reason: 'links' };
     }
     const opinion = await this.moderator.check(text);
