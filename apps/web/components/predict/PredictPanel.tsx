@@ -12,10 +12,10 @@ import {
 } from '@krikbuzz/shared';
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { LoginButton } from '@/components/LoginButton';
 import { ApiError, getPredictions, predict } from '@/lib/api';
 import { currentOver } from '@/lib/feed';
 import { useMatch, useMatchId } from '@/lib/match';
+import { whoIsPlaying } from '@/lib/play';
 import { useSession } from '@/lib/session';
 import { MyCalls } from './MyCalls';
 
@@ -38,20 +38,22 @@ function nameOver(next: OverId, now: OverId | undefined): string {
 /** Call the runs in the next over before it starts. One call each, and it cannot be changed. */
 export function PredictPanel() {
   const matchId = useMatchId();
-  const session = useSession((state) => state.session);
-  const token = session?.token;
+  const token = useSession((state) => state.session?.token);
   const mine = useMatch((state) => state.mine);
   const setMine = useMatch((state) => state.setMine);
+  const addMine = useMatch((state) => state.addMine);
   const last = useMatch((state) => state.balls.at(-1));
   const offline = useMatch((state) => state.connection.phase === 'offline');
+  const live = useMatch((state) => state.connection.phase === 'live');
   const [picked, setPicked] = useState<{ bucket: Bucket; over: OverId } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
+  // again after a dropped connection, because overs may have been scored in the meantime
   useEffect(() => {
-    if (!token) return;
-    getPredictions(matchId, token).then(setMine, () => undefined);
-  }, [matchId, token, setMine]);
+    if (!token) setMine([]);
+    else if (live) getPredictions(matchId, token).then(setMine, () => undefined);
+  }, [matchId, token, live, setMine]);
 
   if (!last) return <Skeleton />;
   const open = openOver(last);
@@ -59,15 +61,16 @@ export function PredictPanel() {
   const called = mine.find((p) => same(p, open));
   // a tap from before the over started does not carry over to the next one
   const choice = picked && same(picked.over, open) ? picked.bucket : null;
+  const tooLate = picked && !choice && !sending;
 
   const confirm = async () => {
-    if (!choice || !token) return;
+    if (!choice) return;
     setSending(true);
     setProblem(null);
     try {
       const { innings, over } = open;
-      const made = await predict(matchId, { innings, over, bucket: choice }, token);
-      setMine([made, ...mine]);
+      const { token } = await whoIsPlaying();
+      addMine(await predict(matchId, { innings, over, bucket: choice }, token));
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : 'Not sent. Try again.');
     }
@@ -83,7 +86,11 @@ export function PredictPanel() {
         </h2>
         <p className="mt-4 title text-xl">How many runs will it go for?</p>
         <Countdown last={last} name={name} />
-        <div className="mt-5 grid grid-cols-3 gap-2" role="group" aria-label={`Runs in ${name}`}>
+        <div
+          className="buckets mt-5 grid grid-cols-3 gap-2"
+          role="group"
+          aria-label={`Runs in ${name}`}
+        >
           {BUCKETS.map((bucket) => {
             const chosen = (called?.bucket ?? choice) === bucket;
             return (
@@ -91,18 +98,17 @@ export function PredictPanel() {
                 key={bucket}
                 type="button"
                 aria-pressed={chosen}
-                disabled={!token || called !== undefined || sending || offline}
+                disabled={called !== undefined || sending || offline}
                 onClick={() => setPicked({ bucket, over: open })}
                 className="press grid min-h-28 content-between justify-items-start rounded-lg bg-white p-3 text-left text-[#13200e] aria-pressed:bg-six"
               >
-                <span className="num text-[2.75rem]">{bucket}</span>
+                <span className="num text-[min(2.75rem,13cqw)] whitespace-nowrap">{bucket}</span>
                 <span className="text-sm">{HINTS[bucket]}</span>
               </button>
             );
           })}
         </div>
         <div className="mt-3 grid min-h-12 content-center" role="status">
-          {session === null && <LoginButton to="make calls" />}
           {choice && !called && (
             <div className="flex gap-2">
               <button
@@ -124,8 +130,13 @@ export function PredictPanel() {
               box out.
             </p>
           )}
-          {session && !choice && !called && !problem && (
+          {!choice && !called && !problem && !tooLate && (
             <p>10 points for the right box, 3 for the one next to it.</p>
+          )}
+          {tooLate && (
+            <p className="font-semibold">
+              Too late, over {picked.over.over + 1} has started. You can still call {name}.
+            </p>
           )}
           {problem && <p className="font-semibold">{problem}</p>}
         </div>

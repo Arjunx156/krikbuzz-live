@@ -1,10 +1,9 @@
 'use client';
 
 import { Fragment, useState, type FormEvent } from 'react';
-import { LoginButton } from '@/components/LoginButton';
 import { ApiError, ask, type Answer } from '@/lib/api';
 import { useMatch, useMatchId } from '@/lib/match';
-import { useSession } from '@/lib/session';
+import { whoIsPlaying } from '@/lib/play';
 
 const SUGGESTIONS = [
   'Who is the top scorer?',
@@ -16,7 +15,6 @@ const SUGGESTIONS = [
 /** Questions about this match, answered from its stored balls and nothing else. */
 export function AskPanel() {
   const matchId = useMatchId();
-  const session = useSession((state) => state.session);
   const offline = useMatch((state) => state.connection.phase === 'offline');
   const [question, setQuestion] = useState('');
   const [asked, setAsked] = useState<string | null>(null);
@@ -25,12 +23,13 @@ export function AskPanel() {
   const busy = asked !== null && answer === null && problem === null;
 
   const send = async (text: string) => {
-    if (!session || !text.trim() || busy) return;
+    if (!text.trim() || busy) return;
     setAsked(text);
     setAnswer(null);
     setProblem(null);
     try {
-      setAnswer(await ask(matchId, text, session.token));
+      const { token } = await whoIsPlaying();
+      setAnswer(await ask(matchId, text, token));
       setQuestion('');
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : "Couldn't get an answer. Try again.");
@@ -59,38 +58,34 @@ export function AskPanel() {
           )}
         </div>
         {!asked && <p className="mb-4 text-soft">Answers come only from the live scorecard.</p>}
-        {session === null ? (
-          <LoginButton to="ask" quiet />
-        ) : (
-          <form
-            className="flex gap-2"
-            onSubmit={(event: FormEvent) => {
-              event.preventDefault();
-              void send(question);
-            }}
-          >
-            <input
-              aria-label="Your question"
-              placeholder={offline ? 'Ask needs a connection' : 'Ask about this match'}
-              autoComplete="off"
-              enterKeyHint="go"
-              maxLength={300}
-              value={question}
-              onChange={(event) => setQuestion(event.target.value)}
-              disabled={offline}
-              className="field min-w-0 flex-1"
-            />
-            <button type="submit" disabled={busy || offline} className="button">
-              Ask
-            </button>
-          </form>
-        )}
+        <form
+          className="flex gap-2"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void send(question);
+          }}
+        >
+          <input
+            aria-label="Your question"
+            placeholder={offline ? 'Ask needs a connection' : 'Ask about this match'}
+            autoComplete="off"
+            enterKeyHint="go"
+            maxLength={300}
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            disabled={offline}
+            className="field min-w-0 flex-1"
+          />
+          <button type="submit" disabled={busy || offline} className="button">
+            Ask
+          </button>
+        </form>
         <ul className="mt-3 flex flex-wrap gap-2">
           {SUGGESTIONS.filter((text) => text !== asked).map((text) => (
             <li key={text}>
               <button
                 type="button"
-                disabled={offline || busy || !session}
+                disabled={offline || busy}
                 onClick={() => void send(text)}
                 className="press min-h-11 rounded-lg bg-tint px-3.5 text-left hover:bg-line"
               >

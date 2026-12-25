@@ -3,9 +3,9 @@
 import { MAX_CHAT_LENGTH } from '@krikbuzz/shared';
 import { PaperPlaneRightIcon } from '@phosphor-icons/react/dist/csr/PaperPlaneRight';
 import { useState, type FormEvent } from 'react';
-import { LoginButton } from '@/components/LoginButton';
 import { ApiError, sendChat } from '@/lib/api';
 import { useMatch, useMatchId } from '@/lib/match';
+import { whoIsPlaying } from '@/lib/play';
 import { useSession } from '@/lib/session';
 import { useNow } from '@/lib/time';
 
@@ -14,7 +14,7 @@ const SHOW_COUNT_FROM = 240;
 /** The box at the bottom of the chat. What it says when it can't send comes from the server. */
 export function Composer({ offline }: { offline: boolean }) {
   const matchId = useMatchId();
-  const session = useSession((state) => state.session);
+  const name = useSession((state) => state.session?.user.name);
   const addChat = useMatch((state) => state.addChat);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -24,22 +24,14 @@ export function Composer({ offline }: { offline: boolean }) {
   const waitS = Math.ceil((waitUntil - now) / 1000);
   const waiting = waitS > 0;
 
-  if (session === undefined) return <div className="h-18" />;
-  if (session === null) {
-    return (
-      <div className="border-t border-line py-3">
-        <LoginButton to="chat" quiet />
-      </div>
-    );
-  }
-
   const send = async (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim() || waiting) return;
     setSending(true);
     setProblem(null);
     try {
-      addChat([await sendChat(matchId, text, session.token)]);
+      const { token } = await whoIsPlaying();
+      addChat([await sendChat(matchId, text, token)]);
       setText('');
     } catch (error) {
       if (!(error instanceof ApiError)) setProblem('Not sent. Try again.');
@@ -62,7 +54,7 @@ export function Composer({ offline }: { offline: boolean }) {
       <div className="flex gap-2">
         <input
           aria-label="Message"
-          placeholder="Say something"
+          placeholder={name ? `Say something as ${name}` : 'Say something'}
           autoComplete="off"
           enterKeyHint="send"
           maxLength={MAX_CHAT_LENGTH}
