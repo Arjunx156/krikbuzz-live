@@ -16,7 +16,8 @@ import { createRng, type Rng } from './rng';
 import type { Outcome } from './weights';
 
 const RETRY_MS = 200;
-const AUTO_RESUME_MS = 10 * 60_000;
+const PAUSE_MS = 60_000;
+const ODD_SPEED_MS = 5 * 60_000;
 const CATCH_UP_LIMIT = 1000;
 
 export interface SimulatorDeps {
@@ -28,6 +29,7 @@ export interface SimulatorDeps {
   ringSize: number;
   /** Scoring, commentary and so on. Called once a ball is out, so it cannot slow one down. */
   afterBall?: (ball: Ball) => void;
+  afterRemoval?: (matchId: string) => void;
 }
 
 export function headerFor(instance: number, status: MatchHeader['status']): MatchHeader {
@@ -51,6 +53,8 @@ export class Simulator {
   private running = false;
   private paused = false;
   private autoResume: NodeJS.Timeout | undefined;
+  private readonly usualMs: number;
+  private speedReset: NodeJS.Timeout | undefined;
   private timer: NodeJS.Timeout | undefined;
   private nextAt = 0;
   private inFlight: Promise<void> | null = null;
@@ -67,6 +71,7 @@ export class Simulator {
     private readonly loops: boolean,
     private readonly deps: SimulatorDeps,
   ) {
+    this.usualMs = ballMs;
     this.state = newMatch(matchId, 1);
     this.rng = createRng(deps.seed + 1);
   }
@@ -107,6 +112,7 @@ export class Simulator {
     this.running = false;
     clearTimeout(this.timer);
     clearTimeout(this.autoResume);
+    clearTimeout(this.speedReset);
     await this.inFlight;
   }
 
@@ -255,7 +261,7 @@ export class Simulator {
     this.paused = true;
     clearTimeout(this.timer);
     clearTimeout(this.autoResume);
-    this.autoResume = setTimeout(() => this.resume(), AUTO_RESUME_MS);
+    this.autoResume = setTimeout(() => this.resume(), PAUSE_MS);
   }
 
   resume(): void {
@@ -266,7 +272,12 @@ export class Simulator {
     this.schedule();
   }
 
+  /** Temporary too: after five minutes the match is back at its usual speed. */
   setSpeed(ballMs: number): void {
+    clearTimeout(this.speedReset);
+    if (ballMs !== this.usualMs) {
+      this.speedReset = setTimeout(() => this.setSpeed(this.usualMs), ODD_SPEED_MS);
+    }
     this.ballMs = ballMs;
     this.nextAt = Math.min(this.nextAt, performance.now() + ballMs);
     this.schedule();

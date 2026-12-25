@@ -48,9 +48,15 @@ export async function startServer(env: Env) {
     highlights.afterBall(ball).catch(failed);
   }
 
+  /** So a new match under an old id does not start with somebody else's leaderboard. */
+  function afterRemoval(matchId: string): void {
+    predictions.forget(matchId);
+    highlights.forget(matchId);
+  }
+
   const { SIM_SEED: seed, RING_BUFFER_SIZE: ringSize } = env;
   const sims = new SimulatorManager(
-    { store, hub, metrics, log: app.log, seed, ringSize, afterBall },
+    { store, hub, metrics, log: app.log, seed, ringSize, afterBall, afterRemoval },
     env.SIM_BALL_MS,
   );
   await sims.load();

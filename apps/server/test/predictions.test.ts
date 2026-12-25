@@ -4,12 +4,10 @@ import { createTestDb, startTestServer, until, type TestServer } from './helpers
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 let server: TestServer;
-let admin: string;
 
 beforeAll(async () => {
   db = await createTestDb();
   server = await startTestServer(db.url);
-  admin = await server.loginAdmin();
 });
 afterAll(async () => {
   await server.close();
@@ -17,8 +15,8 @@ afterAll(async () => {
 });
 
 const PATH = '/api/matches/demo/predictions';
-const control = (action: string) =>
-  server.call('POST', '/api/matches/demo/simulate', { token: admin, body: { action } });
+// straight to the simulator, because the admin route limits how often a match can be paused
+const sim = () => server.sims.get('demo');
 const demo = async () => (await server.call('GET', '/api/matches')).body.matches[0];
 const predict = (token: string | undefined, body: unknown) =>
   server.call('POST', PATH, { token, body });
@@ -36,10 +34,10 @@ async function holdMidInnings(): Promise<{ innings: 1 | 2; over: number }> {
   await until(async () => {
     const { predictionWindow } = await demo();
     if (predictionWindow.over < 2 || predictionWindow.over > 15) return false;
-    await control('pause');
+    sim().pause();
     await new Promise((resolve) => setTimeout(resolve, 60)); // let a ball in flight land
     if ((await demo()).predictionWindow.over >= 2) return true;
-    await control('resume');
+    sim().resume();
     return false;
   });
   const { innings, over } = (await demo()).predictionWindow;
@@ -53,7 +51,7 @@ describe('POST /api/matches/:id/predictions', () => {
     fan = (await server.signupFan()).token;
     open = await holdMidInnings();
     return async () => {
-      await control('resume');
+      sim().resume();
     };
   });
 
@@ -124,7 +122,7 @@ describe('scoring', () => {
     const screen = server.connect('matchId=demo');
     const open = await holdMidInnings();
     for (const [i, bucket] of picks.entries()) await predict(fans[i], { ...open, bucket });
-    await control('resume');
+    sim().resume();
     await until(async () => (await mine(fans[0]!))[0]!.points !== null);
 
     const { instance } = (await mine(fans[0]!))[0]!;

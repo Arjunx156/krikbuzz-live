@@ -61,6 +61,10 @@ export class Predictions {
     return this.boards.get(matchId) ?? { instance: null, rows: [] };
   }
 
+  forget(matchId: string): void {
+    this.boards.delete(matchId);
+  }
+
   /** Run after every ball. Most balls do not end an over, so most of the time it does nothing. */
   async afterBall(ball: Ball): Promise<void> {
     if (endsOver(ball)) await this.settle(ball.matchId, ball);

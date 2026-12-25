@@ -68,10 +68,28 @@ describe('POST /api/auth/signup', () => {
     expect(res.body.error).toBe('bad_name');
   });
 
+  it.each(['win-big.com', 't.me/freebets', 'https://x.dev'])(
+    'answers 422 to the name "%s", which is an advert',
+    async (name) => {
+      expect((await signup({ email: 'n@test.dev', password: 'longenough', name })).status).toBe(
+        422,
+      );
+    },
+  );
+
+  it('drops characters nobody can see from a name', async () => {
+    const name = ' As\u200Bha\u202E \u0000 Rao ';
+    const res = await signup({ email: 'unseen@test.dev', password: 'longenough', name });
+    expect(res.body.user.name).toBe('Asha Rao');
+  });
+
+  const good = { email: 'a@b.dev', password: 'longenough', name: 'A' };
   it.each([
-    ['a bad email', { email: 'nope', password: 'longenough', name: 'A' }, 'email'],
-    ['a short password', { email: 'a@b.dev', password: 'short', name: 'A' }, 'password'],
-    ['a blank name', { email: 'a@b.dev', password: 'longenough', name: '  ' }, 'name'],
+    ['a bad email', { ...good, email: 'nope' }, 'email'],
+    ['a short password', { ...good, password: 'short' }, 'password'],
+    ['a password bcrypt would cut short', { ...good, password: 'क'.repeat(25) }, 'password'],
+    ['a blank name', { ...good, name: '  ' }, 'name'],
+    ['an invisible name', { ...good, name: '\u3164\u200D' }, 'name'],
   ])('rejects %s with 400 and names the field', async (_, body, field) => {
     const res = await signup(body);
     expect(res.status).toBe(400);
@@ -229,6 +247,43 @@ describe('POST /api/matches/:id/simulate', () => {
     expect(res.status).toBe(200);
     const { matches } = (await server.call('GET', '/api/matches')).body;
     expect(matches.map((m: { id: string }) => m.id)).toEqual(['demo', 'second']);
+  });
+
+  it('starts a match once, however many ask for it at the same moment', async () => {
+    const start = () =>
+      server.call('POST', '/api/matches/twice/simulate', {
+        token: admin,
+        body: { action: 'start' },
+      });
+    const replies = await Promise.all([start(), start()]);
+    expect(replies.map((res) => res.status)).toEqual([200, 200]);
+    const watcher = server.connect('matchId=twice&since=0');
+    await watcher.until(() => watcher.balls.length >= 12);
+    expect(watcher.seqs).toEqual(range(1, watcher.seqs.length));
+    await watcher.close();
+  });
+
+  it('takes a match away, but never the demo', async () => {
+    const remove = (id: string) =>
+      server.call('POST', `/api/matches/${id}/simulate`, {
+        token: admin,
+        body: { action: 'remove' },
+      });
+    const watcher = server.connect('matchId=twice');
+    await watcher.until(() => watcher.balls.length >= 1);
+    expect((await remove('twice')).status).toBe(200);
+    expect((await watcher.closed).code).toBe(4004);
+    expect((await server.call('GET', '/api/matches/twice/balls')).status).toBe(404);
+    expect((await remove('demo')).status).toBe(409);
+  });
+
+  it('lets nobody force ball after ball', async () => {
+    const statuses = [];
+    for (let i = 0; i < 7; i += 1) {
+      statuses.push((await simulate(admin, { action: 'inject', event: 'wicket' })).status);
+    }
+    expect(statuses.at(-1)).toBe(429);
+    expect(statuses[0]).toBe(200);
   });
 
   it('is 404 for other actions on an unknown match', async () => {

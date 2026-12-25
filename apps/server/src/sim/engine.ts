@@ -257,7 +257,7 @@ function shotFor(state: EngineState, runs: number, rng: Rng): Shot | null {
   if (runs === 6) return shotTo(state, direction(rng, SIXES), 1);
   if (runs === 4) return shotTo(state, direction(rng, FOURS), 1);
   const [low, high] = runs === 1 ? [0.3, 0.6] : runs === 2 ? [0.55, 0.85] : [0.8, 0.95];
-  return shotTo(state, direction(rng, ALONG_THE_GRASS), between(rng, low!, high!));
+  return shotTo(state, direction(rng, ALONG_THE_GRASS), between(rng, low, high));
 }
 
 /** Applies the laws of the game to one delivery. The only place match state changes. */

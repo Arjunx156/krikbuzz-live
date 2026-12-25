@@ -9,3 +9,9 @@ export class HttpError extends Error {
     super(message);
   }
 }
+
+/** 429. The error handler puts the wait in a Retry-After header too. */
+export const tooMany = (waitMs: number, message: string): HttpError =>
+  new HttpError(429, 'rate_limited', `${message} in ${Math.ceil(waitMs / 1000)} s.`, {
+    retryAfterMs: waitMs,
+  });

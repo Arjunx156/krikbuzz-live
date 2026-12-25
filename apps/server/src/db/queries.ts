@@ -241,6 +241,11 @@ export class Store {
     );
   }
 
+  /** The match and everything that hangs off it: balls, commentary, predictions and chat. */
+  async deleteMatch(id: string): Promise<void> {
+    await this.pool.query('delete from matches where id = $1', [id]);
+  }
+
   /** Drops all but the newest `keep` instances of each match. last_seq is untouched. */
   async deleteOldInstances(keep: number): Promise<number> {
     const { rowCount } = await this.pool.query(

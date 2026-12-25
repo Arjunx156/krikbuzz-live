@@ -30,6 +30,10 @@ export class Highlights {
     return this.done.get(matchId) ?? [];
   }
 
+  forget(matchId: string): void {
+    this.done.delete(matchId);
+  }
+
   /** After a restart: our own words for innings that ended before it, without using up any calls. */
   restore(matchId: string): void {
     const balls = this.hub.recentBalls(matchId);

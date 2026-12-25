@@ -1,13 +1,24 @@
 import type { MatchSummary, SimulateBody } from '@krikbuzz/shared';
-import { HttpError } from '../errors';
+import { SlidingWindow } from '../chat/rateLimit';
+import { HttpError, tooMany } from '../errors';
 import { headerFor, Simulator, type SimulatorDeps } from './runner';
 
 export const DEMO = 'demo';
 const MAX_MATCHES = 5;
+const MINUTE = 60_000;
 
 /** Every match this server knows about, one simulator each. */
 export class SimulatorManager {
   private readonly sims = new Map<string, Simulator>();
+  /** Matches on their way in. Two quick clicks on "start" must not make two of the same one. */
+  private readonly starting = new Map<string, Promise<Simulator>>();
+  /** The admin login is public, so nobody can do so much of one thing that it ruins the match. */
+  private readonly pace: Partial<Record<SimulateBody['action'], SlidingWindow>> = {
+    pause: new SlidingWindow(2, 5 * MINUTE),
+    inject: new SlidingWindow(6, MINUTE),
+    restart: new SlidingWindow(1, MINUTE),
+    start: new SlidingWindow(3, MINUTE),
+  };
 
   constructor(
     private readonly deps: SimulatorDeps,
@@ -53,8 +64,11 @@ export class SimulatorManager {
 
   /** Runs one admin action and returns the match's state after it. */
   async control(id: string, body: SimulateBody) {
-    if (body.action === 'start' && !this.has(id)) return (await this.startNew(id)).status();
-    const sim = this.get(id);
+    const isNew = body.action === 'start' && !this.has(id);
+    if (!isNew) this.get(id);
+    const waitMs = this.pace[body.action]?.take(isNew ? 'new' : id) ?? 0;
+    if (waitMs > 0) throw tooMany(waitMs, 'That was done a moment ago. Try again');
+    const sim = isNew ? await this.startNew(id) : this.get(id);
     switch (body.action) {
       case 'start':
       case 'resume':
@@ -73,19 +87,49 @@ export class SimulatorManager {
       case 'restart':
         sim.restart();
         break;
+      case 'remove':
+        await this.remove(id);
+        break;
     }
     return sim.status();
   }
 
-  private async startNew(id: string): Promise<Simulator> {
-    if (this.sims.size >= MAX_MATCHES) {
-      throw new HttpError(409, 'too_many_matches', `Only ${MAX_MATCHES} matches can exist.`);
-    }
+  private startNew(id: string): Promise<Simulator> {
+    const already = this.starting.get(id);
+    if (already) return already;
+    const sim = this.create(id).finally(() => this.starting.delete(id));
+    this.starting.set(id, sim);
+    return sim;
+  }
+
+  private async create(id: string): Promise<Simulator> {
+    if (this.sims.size >= MAX_MATCHES) await this.makeRoom();
     // the fixture after the demo's, so two different games are on
     const instance = this.get(DEMO).status().instance + 1;
     await this.deps.store.ensureMatch(id, instance, headerFor(instance, 'live'));
     const sim = await this.add(id, instance, 0);
     sim.start();
     return sim;
+  }
+
+  /** A finished match that nobody is watching makes way for a new one. */
+  private async makeRoom(): Promise<void> {
+    const done = this.summaries().find(
+      ({ id, status }) => status === 'completed' && !this.deps.hub.isWatched(id),
+    );
+    if (!done) {
+      throw new HttpError(409, 'too_many_matches', `Only ${MAX_MATCHES} matches can be on.`);
+    }
+    await this.remove(done.id);
+  }
+
+  /** Takes a match away for good, with its balls, predictions and chat. */
+  private async remove(id: string): Promise<void> {
+    if (id === DEMO) throw new HttpError(409, 'demo_stays', 'The demo match always stays on.');
+    await this.get(id).stop();
+    this.sims.delete(id);
+    this.deps.hub.closeRoom(id);
+    await this.deps.store.deleteMatch(id);
+    this.deps.afterRemoval?.(id);
   }
 }

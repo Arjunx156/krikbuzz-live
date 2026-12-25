@@ -1,7 +1,7 @@
 import type { Ball } from '@krikbuzz/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { FanStore } from '../db/fans';
-import { HttpError } from '../errors';
+import { tooMany } from '../errors';
 import type { Metrics } from '../metrics/metrics';
 import { SlidingWindow } from '../chat/rateLimit';
 import { isGrounded } from './grounding';
@@ -46,12 +46,7 @@ export class Asker {
 
   async answer(matchId: string, userId: string, question: string, recent: Ball[]): Promise<Answer> {
     const waitMs = this.pace.take(userId);
-    if (waitMs > 0) {
-      const seconds = Math.ceil(waitMs / 1000);
-      throw new HttpError(429, 'rate_limited', `Too many questions. Ask again in ${seconds} s.`, {
-        retryAfterMs: waitMs,
-      });
-    }
+    if (waitMs > 0) throw tooMany(waitMs, 'Too many questions. Ask again');
 
     const startedAt = performance.now();
     const view = viewOf(recent);

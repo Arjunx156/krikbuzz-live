@@ -3,7 +3,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Moderator } from '../ai/moderation';
 import type { Identity } from '../auth/jwt';
 import type { FanStore, ModerationEntry } from '../db/fans';
-import { HttpError } from '../errors';
+import { HttpError, tooMany } from '../errors';
 import type { Metrics } from '../metrics/metrics';
 import type { Hub } from '../realtime/hub';
 import { SlidingWindow } from './rateLimit';
@@ -38,10 +38,7 @@ export class Chat {
     const waitMs = this.pace.take(`${matchId}:${user.id}`);
     if (waitMs > 0) {
       this.metrics.chat.rateLimited += 1;
-      const seconds = Math.ceil(waitMs / 1000);
-      throw new HttpError(429, 'rate_limited', `Slow down. You can send again in ${seconds} s.`, {
-        retryAfterMs: waitMs,
-      });
+      throw tooMany(waitMs, 'Slow down. You can send again');
     }
 
     const startedAt = performance.now();
