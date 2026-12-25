@@ -7,6 +7,8 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().startsWith('postgres'),
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  // only for more than one server, which then share each match
+  REDIS_URL: z.string().startsWith('redis').optional(),
   CORS_ORIGINS: z.string().default('http://localhost:3000').transform(list),
   AUTH_ATTEMPTS_PER_MIN: z.coerce.number().int().min(1).default(10),
   // the contest requires a ball at least every 3 seconds

@@ -63,6 +63,13 @@ export class Predictions {
     return this.boards.get(matchId) ?? { instance: null, rows: [] };
   }
 
+  /** Adds the points up again. Also run when another server has scored an over. */
+  async refresh(matchId: string): Promise<Leaderboard> {
+    const board = await this.store.leaderboard(matchId, BOARD_SIZE);
+    this.boards.set(matchId, board);
+    return board;
+  }
+
   forget(matchId: string): void {
     this.boards.delete(matchId);
   }
@@ -88,8 +95,7 @@ export class Predictions {
       }
       if (overs.length === 0 && this.boards.has(matchId)) return; // nobody's points changed
     }
-    const board = await this.store.leaderboard(matchId, BOARD_SIZE);
-    this.boards.set(matchId, board);
+    const board = await this.refresh(matchId);
     if (board.instance === null) return;
     this.hub.broadcast(matchId, {
       type: 'leaderboard',

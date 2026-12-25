@@ -12,6 +12,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import type { Store } from '../db/queries';
 import type { Metrics } from '../metrics/metrics';
 import { clientIp } from '../net';
+import { noBus, type Bus } from './bus';
 import { CLOSE, closeWith } from './protocol';
 import { RingBuffer, toEntry, type Entry } from './ringBuffer';
 
@@ -22,6 +23,8 @@ const REPLAY_BUFFERED_BYTES = 256_000;
 const HEARTBEAT_MS = 25_000;
 const MAX_MISSED_PINGS = 2;
 const STATUS_MS = 5_000;
+/** A server that has not said how many are watching for this long has gone. */
+const MAX_SILENCE_MS = 3 * STATUS_MS;
 const GOODBYE_MS = 1_000;
 /** A line of commentary is written up to about ten seconds after its ball: four balls, and some. */
 const LINES_TO_REPEAT = 6;
@@ -51,6 +54,8 @@ interface Room {
 export class Hub {
   private readonly rooms = new Map<string, Room>();
   private readonly clientsPerIp = new Map<string, number>();
+  /** What each of the other servers last said about how many are watching there. */
+  private readonly elsewhere = new Map<string, { viewers: Record<string, number>; at: number }>();
   private readonly timers: NodeJS.Timeout[];
   // Compression stays off: balls are about 700 bytes, and deflate would cost CPU per client.
   private readonly wss = new WebSocketServer({
@@ -63,6 +68,7 @@ export class Hub {
     private readonly store: HistoryStore,
     private readonly metrics: Metrics,
     private readonly ringSize: number,
+    private readonly bus: Bus = noBus,
   ) {
     this.timers = [
       setInterval(() => this.heartbeat(), HEARTBEAT_MS),
@@ -96,18 +102,28 @@ export class Hub {
     this.metrics.broadcastLoopMs.add(performance.now() - startedAt);
   }
 
-  /**
-   * Everything that is not a ball: innings end, viewer counts and so on. Scores and commentary can
-   * be ready after an admin has taken their match away, and then there is nobody left to tell.
-   */
+  /** Tells every fan of a match, on this server and on the others: chat, results and so on. */
   broadcast(matchId: string, event: ServerEvent): void {
-    const room = this.rooms.get(matchId);
-    if (room) this.sendToRoom(room, null, JSON.stringify(event));
+    this.deliver(matchId, event);
+    this.bus.send({ kind: 'event', matchId, event });
   }
 
-  /** Adds a line to a ball that is already out, for fans here now and for later replays. */
+  /**
+   * Tells only the fans connected here. Scores and commentary can be ready after an admin has
+   * taken their match away, and then there is nobody left to tell.
+   */
+  deliver(matchId: string, event: ServerEvent): void {
+    const room = this.rooms.get(matchId);
+    if (!room) return;
+    if (event.type === 'commentary') {
+      // the ball is already out, so its line also has to be added to what later replays read
+      const { ballSeq, text, source } = event;
+      room.ring.update(ballSeq, { commentary: text, commentarySource: source });
+    }
+    this.sendToRoom(room, null, JSON.stringify(event));
+  }
+
   addCommentary(matchId: string, ballSeq: number, text: string, source: CommentarySource): void {
-    this.rooms.get(matchId)?.ring.update(ballSeq, { commentary: text, commentarySource: source });
     this.broadcast(matchId, { type: 'commentary', ballSeq, text, source });
   }
 
@@ -280,9 +296,15 @@ export class Hub {
   }
 
   private broadcastViewers(): void {
+    this.bus.send({ kind: 'viewers', viewers: this.viewersHere() });
     for (const [matchId, viewers] of Object.entries(this.viewers())) {
-      if (viewers > 0) this.broadcast(matchId, { type: 'status', viewers });
+      if (viewers > 0) this.deliver(matchId, { type: 'status', viewers });
     }
+  }
+
+  /** How many are watching on another server. One that has gone quiet is forgotten in viewers(). */
+  hearViewers(server: string, viewers: Record<string, number>): void {
+    this.elsewhere.set(server, { viewers, at: Date.now() });
   }
 
   // --- small helpers ---------------------------------------------------------------------
@@ -297,11 +319,20 @@ export class Hub {
   }
 
   isWatched(matchId: string): boolean {
-    const clients = this.rooms.get(matchId)?.clients ?? [];
-    return [...clients].some((client) => client.isWatching);
+    return (this.viewers()[matchId] ?? 0) > 0;
   }
 
+  /** How many are watching each match, on all servers together. */
   viewers(): Record<string, number> {
+    const total = this.viewersHere();
+    for (const [server, { viewers, at }] of this.elsewhere) {
+      if (Date.now() - at > MAX_SILENCE_MS) this.elsewhere.delete(server);
+      else for (const id of Object.keys(total)) total[id]! += viewers[id] ?? 0;
+    }
+    return total;
+  }
+
+  private viewersHere(): Record<string, number> {
     const watching = ({ clients }: Room) => [...clients].filter((c) => c.isWatching).length;
     return Object.fromEntries([...this.rooms].map(([id, room]) => [id, watching(room)]));
   }

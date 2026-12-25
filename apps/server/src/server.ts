@@ -17,6 +17,7 @@ import { Metrics } from './metrics/metrics';
 import { Predictions } from './predictions/service';
 import { WicketAlerts } from './push/alerts';
 import { pushKeys } from './push/keys';
+import { noBus, openBus, type BusMessage } from './realtime/bus';
 import { Hub } from './realtime/hub';
 import { Snapshots } from './realtime/snapshot';
 import { SimulatorManager } from './sim/manager';
@@ -34,7 +35,10 @@ export async function startServer(env: Env) {
   const metrics = new Metrics();
   const store = new Store(pool);
   const users = new Users(pool);
-  const hub = new Hub(store, metrics, env.RING_BUFFER_SIZE);
+  // servers that share a database show the same matches, so they are the ones that should talk
+  const channel = `krikbuzz${new URL(env.DATABASE_URL).pathname}`;
+  const bus = env.REDIS_URL ? await openBus(env.REDIS_URL, channel, app.log) : noBus;
+  const hub = new Hub(store, metrics, env.RING_BUFFER_SIZE, bus);
 
   const fans = new FanStore(pool);
   const llm = createLlm(env, app.log);
@@ -70,10 +74,26 @@ export async function startServer(env: Env) {
 
   const { SIM_SEED: seed, RING_BUFFER_SIZE: ringSize } = env;
   const sims = new SimulatorManager(
-    { store, hub, metrics, log: app.log, seed, ringSize, lineFor, afterBall, afterRemoval },
+    { store, hub, bus, metrics, log: app.log, seed, ringSize, lineFor, afterBall, afterRemoval },
     env.SIM_BALL_MS,
   );
   await sims.load();
+
+  /** What the other servers say, when there are any. */
+  async function hear(message: BusMessage, from: string): Promise<void> {
+    if (message.kind === 'ball') await sims.follow(message.ball);
+    if (message.kind === 'control') await sims.apply(message.matchId, message.body);
+    if (message.kind === 'viewers') hub.hearViewers(from, message.viewers);
+    if (message.kind === 'event') {
+      const { matchId, event } = message;
+      hub.deliver(matchId, event);
+      // these two are asked for over HTTP as well, and we have not worked them out ourselves
+      if (event.type === 'leaderboard') await predictions.refresh(matchId);
+      if (event.type === 'innings_summary') highlights.keep(matchId, event);
+    }
+  }
+  bus.listen(hear);
+
   for (const { id } of sims.summaries()) {
     await predictions.settle(id, sims.get(id).lastBall);
     highlights.restore(id);
@@ -114,6 +134,7 @@ export async function startServer(env: Env) {
     await sims.stopAll();
     commentator.close();
     hub.close();
+    bus.close();
     await app.close();
     await pool.end();
   }

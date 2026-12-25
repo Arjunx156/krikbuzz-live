@@ -42,7 +42,10 @@ export class Highlights {
       if (!inningsIsOver(last.score)) continue;
       const view = viewOf(balls.slice(0, i + 1));
       // the start of the oldest match may have dropped out of memory
-      if (view && view.balls[0]!.display <= '0.1') this.keep(last, factsAbout(view).map(ourWords));
+      if (view && view.balls[0]!.display <= '0.1') {
+        const { instance, innings } = last;
+        this.keep(matchId, { instance, innings, highlights: factsAbout(view).map(ourWords) });
+      }
     }
   }
 
@@ -52,11 +55,12 @@ export class Highlights {
     const view = viewOf(this.hub.recentBalls(matchId));
     if (!view) return;
     const highlights = await this.write(factsAbout(view), view.squads);
-    this.keep(ball, highlights);
+    this.keep(matchId, { instance, innings, highlights });
     this.hub.broadcast(matchId, { type: 'innings_summary', instance, innings, highlights });
   }
 
-  private keep({ matchId, instance, innings }: Ball, highlights: string[]): void {
+  /** Also run when another server has written them. */
+  keep(matchId: string, { instance, innings, highlights }: InningsHighlights): void {
     this.done.set(matchId, [...this.of(matchId), { instance, innings, highlights }].slice(-KEEP));
   }
 

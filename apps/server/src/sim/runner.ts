@@ -9,6 +9,7 @@ import {
 import type { FastifyBaseLogger } from 'fastify';
 import type { MatchHeader, Store } from '../db/queries';
 import type { Metrics } from '../metrics/metrics';
+import type { Bus } from '../realtime/bus';
 import type { Hub } from '../realtime/hub';
 import { newMatch, next, replay, type EngineState } from './engine';
 import { fixture } from './players';
@@ -25,6 +26,7 @@ const HEAD_START_MS = 300;
 export interface SimulatorDeps {
   store: Store;
   hub: Hub;
+  bus: Bus;
   metrics: Metrics;
   log: FastifyBaseLogger;
   seed: number;
@@ -173,7 +175,7 @@ export class Simulator {
   // --- one ball --------------------------------------------------------------------------
 
   private async tick(): Promise<void> {
-    const { metrics, hub } = this.deps;
+    const { metrics, hub, bus } = this.deps;
     const startedAt = performance.now();
     if (this.restartRequested || this.state.result !== null) this.startNextMatch();
 
@@ -191,9 +193,11 @@ export class Simulator {
     const stored: Ball = { type: 'ball', seq, ...ball, ...bare };
     const line = this.deps.lineFor?.(stored);
     if (line) Object.assign(stored, { commentary: line, commentarySource: 'template' });
+    bus.send({ kind: 'ball', ball: stored }); // before our own fans, because it has further to go
     hub.publish(stored);
     metrics.tickToSendMs.add(performance.now() - startedAt);
     this.advance(stored, state);
+    this.deps.afterBall?.(stored);
   }
 
   /** Tries twice. If both fail it throws, and `pending` keeps the ball for the next beat. */
@@ -223,20 +227,41 @@ export class Simulator {
    * Both have the same answer: take what the database has and carry on from there.
    */
   private async catchUp(): Promise<void> {
-    const { store, hub, metrics } = this.deps;
+    const { store, metrics } = this.deps;
     metrics.writeConflicts += 1;
     const stored = await store.ballsSince(this.matchId, this.lastSeq, CATCH_UP_LIMIT);
     for (const ball of stored) {
-      let from = this.state;
-      if (ball.instance !== from.instance) {
-        from = newMatch(this.matchId, ball.instance);
-        this.restartRequested = false;
-      }
-      const state = this.replayAll(from, [ball]);
-      hub.publish(ball);
-      this.advance(ball, state);
+      this.passOn(ball);
+      this.deps.afterBall?.(ball);
     }
     this.nextAt = this.dueAfterOthers();
+  }
+
+  /** A ball that another server has bowled and stored. Our fans get it at once. */
+  async follow(ball: Ball): Promise<void> {
+    while (this.inFlight) await this.inFlight; // our own beat may be after the same seq
+    if (ball.seq < this.lastSeq) return;
+    const missedSome = ball.seq > this.lastSeq + 1;
+    if (ball.seq === this.lastSeq + 1) {
+      this.pending = null;
+      this.forced = undefined;
+      this.passOn(ball);
+    }
+    // if we missed some we go now: the database turns our ball down and hands us theirs
+    this.nextAt = missedSome ? performance.now() : this.dueAfterOthers();
+    this.schedule();
+  }
+
+  /** Shows a ball that is stored already to our fans, and moves our match on to it. */
+  private passOn(ball: Ball): void {
+    let from = this.state;
+    if (ball.instance !== from.instance) {
+      from = newMatch(this.matchId, ball.instance);
+      this.restartRequested = false;
+    }
+    const state = this.replayAll(from, [ball]);
+    this.deps.hub.publish(ball);
+    this.advance(ball, state);
   }
 
   /** Moves to the state after a published ball. */
@@ -246,16 +271,16 @@ export class Simulator {
     this.lastBall = ball;
     this.lastBallAt = Date.now();
     if (state.inningsOver) this.announceEnd(ball, state);
-    this.deps.afterBall?.(ball);
   }
 
+  /** Only to the fans here, because every server follows the match and says this by itself. */
   private announceEnd(ball: Ball, state: EngineState): void {
     const { hub } = this.deps;
     const { instance, innings } = ball;
     const { runs, wickets, overs } = ball.score;
-    hub.broadcast(this.matchId, { type: 'innings_end', instance, innings, runs, wickets, overs });
+    hub.deliver(this.matchId, { type: 'innings_end', instance, innings, runs, wickets, overs });
     if (state.result === null) return;
-    hub.broadcast(this.matchId, { type: 'match_end', instance, result: state.result });
+    hub.deliver(this.matchId, { type: 'match_end', instance, result: state.result });
     if (!this.loops) this.running = false;
   }
 

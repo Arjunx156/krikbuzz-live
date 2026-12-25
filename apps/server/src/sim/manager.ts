@@ -1,4 +1,4 @@
-import type { MatchSummary, SimulateBody } from '@krikbuzz/shared';
+import type { Ball, MatchSummary, SimulateBody } from '@krikbuzz/shared';
 import { SlidingWindow } from '../chat/rateLimit';
 import { HttpError, tooMany } from '../errors';
 import { headerFor, Simulator, type SimulatorDeps } from './runner';
@@ -62,12 +62,25 @@ export class SimulatorManager {
     return sim;
   }
 
-  /** Runs one admin action and returns the match's state after it. */
+  /** A ball another server bowled. */
+  follow(ball: Ball): Promise<void> {
+    return this.get(ball.matchId).follow(ball);
+  }
+
+  /** Runs one admin action, on every server, and returns the match's state after it. */
   async control(id: string, body: SimulateBody) {
     const isNew = body.action === 'start' && !this.has(id);
     if (!isNew) this.get(id);
     const waitMs = this.pace[body.action]?.take(isNew ? 'new' : id) ?? 0;
     if (waitMs > 0) throw tooMany(waitMs, 'That was done a moment ago. Try again');
+    const state = await this.apply(id, body);
+    this.deps.bus.send({ kind: 'control', matchId: id, body });
+    return state;
+  }
+
+  /** The action itself, asked for by an admin here or passed on by another server. */
+  async apply(id: string, body: SimulateBody) {
+    const isNew = body.action === 'start' && !this.has(id);
     const sim = isNew ? await this.startNew(id) : this.get(id);
     switch (body.action) {
       case 'start':
@@ -121,6 +134,7 @@ export class SimulatorManager {
       throw new HttpError(409, 'too_many_matches', `Only ${MAX_MATCHES} matches can be on.`);
     }
     await this.remove(done.id);
+    this.deps.bus.send({ kind: 'control', matchId: done.id, body: { action: 'remove' } });
   }
 
   /** Takes a match away for good, with its balls, predictions and chat. */
