@@ -70,12 +70,13 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Why the tests missed it.** They talk to the server directly, with no proxy in between.
 - **Where.** `closeWith()` in `apps/server/src/realtime/protocol.ts`.
 
-### 10. A deploy freezes every fan for about 12 seconds (Dec 21, open)
+### 10. A deploy froze every fan for about 12 seconds (Dec 21, `390bfc7`)
 
 - **Symptom.** Found by watching real deploys as a fan. No ball is lost or repeated and the match itself never pauses, but the fan sees nothing for 12 to 13 s, then reconnects and gets the missed balls at once.
 - **Two fixes that did not help.** Cutting every connection one second into the shutdown (12.9 s), and the `closing` message from the entry above (12.3 s). Both work when tested without the proxy.
 - **Best explanation so far.** Once the new server is live, Render passes on nothing more from the old one, but keeps the fan's connection open for about 10 s. Nothing the old server sends can help then.
-- **Since then.** The web client treats 6 s of silence as a lost connection and reconnects (`390bfc7`). The server sends something at least every 2.5 s, so silence always means trouble. This also covers the stalled connection in entry 8. Any deploy is still a pause for the people watching, so there are none while it is being judged.
+- **Fix.** The web client treats 6 s of silence as a lost connection and reconnects. The server sends something at least every 2.5 s, so silence always means trouble. This also covers the stalled connection in entry 8.
+- **Proof.** On Dec 25 a page was left open during a real deploy. It went 7.6 s without a ball, said "Reconnecting", then "Catching up", and had every ball it missed. Any deploy is still a pause for the people watching, so there are none while it is being judged.
 
 ### 11. The poster turned into an empty ground (Dec 22, `43da6d4`)
 
@@ -241,6 +242,14 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Cause.** The small score slides in when you scroll past the big one. It also slid in after a tap, and until it arrived there was a hole.
 - **Fix.** After a tap the slide is ended before the page is drawn. It still slides while you scroll.
 - **Where.** `MatchCentre.tsx`.
+
+### 34. Ask went quiet in the evening (Dec 25, `091cd1f`, `97a301f`)
+
+- **Symptom.** The quiz went from 37 of 37 in the morning to 34 of 40 in the evening. No answer was wrong, but six questions were told "I can't answer that one right now".
+- **Cause.** The free calls of the day were gone: a day of testing, and commentary, which was allowed to take 70% of them. The only provider left was having a slow evening, and most of its answers came after our time limit.
+- **Fix.** Commentary has our own phrases to fall back on and a question has nothing, so commentary now gets only 30% of the quick provider. A third free model adds 100 calls a day. A question waits up to ten seconds, and the page says that this one takes longer. The next quiz got 40 of 40.
+- **Lesson.** The page and the match never noticed, because nothing that has to work depends on a model.
+- **Where.** `COMMENTARY_SHARE` in `apps/server/src/ai/llm.ts`, `BUDGET_MS` in `ask.ts`.
 
 ## Where the build differs from the plan
 
