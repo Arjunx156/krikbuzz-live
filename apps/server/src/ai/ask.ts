@@ -1,4 +1,4 @@
-import type { Ball } from '@krikbuzz/shared';
+import { ballName, type Ball } from '@krikbuzz/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { FanStore } from '../db/fans';
 import { tooMany } from '../errors';
@@ -7,17 +7,33 @@ import { SlidingWindow } from '../chat/rateLimit';
 import { isGrounded } from './grounding';
 import type { Llm } from './llm';
 import { ASK, ASK_WITH_RESULTS, REFUSAL } from './prompts';
-import { cannotKnow, quickAnswer } from './quick';
-import { runTool, toolSpecs, viewOf, type MatchView, type Source } from './tools';
+import { cannotKnow, isHello, quickAnswer } from './quick';
+import { runTool, toolSpecs, type Source } from './tools';
+import { viewOf, type MatchView } from './view';
 
 const QUESTIONS = 10;
 const WINDOW_MS = 60_000;
+/**
+ * Questions a day that may go to a model. A model's calls are few and shared by everybody, and
+ * anyone can have as many accounts as they like, so an address has a limit of its own.
+ */
+const A_FAN = 30;
+const AN_ADDRESS = 90;
+const DAY_MS = 24 * 60 * 60_000;
 const MAX_LOOKUPS = 3;
 /** For both calls together. The page gives up after 8 seconds. */
 const BUDGET_MS = 6_000;
 
 const NOT_STARTED = 'No ball has been bowled in this match yet.';
 const NO_MODEL = "I can't answer that one right now. Try the score, a player, a bowler or an over.";
+const HELLO =
+  'Ask me about this match: the score, a player, a bowler, an over, or what you missed.';
+
+/** Who is asking, and from where. */
+export interface Fan {
+  userId: string;
+  address: string;
+}
 
 export interface Answer {
   answer: string;
@@ -36,6 +52,8 @@ export interface Answer {
  */
 export class Asker {
   private readonly pace = new SlidingWindow(QUESTIONS, WINDOW_MS);
+  private readonly byFan = new SlidingWindow(A_FAN, DAY_MS);
+  private readonly byAddress = new SlidingWindow(AN_ADDRESS, DAY_MS);
 
   constructor(
     private readonly llm: Llm,
@@ -44,19 +62,19 @@ export class Asker {
     private readonly log: FastifyBaseLogger,
   ) {}
 
-  async answer(matchId: string, userId: string, question: string, recent: Ball[]): Promise<Answer> {
-    const waitMs = this.pace.take(userId);
+  async answer(matchId: string, asker: Fan, question: string, recent: Ball[]): Promise<Answer> {
+    const waitMs = this.pace.take(asker.userId);
     if (waitMs > 0) throw tooMany(waitMs, 'Too many questions. Ask again');
 
     const startedAt = performance.now();
     const view = viewOf(recent);
     const { answer, refused, sources } = view
-      ? await this.think(question, view)
+      ? await this.think(question, view, asker)
       : refuse(NOT_STARTED);
     this.metrics.ask[refused ? 'refused' : 'answered'] += 1;
     this.store
       .logAnswer({
-        userId,
+        userId: asker.userId,
         matchId,
         question,
         answer,
@@ -69,15 +87,18 @@ export class Asker {
       answer,
       refused,
       sources,
-      asOf: view?.last.display ?? null,
+      asOf: view ? ballName(view.last) : null,
       asOfSeq: view?.last.seq ?? null,
     };
   }
 
-  private async think(question: string, view: MatchView): Promise<Thought> {
+  private async think(question: string, view: MatchView, asker: Fan): Promise<Thought> {
+    if (isHello(question)) return { answer: HELLO, refused: false, sources: [] };
     if (cannotKnow(question)) return refuse();
     const quick = quickAnswer(question, view);
     if (quick) return this.check(quick.answer, quick.sources, view);
+    if (this.byFan.take(asker.userId) || this.byAddress.take(asker.address))
+      return refuse(NO_MODEL);
 
     const deadline = Date.now() + BUDGET_MS;
     const sources = await this.lookUp(question, view, deadline);

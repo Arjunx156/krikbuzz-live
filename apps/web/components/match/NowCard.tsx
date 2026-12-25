@@ -1,10 +1,10 @@
 'use client';
 
-import { BALLS_PER_OVER, formatOvers, totalRuns } from '@krikbuzz/shared';
+import { BALLS_PER_OVER, formatOvers, onStrike, totalRuns } from '@krikbuzz/shared';
 import { CricketIcon } from '@phosphor-icons/react/dist/csr/Cricket';
 import type { ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { currentOver, onStrike, outcome, surname, whoToWhom } from '@/lib/feed';
+import { currentOver, outcome, surname, whoToWhom } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { BallTile } from './BallTile';
 

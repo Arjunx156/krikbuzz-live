@@ -1,5 +1,4 @@
 import {
-  battersCrossed,
   describeResult,
   howOut,
   inningsIsOver,
@@ -98,28 +97,6 @@ export function outcome(ball: Ball): string {
   }
 }
 
-/** The text on a bead. Extras carry their runs, so "4nb" is a no-ball hit for four. */
-export function beadText(ball: Ball): string {
-  const { event, runsBat, extra } = ball;
-  const times = (n: number, tag: string) => (n > 0 ? `${n}${tag}` : tag);
-  switch (event) {
-    case 'dot':
-      return '•';
-    case 'wicket':
-      return 'W';
-    case 'wide':
-      return extra!.runs > 1 ? times(extra!.runs, 'wd') : 'wd';
-    case 'noball':
-      return times(runsBat, 'nb');
-    case 'bye':
-      return times(extra!.runs, 'b');
-    case 'legbye':
-      return times(extra!.runs, 'lb');
-    default:
-      return String(runsBat);
-  }
-}
-
 /** "Aarav Kale" to "Kale". There is only room for one name on most screens. */
 export const surname = (name: string): string => name.slice(name.lastIndexOf(' ') + 1);
 
@@ -131,13 +108,6 @@ export function whoToWhom({ bowler, batter }: Ball): string {
 /** "Ravi Menon c Joshi b Ranade", the way a scorer writes it. */
 export function dismissal(ball: Ball): string | null {
   return ball.wicket && `${ball.wicket.playerOut} ${howOut(ball.wicket, ball.bowler)}`;
-}
-
-/** Who faces the next ball. After a wicket the new batter is unknown until they face one. */
-export function onStrike(ball: Ball): string | null {
-  const swap = battersCrossed(ball) !== overIsDone(ball);
-  const next = swap ? ball.nonStriker : ball.batter;
-  return next === ball.wicket?.playerOut ? null : next;
 }
 
 /** One sentence for a screen reader. */

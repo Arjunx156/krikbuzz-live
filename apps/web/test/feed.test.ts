@@ -1,15 +1,7 @@
 import type { Ball, Delivery } from '@krikbuzz/shared';
-import { buildScore } from '@krikbuzz/shared';
+import { beadText, buildScore, onStrike } from '@krikbuzz/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  beadText,
-  currentOver,
-  groupOvers,
-  onStrike,
-  outcome,
-  situation,
-  spoken,
-} from '../lib/feed';
+import { currentOver, groupOvers, outcome, situation, spoken } from '../lib/feed';
 import { bowled, dot, innings, runs, wide } from './balls';
 
 const one = (delivery: Partial<Delivery>): Ball => innings([{ ...dot, ...delivery }])[0]!;

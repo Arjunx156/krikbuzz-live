@@ -1,4 +1,4 @@
-import type { BallEvent, Delivery, Score } from './types';
+import type { BallEvent, Delivery, EngineBall, Score } from './types';
 
 export const BALLS_PER_OVER = 6;
 export const OVERS_PER_INNINGS = 20;
@@ -79,6 +79,13 @@ export function isBowlersWicket(d: Delivery): boolean {
 export function battersCrossed(d: Delivery): boolean {
   const penalty = isLegal(d) ? 0 : 1;
   return (totalRuns(d) - penalty) % 2 === 1;
+}
+
+/** Who faces the next ball. After a wicket the new batter is unknown until they face one. */
+export function onStrike(ball: EngineBall): string | null {
+  const overIsDone = ball.isLegal && ball.ballInOver === BALLS_PER_OVER;
+  const next = battersCrossed(ball) === overIsDone ? ball.batter : ball.nonStriker;
+  return next === ball.wicket?.playerOut ? null : next;
 }
 
 export function eventOf(d: Delivery): BallEvent {

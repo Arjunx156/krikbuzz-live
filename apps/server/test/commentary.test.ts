@@ -7,7 +7,7 @@ import { Commentator } from '../src/ai/commentary';
 import { whereItWent } from '../src/ai/field';
 import { Highlights } from '../src/ai/highlights';
 import { phraseFor } from '../src/ai/phrases';
-import { squadsOf } from '../src/ai/tools';
+import { squadsOf } from '../src/ai/view';
 import type { Store } from '../src/db/queries';
 import { Metrics } from '../src/metrics/metrics';
 import type { Hub } from '../src/realtime/hub';

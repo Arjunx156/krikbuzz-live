@@ -11,7 +11,7 @@ import {
 } from '@krikbuzz/shared';
 import { isKeeper } from '../sim/players';
 import { whereItWent } from './field';
-import { viewOf } from './tools';
+import { viewOf } from './view';
 
 /** Close enough to the end of a chase for every ball to be about what is still needed. */
 const TENSE_BALLS = 24;

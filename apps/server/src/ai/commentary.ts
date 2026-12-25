@@ -8,7 +8,7 @@ import { addsSomething, isFair } from './claims';
 import { jsonIn, type Llm } from './llm';
 import { phraseFor } from './phrases';
 import { COMMENTARY } from './prompts';
-import { squadsOf } from './tools';
+import { squadsOf } from './view';
 
 /** Free tiers allow about one call for every three balls, so the model writes three at a time. */
 const BATCH = 3;

@@ -1,5 +1,5 @@
-import type { Ball } from '@krikbuzz/shared';
-import { beadText, outcome } from '@/lib/feed';
+import { beadText, type Ball } from '@krikbuzz/shared';
+import { outcome } from '@/lib/feed';
 
 function kindOf(ball: Ball): string {
   if (ball.wicket) return 'wicket';

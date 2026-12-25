@@ -35,8 +35,8 @@ const WORDS: Record<string, number> = {
 
 const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
 
-/** In "a six", "for four" and "two sixes" the last word is a shot, not an amount. */
-const SHOTS = /\b(a|an|the|one|1|another|for|that|this) (four|six)\b|\b(fours|sixes)\b/g;
+/** In "a six", "for four", "no six" and "two sixes" the last word is a shot, not an amount. */
+const SHOTS = /\b(a|an|the|no|one|1|another|for|that|this) (four|six)\b|\b(fours|sixes)\b/g;
 
 const digitsIn = (text: string) => [...text.matchAll(/\d+(?:\.\d+)?/g)].map(([n]) => Number(n));
 

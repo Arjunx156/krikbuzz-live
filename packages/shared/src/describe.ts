@@ -1,5 +1,5 @@
 import { WICKETS_PER_INNINGS } from './cricket';
-import type { Score, Wicket } from './types';
+import type { EngineBall, Score, Wicket } from './types';
 
 /** Every team is invented. */
 export const TEAM_NAMES: Record<string, string> = {
@@ -36,5 +36,33 @@ export function howOut({ kind, fielder }: Wicket, bowler: string): string {
       return `st ${fielder} b ${bowler}`;
     case 'runout':
       return `run out (${fielder})`;
+  }
+}
+
+/**
+ * The name of a ball: "9.6" is the last one of the tenth over. `display` is the overs bowled so
+ * far, so there the same ball is "10.0". A wide has the number of the ball that has to follow it.
+ */
+export const ballName = ({ over, ballInOver, isLegal }: EngineBall): string =>
+  `${over}.${isLegal ? ballInOver : ballInOver + 1}`;
+
+/** A ball in one or two letters. Extras carry their runs, so "4nb" is a no-ball hit for four. */
+export function beadText({ event, runsBat, extra }: EngineBall): string {
+  const times = (n: number, tag: string) => (n > 0 ? `${n}${tag}` : tag);
+  switch (event) {
+    case 'dot':
+      return '•';
+    case 'wicket':
+      return 'W';
+    case 'wide':
+      return extra!.runs > 1 ? times(extra!.runs, 'wd') : 'wd';
+    case 'noball':
+      return times(runsBat, 'nb');
+    case 'bye':
+      return times(extra!.runs, 'b');
+    case 'legbye':
+      return times(extra!.runs, 'lb');
+    default:
+      return String(runsBat);
   }
 }

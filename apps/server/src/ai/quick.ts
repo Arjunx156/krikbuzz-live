@@ -1,317 +1,308 @@
-import { plural, TEAM_NAMES } from '@krikbuzz/shared';
-import { findPlayer, tools, type MatchView, type Source } from './tools';
+import { TEAM_NAMES } from '@krikbuzz/shared';
+import * as say from './answers';
+import { Lookup, type PlayerFact, type Say } from './answers';
+import { playersIn } from './names';
+import type { Source } from './tools';
+import type { MatchView } from './view';
 
-// Most questions are one of about fifteen, and code answers those in a millisecond, for free.
+// Most questions are one of about forty, and code answers those in a millisecond, for free.
 // The catch is a question that only looks like one of them: "top scorer" is fine, "top scorer in
 // the last world cup" is not. So the rule is: understand every single word, or leave it alone.
 
-const KNOWN_WORDS = new Set(
-  `a about all and any are as at balls ball bat batsman batsmen batted batter batters batting been
-  behind best biggest bowl bowled bowler bowlers bowling boundaries boundary by bye byes can
-  chase chasing could crease crr current currently deliveries delivery did dismissed do does
-  doing down economy end extra extras face faced fall fallen far fell few figures final finish for
-  four fours from game get gets getting give given go going gone got had happened has have he her
-  highest him his hit hits how i in innings is it just last latest leading left leg made make many
-  match me more most much need needed needs next no now of off on out over overs partnership
-  playing please previous projected projection rate remain remaining required requires rrr run
-  runrate runs score scorecard scored scorer scorers scores scoring so six sixes stand
-  strike striker target team tell than that the their them there they this to today total totals
-  took top up us was we were what whats when where which who whos wicket wickets wide wides win
-  winning with won you`
+const TEAM_WORDS = Object.values(TEAM_NAMES).flatMap((name) => name.toLowerCase().split(' '));
+
+export const KNOWN_WORDS = new Set(
+  `a about all an and any anybody anyone are as at ball balls bat batsman batsmen batted batter
+  batters batting be been behind best between big biggest boundaries boundary bowl bowled bowler
+  bowlers bowling by bye byes came can catch caught centuries century chase chasing come compare
+  conceded costliest could crease crr current currently deliveries delivery did dismissed do
+  does doing dot dots down economical economy end ended expensive extra extras face faced facing
+  fall fallen far fastest fell few fifties fifty figures final finish finished first for four
+  fours from game get gets getting give given go goes going gone got had half hand hands
+  happened happening has have he her highest him his hit hits how hundred hundreds i in innings
+  is it just last latest leading least left leg made make many match max maximum me miss missed
+  more most much nd need needed needing needs next no not now number of off on one or out over overs
+  partnership partnerships per play played playing please previous projected projection quickest
+  rate reached recap remain remaining required requires right rrr run rundown runrate runs score
+  scorecard scored scorer scorers scores scoring second short side sides since six sixes so some
+  stand standing still strike striker summarise summarize summary take taken takes taking target
+  team teams tell than that the their them then there they this to today took top total totals
+  up update us versus vs want was we were what whats when which who whom whos whose wicket
+  wickets wide wides will win winning with won you your`
     .split(/\s+/)
-    .concat(Object.values(TEAM_NAMES).flatMap((name) => name.toLowerCase().split(' '))),
+    .concat(TEAM_WORDS),
 );
 
-/** Things this match cannot know, whoever is asking. */
-const CANNOT_KNOW =
-  /\b(who|which team).*\b(will|going to|gonna|is gonna|likely to)\b.*\b(win|lose)\b|\bwho wins\b|\b(last|previous|next|other) (match|game)\b/;
+/** Enough Hinglish for what people ask at a match. The last row has no use in English. */
+const HINGLISH = [
+  ['what', 'kya'],
+  ['who', 'kaun kon kisne'],
+  ['how many', 'kitna kitne kitni'],
+  ['how', 'kaise'],
+  ['when', 'kab'],
+  ['most', 'sabse'],
+  ['last', 'pichla pichle pichli aakhri akhri'],
+  ['now', 'abhi'],
+  ['needed', 'chahiye chaiye'],
+  ['left', 'baki baaki bache bacha'],
+  ['scored', 'banaye banaya banae'],
+  ['hit', 'maare maara mara lagaye lagaya'],
+  ['taken', 'liye liya'],
+  ['fallen', 'gire gira giri'],
+  ['came', 'aaye aaya aye'],
+  ['happened', 'hua hui hue'],
+  ['winning', 'jeet'],
+  ['won', 'jeeta jeete jeeti'],
+  ['will win', 'jeetega jeetegi jeetenge'],
+  ['', 'hai hain zyada jyada mein ka ki ke ko ne se par raha rahi rahe kar batao bata aur yeh ye'],
+].flatMap(([english, words]) =>
+  words!.split(' ').map((word): [string, string] => [word, english!]),
+);
+const TO_ENGLISH = new Map(HINGLISH);
 
-export interface Found {
-  answer: string;
-  sources: Source[];
-}
+const NUMBERS =
+  `zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen
+  fifteen sixteen seventeen eighteen nineteen twenty`.split(/\s+/);
+const ORDINALS = `zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh
+  twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth
+  twentieth`.split(/\s+/);
+const NUMBER = `(${NUMBERS.join('|')})\\b`;
+const inDigits = (word: string) => String(NUMBERS.indexOf(word));
+/** Only next to "overs" or "balls", or after "7 to", because "four" and "six" are mostly shots. */
+const COUNT = new RegExp(
+  `\\b${NUMBER}(?= (overs|balls|deliveries)\\b)|(?<=\\bovers? )${NUMBER}`,
+  'g',
+);
+const RANGE_END = new RegExp(`(?<=\\b\\d+ (to|and|till) )${NUMBER}`, 'g');
+const NTH = new RegExp(`\\b(${ORDINALS.join('|')})(?= over\\b)`, 'g');
 
-type Say = (lookup: Lookup, view: MatchView) => string | null;
+/** Things no scorecard can tell, whoever is asking and whatever they call it. */
+const CANNOT_KNOW = [
+  // what has not happened yet
+  /\b(will|would|going to|gonna|likely to)\b.*\b(win|lose)\b|\bwho wins\b/,
+  /\b(chances?|odds|probability|predict\w*)\b/,
+  /\bnext (ball|over|wicket|batter|batsman|bowler|four|six|boundary)\b/,
+  // any match but this one
+  /\b(last|previous|next|other|another|yesterdays?|tomorrows?) (match|game)\b/,
+  // what nobody stored
+  /\b(toss|captain|coach|umpires?|weather|rain|raining|temperature|stadium|venue|crowd|world cup|ipl|career|all time|history)\b/,
+];
 
-/** Runs tools and remembers them, so the answer can show its working. */
-class Lookup {
-  readonly sources: Source[] = [];
-  constructor(private readonly view: MatchView) {}
+const HELLO = /^(hi+|hello|hey|namaste|help|what can (i|you) (ask|do|answer))\b/;
 
-  use<Args, Result>(
-    tool: keyof typeof tools,
-    { run }: { run: (view: MatchView, args: Args) => Result },
-    args: Args,
-  ): Result {
-    const result = run(this.view, args);
-    this.sources.push({ tool, args, result });
-    return result;
-  }
-}
+export const cannotKnow = (question: string): boolean =>
+  CANNOT_KNOW.some((pattern) => pattern.test(tidy(question)));
 
-export const cannotKnow = (question: string): boolean => CANNOT_KNOW.test(tidy(question));
+export const isHello = (question: string): boolean => HELLO.test(tidy(question));
 
-const tidy = (question: string) =>
-  question
+/** Lower case, English, and nothing but words and numbers. */
+function tidy(question: string): string {
+  return question
+    .replace(/\b(HAW|PAN|DEL|SUM)\b/g, (code) => TEAM_NAMES[code]!)
     .toLowerCase()
     .replace(/[‘’]/g, "'")
     .replace(/'s\b/g, '')
     .replace(/['"]/g, '')
     .replace(/no-ball/g, 'no ball')
     .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b[a-z]+\b/g, (word) => TO_ENGLISH.get(word) ?? word)
+    .replace(COUNT, inDigits)
+    .replace(RANGE_END, inDigits)
+    .replace(NTH, (word) => `${ORDINALS.indexOf(word)}th`)
+    .replace(/ +/g, ' ')
     .trim();
+}
+
+interface Asked {
+  /** The question with every part read below taken out. */
+  text: string;
+  innings?: 1 | 2;
+  /** "Over 7", "the 7th over". */
+  over?: number;
+  /** "After 6 overs", "the powerplay", "overs 5 to 10". */
+  overs?: { from: number; to: number };
+  /** "The last 3 overs". */
+  lastOvers?: number;
+  /** "The last 6 balls". */
+  lastBalls?: number;
+}
+
+/** Each of these takes its own words out of the question. The first one that fits wins. */
+const PARTS: [RegExp, string, (match: string[]) => Partial<Asked>][] = [
+  [/\bpower ?play\b/, 'overs', () => ({ overs: { from: 1, to: 6 } })],
+  [/\bmiddle overs\b/, 'overs', () => ({ overs: { from: 7, to: 15 } })],
+  [/\bdeath overs\b/, 'overs', () => ({ overs: { from: 16, to: 20 } })],
+  [/\b(?:last|previous) (\d+) overs\b/, 'overs', ([n]) => ({ lastOvers: Number(n) })],
+  [
+    /\b(?:last|previous) (\d+) (?:balls|deliveries)\b/,
+    'balls',
+    ([n]) => ({ lastBalls: Number(n) }),
+  ],
+  [
+    /\bovers? (\d+) (?:to|and|till) (\d+)\b/,
+    'overs',
+    ([from, to]) => ({ overs: { from: Number(from), to: Number(to) } }),
+  ],
+  [
+    /\b(?:first|after|at|in) (?:over )?(\d+)(?: overs)\b|\bafter (?:over )?(\d+)(?: over)?\b/,
+    'overs',
+    ([a, b]) => ({ overs: { from: 1, to: Number(a ?? b) } }),
+  ],
+  [/\bover (\d+)\b|\b(\d+)(?:st|nd|rd|th) over\b/, 'over', ([a, b]) => ({ over: Number(a ?? b) })],
+];
+
+const INNINGS: [RegExp, 1 | 2][] = [
+  [/\b(first|1st) (innings|team|side)\b/, 1],
+  [/\b(second|2nd) (innings|team|side)\b/, 2],
+];
+
+/** Reads the overs, balls and innings out of a question. */
+function read(question: string): Asked {
+  const asked: Asked = { text: tidy(question) };
+  for (const [pattern, word, meaning] of PARTS) {
+    const match = pattern.exec(asked.text);
+    if (!match) continue;
+    Object.assign(asked, meaning(match.slice(1)));
+    asked.text = asked.text.replace(match[0], word);
+    break;
+  }
+  for (const [pattern, which] of INNINGS) {
+    if (!pattern.test(asked.text)) continue;
+    asked.innings = which;
+    asked.text = asked.text.replace(pattern, 'innings');
+  }
+  return asked;
+}
+
+export interface Found {
+  answer: string;
+  sources: Source[];
+}
 
 /** An answer without a model, or null when the question has even one word we do not know. */
 export function quickAnswer(question: string, view: MatchView): Found | null {
-  let text = tidy(question);
-  const player = findPlayer(view, text);
-  const names = new Set(player?.toLowerCase().split(' '));
+  const asked = read(question);
+  const players = playersIn(asked.text, view.squads);
+  const [player] = players;
+  // somebody else only counts when there is a word that was not the first player's
+  const other = players.find((p) => [...p.heard].some((word) => !player!.heard.has(word)));
+  const names = [player, other].flatMap((p) => p?.name ?? []);
+  const isKnown = (word: string) =>
+    KNOWN_WORDS.has(word) || player?.heard.has(word) || other?.heard.has(word);
+  if (!asked.text.split(' ').every(isKnown)) return null;
 
-  // "over 7" and "7th over" count as understood, and so does "first innings"
-  const overMatch = /\bover (\d{1,2})\b|\b(\d{1,2})(?:st|nd|rd|th) over\b/.exec(text);
-  const over = overMatch ? Number(overMatch[1] ?? overMatch[2]) : null;
-  if (overMatch) text = text.replace(overMatch[0], 'over');
-  const inningsMatch = /\b(first|1st|second|2nd) innings\b/.exec(text);
-  let innings = inningsMatch ? (/first|1st/.test(inningsMatch[1]!) ? 1 : 2) : undefined;
-  if (inningsMatch) text = text.replace(inningsMatch[0], 'innings');
-
-  const words = text.split(' ');
-  if (!words.every((word) => KNOWN_WORDS.has(word) || names.has(word))) return null;
-
-  const team = Object.keys(TEAM_NAMES).find((code) =>
-    TEAM_NAMES[code]!.toLowerCase()
-      .split(' ')
-      .some((word) => words.includes(word)),
-  );
-  const isBowling = /\b(bowl\w*|wickets?|economy)\b/.test(text);
-  if (team) {
-    const card = view.cards.find((c) => (isBowling ? c.bowlingTeam : c.battingTeam) === team);
-    if (!card) return null;
-    innings = card.innings;
-  }
-
-  const say = player
-    ? over === null
-      ? aboutPlayer(player, isBowling)
-      : null
-    : intentOf(text, over, innings as 1 | 2 | undefined);
-  if (!say) return null;
+  const wanted = player ? playerFact(asked, names, view) : matchFact(asked, view);
+  if (!wanted) return null;
   const lookup = new Lookup(view);
-  const answer = say(lookup, view);
+  const answer = wanted(lookup);
   return answer === null ? null : { answer, sources: lookup.sources };
 }
 
-/** The order matters: "required run rate" has to be tried before "run rate". */
-function intentOf(text: string, over: number | null, innings?: 1 | 2): Say | null {
-  const has = (pattern: RegExp) => pattern.test(text);
-  const most = has(/\b(top|highest|leading|most|best|biggest)\b/);
+/** What is being asked about a player. The first one that fits wins. */
+const PLAYER_FACTS: [RegExp, PlayerFact][] = [
+  [/\bstrike rate\b/, 'strikeRate'],
+  [/\beconom\w+\b/, 'economy'],
+  [/\b(bowl\w*|wickets?|figures|conceded)\b/, 'bowling'],
+  [/\bwhen\b.*\b(out|dismissed|fell|fall)\b/, 'whenOut'],
+  [/\b(team|side|play for|playing for)\b/, 'team'],
+  [/\b(runs?|scor\w+|bat\w*|out|dismissed|caught|fours?|six|sixes|boundar\w+|faced?)\b/, 'batting'],
+];
 
-  if (over !== null) return overSummary(() => ({ innings, over }));
-  if (has(/\b(last|previous) (completed )?over\b/)) return overSummary(lastFullOver);
-  if (has(/\b(this|current) over\b/)) return overSummary(overNow);
-  if (has(/\b(last|latest|previous) (ball|delivery)\b|\bjust happened\b/)) return lastBall;
-  if (most && has(/\b(six|sixes|four|fours|boundar\w+|over|partnership|stand)\b/)) return null;
-  if (most && has(/\b(bowl\w*|wickets?|economy)\b/)) return bestBowler(innings);
-  if (most && has(/\b(scor\w+|runs?|bat\w*)\b/)) return topScorer(innings);
-  if (has(/\bproject\w+\b/)) return projection;
-  if (has(/\b(required|rrr)\b/)) return requiredRate;
-  if (has(/\b(run ?rate|crr|rate)\b/)) return currentRate;
-  if (has(/\b(needs?|needed|requires|target|chas\w+)\b/)) return chase;
-  if (has(/\b(extras?|wides?|byes?|no balls?)\b/)) return extras(innings);
-  if (has(/\b(six|sixes|four|fours|boundar\w+)\b/)) return boundaries(innings);
-  if (has(/\b(partnership|stand)\b/)) return partnership;
-  if (has(/\b(last|latest|previous) wicket\b|\bwho (is|was|got|has got|has been) out\b/)) {
-    return lastWicket(innings);
+function playerFact(asked: Asked, names: string[], view: MatchView): Say | null {
+  const { text, over, overs, lastOvers, lastBalls } = asked;
+  const has = (pattern: RegExp) => pattern.test(text);
+  // "is Menon the top scorer?" is about whoever the top scorer is
+  if (has(/^(is|was)\b.*\b(top|best|most|highest)\b/)) return matchFact(asked, view);
+  // one part of a player's day is more than their line on the card can answer
+  if (over ?? overs ?? lastOvers ?? lastBalls) return null;
+  if (has(/\b(top|best|most|highest|partnerships?|stand|need\w*|will)\b/)) return null;
+
+  const about = PLAYER_FACTS.find(([pattern]) => has(pattern))?.[1] ?? 'either';
+  return names.length > 1 ? say.twoPlayers(names, about) : say.aboutPlayer(names[0]!, about);
+}
+
+/** The order matters: "required run rate" has to be tried before "run rate". */
+function matchFact(asked: Asked, view: MatchView): Say | null {
+  const { text, over, overs, lastOvers, lastBalls } = asked;
+  const has = (pattern: RegExp) => pattern.test(text);
+
+  // "first" only means something in "batted first": the first innings has been read already
+  if (has(/\b(bat|bats|batted|batting|bowl|bowled|bowling) (first|second)\b/))
+    return say.battedFirst;
+  if (has(/\b(first|second)\b/)) return null;
+
+  const isBowling = has(/\b(bowl\w*|wickets?|econom\w+)\b/);
+  const team = Object.entries(TEAM_NAMES).find(([, name]) =>
+    name.split(' ').some((word) => text.split(' ').includes(word.toLowerCase())),
+  );
+  let innings = asked.innings;
+  if (team) {
+    const [code, name] = team;
+    const theirs = view.cards.find((c) => (isBowling ? c.bowlingTeam : c.battingTeam) === code);
+    if (!theirs) return say.notYet(name, isBowling ? 'bowled' : 'batted');
+    innings = theirs.innings;
   }
-  if (has(/\b(overs?|balls|deliveries)\b/) && has(/\b(left|remain\w*|more)\b/)) return ballsLeft;
-  if (has(/\b(score\w*|total|wickets?|runs|winning|won|win)\b/)) return score(innings);
-  if (has(/\b(who|which).*\b(bat\w*|crease|strike\w*|playing)\b/)) return atTheCrease;
-  if (has(/\b(who|which).*\b(bowl\w*)\b/)) return bowlingNow;
+
+  const most = has(/\b(top|highest|leading|most|best|big|biggest|fastest|quickest|max\w*)\b/);
+  const needs = has(/\b(needs?|needed|needing|requires)\b/);
+  const aSix = has(/\b(six|sixes)\b/);
+  const aFour = has(/\b(four|fours)\b/);
+
+  if (overs ?? lastOvers) {
+    if (needs || most) return null;
+    return overs ? say.someOvers(overs.from, overs.to, innings) : say.lastOvers(lastOvers!);
+  }
+  if (lastBalls) return needs || most ? null : say.lastBalls(lastBalls);
+  if (over !== undefined) return say.overSummary(over, innings);
+
+  if (has(/\bproject\w+\b|\bfinal (score|total)\b|\bwill\b/)) return needs ? null : say.projection;
+  if (has(/\b(summar\w+|recap|rundown|update|miss|missed|happening|going on)\b/))
+    return say.summary;
+  if (has(/\b(fifty|fifties|half (century|centuries))\b/)) return say.milestones(50, innings);
+  if (has(/\b(hundreds?|century|centuries)\b/)) return say.milestones(100, innings);
+  if (has(/\b(expensive|costliest)\b/)) {
+    return say.record(has(/\bovers?\b/) ? 'biggestOver' : 'mostExpensive', innings);
+  }
+  if (has(/\beconom\w+\b/)) return say.record('bestEconomy', innings);
+  if (has(/\bstrike rate\b/)) return say.record('strikeRate', innings);
+  if (has(/\b(on strike|striker|facing)\b/)) return say.facing;
+
+  if (most) {
+    if (aSix) return say.record('sixes', innings);
+    if (aFour) return say.record('fours', innings);
+    if (has(/\b(boundar\w+|dots?|extras?)\b/)) return null;
+    if (has(/\b(partnerships?|stand)\b/)) return say.record('biggestPartnership', innings);
+    if (has(/\bover\b/)) return say.record('biggestOver', innings);
+    if (isBowling) return say.bestBowler(innings);
+    if (has(/\b(scor\w+|runs?|bat\w*)\b/)) return say.topScorer(innings);
+    return null;
+  }
+
+  if (has(/\b(last|previous) (completed )?over\b/)) return say.lastOver;
+  if (has(/\b(this|current|which|what) over\b/)) return say.thisOver;
+  if (has(/\b(last|latest|previous) (ball|delivery)\b|\bjust happened\b/)) return say.lastBall;
+  if (has(/\b(last|latest|previous) (six|four|boundary)\b/)) {
+    return say.lastOf(aSix ? 'six' : aFour ? 'four' : 'boundary');
+  }
+  if (has(/\b(last|latest|previous) wicket\b|\bwho\b.*\bout\b/)) return say.lastWicket(innings);
+  if (has(/\b(required|rrr)\b/) || (needs && has(/\b(per|an|a) over\b/))) return say.requiredRate;
+  if (has(/\b(run ?rate|crr|rate)\b/)) return say.runRate(innings);
+  if (has(/\bwickets?\b/) && has(/\b(left|hands?|remain\w*)\b/)) return say.wicketsLeft;
+  if (needs || has(/\btarget\b/)) return say.chase;
+  if (has(/\bdots?\b/)) return say.dots(innings);
+  if (has(/\b(extras?|wides?|byes?|no balls?)\b/)) return say.extras(innings);
+  if (aSix || aFour || has(/\bboundar\w+\b/))
+    return has(/\bruns\b/) ? null : say.boundaries(innings);
+  if (has(/\b(partnership|stand)\b/)) return has(/\b(last|previous)\b/) ? null : say.partnership;
+  if (has(/\b(match|game|innings) (over|finished|ended)\b/)) return say.score(innings);
+  if (has(/\b(overs?|balls?|deliveries)\b/) && has(/\b(left|remain\w*|more)\b/))
+    return say.ballsLeft;
+  if (has(/\bwho\b.*\b(taken|took|got|has)\b.*\bwickets\b/)) return say.bestBowler(innings);
+  if (has(/\bwho\b.*\b(scored|made)\b/)) return say.topScorer(innings);
+  if (has(/\b(which|what) (team|side)\b|\b(teams|sides)\b|\bplaying\b/)) return say.sides;
+  if (has(/\b(score\w*|total|wickets?|runs|winning|won|win)\b/)) return say.score(innings);
+  if (has(/\bwho\b.*\b(bat\w*|crease)\b/)) return say.atTheCrease;
+  if (has(/\bwho\b.*\bbowl\w*\b/)) return say.bowlingNow;
+  if (has(/\bchas\w+\b/)) return say.chase;
   return null;
 }
-
-// --- the answers ---------------------------------------------------------------------------
-
-const score =
-  (innings?: 1 | 2): Say =>
-  (lookup) => {
-    const now = lookup.use('get_scoreboard', tools.get_scoreboard, {});
-    if (innings === 1 && now.firstInnings) {
-      const { team, runs, wickets, overs } = now.firstInnings;
-      return `${team} made ${runs}/${wickets} in ${overs} overs.`;
-    }
-    if (innings === 2 && now.innings === 1) return 'The second innings has not started yet.';
-    const total = `${now.battingTeam} are ${now.runs}/${now.wickets} after ${now.overs} overs.`;
-    if (now.result) return `${now.result}. ${total}`;
-    if (now.runsNeeded === null) return total;
-    return `${total} They need ${plural(now.runsNeeded, 'run')} from ${plural(now.ballsLeft, 'ball')}.`;
-  };
-
-const chase: Say = (lookup) => {
-  const now = lookup.use('get_scoreboard', tools.get_scoreboard, {});
-  if (now.target === null) {
-    return `There is no target yet. ${now.battingTeam} are batting first and are ${now.runs}/${now.wickets}.`;
-  }
-  if (now.result) return `The target was ${now.target}. ${now.result}.`;
-  return `The target is ${now.target}. ${now.battingTeam} need ${plural(now.runsNeeded!, 'run')} from ${plural(now.ballsLeft, 'ball')}.`;
-};
-
-const currentRate: Say = (lookup) => {
-  const now = lookup.use('get_scoreboard', tools.get_scoreboard, {});
-  return `${now.battingTeam} are scoring at ${now.runRate} an over.`;
-};
-
-const requiredRate: Say = (lookup) => {
-  const now = lookup.use('get_scoreboard', tools.get_scoreboard, {});
-  if (now.target === null) return 'There is no required rate until somebody is chasing a target.';
-  if (now.requiredRate === null || now.result) return now.result && `${now.result}.`;
-  return `${now.battingTeam} need ${now.requiredRate} an over. They are scoring at ${now.runRate}.`;
-};
-
-const ballsLeft: Say = (lookup) => {
-  const now = lookup.use('get_scoreboard', tools.get_scoreboard, {});
-  return `${plural(now.ballsLeft, 'ball')} left in this innings, with ${now.overs} overs bowled.`;
-};
-
-const projection: Say = (lookup) => {
-  const found = lookup.use('get_projection', tools.get_projection, {});
-  if (!('projectedTotal' in found))
-    return 'This innings is a chase, so there is no projected total.';
-  return `At the current run rate of ${found.atRunRate}, the projected total is ${found.projectedTotal}.`;
-};
-
-const topScorer =
-  (innings?: 1 | 2): Say =>
-  (lookup) => {
-    const best = lookup.use('get_top_scorer', tools.get_top_scorer, { innings });
-    if (!('name' in best)) return best.note;
-    return `${best.name} of ${best.team}, with ${best.runs} from ${plural(best.balls, 'ball')}.`;
-  };
-
-const bestBowler =
-  (innings?: 1 | 2): Say =>
-  (lookup) => {
-    const best = lookup.use('get_top_wicket_taker', tools.get_top_wicket_taker, { innings });
-    if (!('name' in best)) return best.note;
-    return `${best.name} of ${best.team}, with ${plural(best.wickets, 'wicket')} for ${best.runs} in ${best.overs} overs.`;
-  };
-
-const overSummary =
-  (which: (view: MatchView) => { innings?: 1 | 2; over: number }): Say =>
-  (lookup, view) => {
-    const args = which(view);
-    if (args.over < 1 || args.over > 20) return null;
-    const over = lookup.use('get_over_summary', tools.get_over_summary, args);
-    if (!('runs' in over)) return over.note;
-    const wickets = over.wickets > 0 ? ` and ${plural(over.wickets, 'wicket')}` : '';
-    const verb = over.finished ? 'went for' : 'has gone for';
-    const out = over.out.length > 0 ? ` Out: ${over.out.join(' and ')}.` : '';
-    return `Over ${over.over}, bowled by ${over.bowler}, ${verb} ${plural(over.runs, 'run')}${wickets}.${out}`;
-  };
-
-const overNow = ({ last }: MatchView) => ({ innings: last.innings, over: last.over + 1 });
-
-/** The over before this one, unless this one is complete. Can be the end of the first innings. */
-function lastFullOver(view: MatchView): { innings: 1 | 2; over: number } {
-  const card = view.cards.at(-1)!;
-  if (view.last.ballInOver === 6 && view.last.isLegal) return overNow(view);
-  if (view.last.over > 0) return { innings: card.innings, over: view.last.over };
-  const first = view.cards[0]!;
-  return first === card ? overNow(view) : { innings: 1, over: first.overs.at(-1)!.over + 1 };
-}
-
-const lastBall: Say = (lookup) => {
-  const [ball] = lookup.use('get_recent_balls', tools.get_recent_balls, { n: 1 });
-  if (!ball) return null;
-  return `Ball ${ball.ball}: ${ball.bowler} to ${ball.batter}, ${EVENT[ball.event]}.`;
-};
-
-const EVENT: Record<string, string> = {
-  dot: 'no run',
-  single: 'one run',
-  double: 'two runs',
-  triple: 'three runs',
-  four: 'four',
-  six: 'six',
-  wide: 'a wide',
-  noball: 'a no-ball',
-  bye: 'a bye',
-  legbye: 'a leg bye',
-  wicket: 'out',
-};
-
-const partnership: Say = (lookup) => {
-  const { batters, runs, balls } = lookup.use('get_partnership', tools.get_partnership, {});
-  if (batters.length < 2)
-    return 'A wicket has just fallen, so the next partnership is about to start.';
-  return `${batters.join(' and ')} have put on ${plural(runs, 'run')} from ${plural(balls, 'ball')}.`;
-};
-
-const atTheCrease: Say = (lookup, view) => {
-  const { batters } = lookup.use('get_partnership', tools.get_partnership, {});
-  const card = lookup.use('get_batting_card', tools.get_batting_card, {});
-  if (!Array.isArray(card)) return null;
-  const lines = batters.map((name) => {
-    const line = card.find((row) => row.name === name)!;
-    return `${name} is on ${line.runs} from ${plural(line.balls, 'ball')}`;
-  });
-  return lines.length > 0 ? `${lines.join(', and ')}.` : `${view.last.batter} has just got out.`;
-};
-
-const bowlingNow: Say = (lookup) => {
-  const [ball] = lookup.use('get_recent_balls', tools.get_recent_balls, { n: 1 });
-  const card = lookup.use('get_bowling_card', tools.get_bowling_card, {});
-  const line = Array.isArray(card) ? card.find((row) => row.name === ball?.bowler) : null;
-  if (!line) return null;
-  return `${line.name} bowled the last ball, and has ${plural(line.wickets, 'wicket')} for ${line.runs} in ${line.overs} overs.`;
-};
-
-const extras =
-  (innings?: 1 | 2): Say =>
-  (lookup) => {
-    const found = lookup.use('get_extras', tools.get_extras, { innings });
-    if (!('total' in found)) return found.note;
-    const { total, wides, noballs, byes, legbyes } = found;
-    return `${plural(total, 'extra')}: ${plural(wides, 'wide')}, ${plural(noballs, 'no-ball')}, ${plural(byes, 'bye')} and ${plural(legbyes, 'leg bye')}.`;
-  };
-
-const boundaries =
-  (innings?: 1 | 2): Say =>
-  (lookup) => {
-    const { teams, fours, sixes } = lookup.use('get_boundaries', tools.get_boundaries, { innings });
-    if (teams.length === 0) return 'That innings has not been played yet.';
-    const each = teams.map((team) => `${team.team} ${foursAndSixes(team)}`);
-    const split = teams.length > 1 ? ` ${each.join(', ')}.` : '';
-    return `${foursAndSixes({ fours, sixes })} so far.${split}`;
-  };
-
-const lastWicket =
-  (innings?: 1 | 2): Say =>
-  (lookup) => {
-    const fell = lookup.use('get_fall_of_wickets', tools.get_fall_of_wickets, { innings });
-    if (!Array.isArray(fell)) return fell.note;
-    const last = fell.at(-1);
-    if (!last) return 'No wicket has fallen in this innings yet.';
-    return `${last.player} was the last to go, at ${last.runs}/${last.wicket} after ${last.overs} overs.`;
-  };
-
-function aboutPlayer(name: string, isBowling: boolean): Say {
-  return (lookup) => {
-    const found = lookup.use('get_player', tools.get_player, { name });
-    if (!('name' in found)) return null;
-    const { batting, bowling } = found;
-    const bowled =
-      bowling &&
-      `${name} has ${plural(bowling.wickets, 'wicket')} for ${plural(bowling.runs, 'run')} in ${bowling.overs} overs.`;
-    const batted =
-      batting &&
-      (batting.howOut === 'not out'
-        ? `${name} is not out on ${batting.runs} from ${plural(batting.balls, 'ball')}, with ${foursAndSixes(batting)}.`
-        : `${name} made ${batting.runs} from ${plural(batting.balls, 'ball')}, with ${foursAndSixes(batting)}. Out: ${batting.howOut}.`);
-    const answer = isBowling ? (bowled ?? batted) : (batted ?? bowled);
-    return answer ?? `${name} has not batted or bowled yet.`;
-  };
-}
-
-const foursAndSixes = ({ fours, sixes }: { fours: number; sixes: number }) =>
-  `${plural(fours, 'four')} and ${plural(sixes, 'six')}`;

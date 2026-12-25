@@ -1,100 +1,49 @@
 import {
-  addToCards,
   describeResult,
   endsOver,
-  formatOvers,
   howOut,
   inningsIsOver,
+  onStrike,
   projectedScore,
-  runRate,
-  TEAM_NAMES,
   totalRuns,
+  WICKETS_PER_INNINGS,
   type Ball,
-  type BatterLine,
-  type BowlerLine,
-  type Scorecard,
 } from '@krikbuzz/shared';
 import { z } from 'zod';
-import { fixture } from '../sim/players';
 import type { ToolSpec } from './llm';
-
-/** One match as the AI may see it: its stored balls, and the cards added up from them. */
-export interface MatchView {
-  /** Oldest first, this match only. */
-  balls: Ball[];
-  cards: Scorecard[];
-  last: Ball;
-  /** Everyone in both teams, whether or not they have batted or bowled yet. */
-  squads: string[];
-}
-
-/** Keeps only the newest match, so an answer can never mix in the one before. */
-export function viewOf(recent: Ball[]): MatchView | null {
-  const last = recent.at(-1);
-  if (!last) return null;
-  const balls = recent.filter((ball) => ball.instance === last.instance);
-  const squads = squadsOf(last.instance);
-  return { balls, cards: balls.reduce<Scorecard[]>(addToCards, []), last, squads };
-}
-
-export function squadsOf(instance: number): string[] {
-  const { batFirst, bowlFirst } = fixture(instance);
-  return [...batFirst.players, ...bowlFirst.players].map((player) => player.name);
-}
-
-const teamName = (code: string) => TEAM_NAMES[code] ?? code;
-const perBall = (runs: number, balls: number) =>
-  balls === 0 ? 0 : Math.round((runs / balls) * 1000) / 10;
-
-const totalOf = (card: Scorecard) => ({
-  team: teamName(card.battingTeam),
-  runs: card.runs,
-  wickets: card.wickets,
-  overs: formatOvers(card.legalBalls),
-});
-
-const batterFacts = ({ name, runs, balls, fours, sixes, out }: BatterLine, card: Scorecard) => ({
-  name,
-  team: teamName(card.battingTeam),
-  runs,
-  balls,
-  fours,
-  sixes,
-  strikeRate: perBall(runs, balls),
-  howOut: out ? howOut(out, out.bowler) : 'not out',
-});
-
-const bowlerFacts = (line: BowlerLine, card: Scorecard) => ({
-  name: line.name,
-  team: teamName(card.bowlingTeam),
-  overs: formatOvers(line.legalBalls),
-  maidens: line.maidens,
-  runs: line.runs,
-  wickets: line.wickets,
-  economy: runRate(line.runs, line.legalBalls),
-});
+import { findPlayer } from './names';
+import { RECORDS, type RecordOf } from './records';
+import {
+  allBatters,
+  allBowlers,
+  ballFacts,
+  ballsOf,
+  batterFacts,
+  bowlerFacts,
+  cardOf,
+  cardsOf,
+  shortly,
+  standFacts,
+  teamName,
+  teamOf,
+  totalOf,
+  type MatchView,
+} from './view';
 
 const innings = z.object({
-  innings: z
-    .union([z.literal(1), z.literal(2)])
-    .optional()
-    .describe('1 or 2. Leave it out for the innings being played now.'),
+  innings: z.literal([1, 2]).optional().describe('Leave it out for the innings being played now.'),
 });
 const eitherInnings = z.object({
-  innings: z
-    .union([z.literal(1), z.literal(2)])
-    .optional()
-    .describe('1 or 2. Leave it out for the whole match.'),
+  innings: z.literal([1, 2]).optional().describe('Leave it out for the whole match.'),
 });
 const nothing = z.object({});
 
-const cardOf = (view: MatchView, which?: number) =>
-  which === undefined ? view.cards.at(-1)! : view.cards.find((card) => card.innings === which);
-const cardsOf = (view: MatchView, which?: number) =>
-  view.cards.filter((card) => which === undefined || card.innings === which);
-
 const NOT_PLAYED = { found: false, note: 'That innings has not been played yet.' };
 const NOT_BOWLED = { found: false, note: 'That over has not been bowled yet.' };
+
+/** The innings that has bowled an over: the one asked for, or the newest that got that far. */
+const cardWithOver = (view: MatchView, over: number, which?: number) =>
+  cardsOf(view, which).findLast((card) => card.overs.some((line) => line.over === over - 1));
 
 /** A tool: what the model reads about it, what it may pass, and what it gets back. */
 function tool<Args extends z.ZodType, Result>(
@@ -119,6 +68,7 @@ export const tools = {
       bowlingTeam: bowling,
       runs: score.runs,
       wickets: score.wickets,
+      wicketsLeft: WICKETS_PER_INNINGS - score.wickets,
       overs: score.overs,
       runRate: score.runRate,
       target: score.target,
@@ -141,77 +91,145 @@ export const tools = {
   }),
 
   get_top_scorer: tool('The batter with the most runs.', eitherInnings, (view, args) => {
-    const lines = cardsOf(view, args.innings).flatMap((card) =>
-      card.batting.map((line) => batterFacts(line, card)),
-    );
     // level on runs: fewer balls is better
-    return lines.sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0] ?? NOT_PLAYED;
+    const best = allBatters(view, args.innings).sort(
+      (a, b) => b.runs - a.runs || a.balls - b.balls,
+    );
+    return best[0] ?? NOT_PLAYED;
   }),
 
   get_top_wicket_taker: tool('The bowler with the best figures.', eitherInnings, (view, args) => {
-    const lines = cardsOf(view, args.innings).flatMap((card) =>
-      card.bowling.map((line) => bowlerFacts(line, card)),
+    const best = allBowlers(view, args.innings).sort(
+      (a, b) => b.wickets - a.wickets || a.runs - b.runs,
     );
-    return lines.sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0] ?? NOT_PLAYED;
+    return best[0] ?? NOT_PLAYED;
   }),
+
+  get_record: tool(
+    'Who or what has the most of something. More than one when they are level.',
+    eitherInnings.extend({ of: z.enum(Object.keys(RECORDS) as [RecordOf, ...RecordOf[]]) }),
+    (view, { of, innings: which }) => {
+      const best = RECORDS[of](view, which);
+      return best.length > 0 ? best : { found: false, note: 'Too little has happened for that.' };
+    },
+  ),
+
+  get_milestones: tool(
+    'Batters who have reached 50 or 100.',
+    eitherInnings.extend({ runs: z.literal([50, 100]) }),
+    (view, { runs, innings: which }) => {
+      const batters = allBatters(view, which).sort((a, b) => b.runs - a.runs);
+      return {
+        reached: runs,
+        by: batters.filter((batter) => batter.runs >= runs),
+        highest: batters[0] ?? null,
+      };
+    },
+  ),
 
   get_over_summary: tool(
     'What happened in one over.',
-    innings.extend({ over: z.number().int().min(1).max(20).describe('Counted from 1.') }),
+    eitherInnings.extend({ over: z.number().int().min(1).max(20).describe('Counted from 1.') }),
     (view, args) => {
-      const card = cardOf(view, args.innings);
+      const card = cardWithOver(view, args.over, args.innings);
       const over = card?.overs.find((line) => line.over === args.over - 1);
       if (!card || !over) return NOT_BOWLED;
-      const balls = view.balls.filter(
-        (ball) => ball.innings === card.innings && ball.over === over.over,
-      );
+      const balls = ballsOf(view, card, over.over, over.over);
       return {
+        team: teamName(card.battingTeam),
         over: args.over,
         bowler: balls[0]!.bowler,
         runs: over.runs,
         wickets: over.wickets,
-        balls: over.events,
+        balls: balls.map(shortly),
         out: balls.flatMap((ball) => ball.wicket?.playerOut ?? []),
         finished: endsOver(balls.at(-1)!),
       };
     },
   ),
 
+  get_overs: tool(
+    'Runs and wickets in several overs in a row, and the score after them.',
+    innings.extend({
+      from: z.number().int().min(1).max(20).describe('The first over, counted from 1.'),
+      to: z.number().int().min(1).max(20),
+    }),
+    (view, args) => {
+      const card = cardOf(view, args.innings);
+      const balls = card ? ballsOf(view, card, args.from - 1, args.to - 1) : [];
+      const last = balls.at(-1);
+      if (!card || !last) return NOT_BOWLED;
+      return {
+        team: teamName(card.battingTeam),
+        from: args.from,
+        to: last.over + 1,
+        runs: balls.reduce((sum, ball) => sum + totalRuns(ball), 0),
+        wickets: balls.filter((ball) => ball.wicket).length,
+        fours: balls.filter((ball) => ball.runsBat === 4).length,
+        sixes: balls.filter((ball) => ball.runsBat === 6).length,
+        scoreAfter: `${last.score.runs}/${last.score.wickets}`,
+        oversAfter: last.score.overs,
+      };
+    },
+  ),
+
   get_partnership: tool('The two batters in now and their stand.', nothing, (view) => {
     const card = view.cards.at(-1)!;
-    const batters = card.batting.filter((line) => !line.out).map((line) => line.name);
-    return { batters, ...card.partnership };
+    const stand = card.partnerships.at(-1)!;
+    const facing = onStrike(view.last);
+    if (stand.open) return { ...standFacts(stand, card), onStrike: facing };
+    // one of the pair is out, and nobody knows who comes in before they face a ball
+    const left = stand.batters.filter((name) => name !== view.last.wicket?.playerOut);
+    return { team: teamName(card.battingTeam), batters: left, runs: 0, balls: 0, onStrike: facing };
+  }),
+
+  get_partnerships: tool('Every partnership of an innings, in order.', innings, (view, args) => {
+    const card = cardOf(view, args.innings);
+    return card ? card.partnerships.map((stand) => standFacts(stand, card)) : NOT_PLAYED;
   }),
 
   get_recent_balls: tool(
     'The latest balls, newest first.',
     z.object({ n: z.number().int().min(1).max(30) }),
-    (view, { n }) =>
-      view.balls
-        .slice(-n)
-        .reverse()
-        .map((ball) => ({
-          ball: ball.display,
-          batter: ball.batter,
-          bowler: ball.bowler,
-          event: ball.event,
-          runs: totalRuns(ball),
-        })),
+    (view, { n }) => {
+      const balls = view.balls.slice(-n).reverse();
+      return {
+        runs: balls.reduce((sum, ball) => sum + totalRuns(ball), 0),
+        wickets: balls.filter((ball) => ball.wicket).length,
+        balls: balls.map(ballFacts),
+      };
+    },
+  ),
+
+  get_last: tool(
+    'The last ball that was a four, a six, either of them, or a wicket.',
+    z.object({ kind: z.enum(['four', 'six', 'boundary', 'wicket']) }),
+    (view, { kind }) => {
+      const isIt = {
+        four: (ball: Ball) => ball.runsBat === 4,
+        six: (ball: Ball) => ball.runsBat === 6,
+        boundary: (ball: Ball) => ball.runsBat === 4 || ball.runsBat === 6,
+        wicket: (ball: Ball) => ball.wicket !== null,
+      }[kind];
+      const ball = view.balls.findLast(isIt);
+      return ball ? ballFacts(ball) : { found: false, note: `There has been no ${kind} yet.` };
+    },
   ),
 
   get_player: tool(
     'One player: batting and bowling in this match.',
     z.object({ name: z.string().max(60) }),
     (view, args) => {
-      const name = findPlayer(view, args.name);
+      const name = findPlayer(args.name, view.squads);
       if (!name) return { found: false, note: 'Nobody by that name is playing in this match.' };
-      const batted = view.cards.flatMap((card) =>
-        card.batting.filter((line) => line.name === name).map((line) => batterFacts(line, card)),
-      );
-      const bowled = view.cards.flatMap((card) =>
-        card.bowling.filter((line) => line.name === name).map((line) => bowlerFacts(line, card)),
-      );
-      return { name, batting: batted[0] ?? null, bowling: bowled[0] ?? null };
+      const wickets = view.cards.flatMap((card) => card.fallOfWickets);
+      return {
+        name,
+        team: teamOf(view.last.instance, name),
+        batting: allBatters(view).find((line) => line.name === name) ?? null,
+        bowling: allBowlers(view).find((line) => line.name === name) ?? null,
+        fell: wickets.find((wicket) => wicket.player === name) ?? null,
+      };
     },
   ),
 
@@ -222,22 +240,25 @@ export const tools = {
     return { ...card.extras, total };
   }),
 
-  get_boundaries: tool('Fours and sixes hit.', eitherInnings, (view, args) => {
+  get_boundaries: tool('Fours, sixes and dot balls so far.', eitherInnings, (view, args) => {
     const teams = cardsOf(view, args.innings).map((card) => ({
       team: teamName(card.battingTeam),
       fours: card.batting.reduce((sum, line) => sum + line.fours, 0),
       sixes: card.batting.reduce((sum, line) => sum + line.sixes, 0),
+      dots: card.overs.flatMap((over) => over.events).filter((event) => event === 'dot').length,
     }));
-    return {
-      teams,
-      fours: teams.reduce((sum, team) => sum + team.fours, 0),
-      sixes: teams.reduce((sum, team) => sum + team.sixes, 0),
-    };
+    const total = (of: 'fours' | 'sixes' | 'dots') =>
+      teams.reduce((sum, team) => sum + team[of], 0);
+    return { teams, fours: total('fours'), sixes: total('sixes'), dots: total('dots') };
   }),
 
-  get_fall_of_wickets: tool('When each wicket fell.', innings, (view, args) => {
+  get_fall_of_wickets: tool('When each wicket fell, and how.', innings, (view, args) => {
     const card = cardOf(view, args.innings);
-    return card ? card.fallOfWickets : NOT_PLAYED;
+    if (!card) return NOT_PLAYED;
+    return card.fallOfWickets.map((fell) => {
+      const { out } = card.batting.find((line) => line.name === fell.player)!;
+      return { ...fell, bowler: out!.bowler, howOut: howOut(out!, out!.bowler) };
+    });
   }),
 
   get_projection: tool('First innings total at the current run rate.', nothing, ({ last }) => {
@@ -273,46 +294,11 @@ function parseJson(json: string): unknown {
   }
 }
 
-/** The same list, in the form a model reads. */
-export const toolSpecs: ToolSpec[] = Object.entries(tools).map(([name, { description, args }]) => ({
-  type: 'function',
-  function: { name, description, parameters: z.toJSONSchema(args) },
-}));
-
-/** Finds the player somebody means from part of a name, allowing a typo or two. */
-export function findPlayer({ squads }: MatchView, text: string): string | null {
-  const words = text
-    .toLowerCase()
-    .replace(/['’]s\b/g, '')
-    .split(/[^a-z]+/)
-    .filter((word) => word.length > 2);
-  let best: { name: string; score: number } | null = null;
-  for (const name of squads) {
-    // a surname says more than a first name, and an exact match more than a close one
-    const [first = '', last = ''] = name.toLowerCase().split(' ');
-    const score = match(words, last) * 2 + match(words, first);
-    if (score > 0 && score > (best?.score ?? 0)) best = { name, score };
-  }
-  return best?.name ?? null;
-}
-
-function match(words: string[], part: string): number {
-  if (words.includes(part)) return 2;
-  const close = (word: string) =>
-    word.length > 4 && editDistance(word, part) <= (part.length > 6 ? 2 : 1);
-  return words.some(close) ? 1 : 0;
-}
-
-/** Letters to add, drop or change to turn one word into the other. */
-function editDistance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i += 1) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j += 1) {
-      const swap = row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1);
-      next.push(Math.min(swap, row[j]! + 1, next[j - 1]! + 1));
-    }
-    row = next;
-  }
-  return row[b.length]!;
-}
+/** The same list, in the form a model reads. Every word of it costs tokens on every question. */
+export const toolSpecs: ToolSpec[] = Object.entries(tools).map(([name, { description, args }]) => {
+  const { type, properties, required } = z.toJSONSchema(args);
+  return {
+    type: 'function',
+    function: { name, description, parameters: { type, properties, required } },
+  };
+});

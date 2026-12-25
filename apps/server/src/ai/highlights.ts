@@ -4,7 +4,8 @@ import type { Hub } from '../realtime/hub';
 import { isGrounded } from './grounding';
 import { jsonIn, type Llm } from './llm';
 import { SUMMARY } from './prompts';
-import { tools, viewOf, type MatchView } from './tools';
+import { tools } from './tools';
+import { viewOf, type MatchView } from './view';
 
 const TIMEOUT_MS = 6_000;
 /** Two matches, so the result of the last one still has its highlights. */

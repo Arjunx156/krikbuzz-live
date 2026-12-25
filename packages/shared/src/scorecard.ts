@@ -42,6 +42,15 @@ export interface FallOfWicket {
   player: string;
 }
 
+/** What two batters have added together, extras included. */
+export interface Partnership {
+  batters: [string, string];
+  runs: number;
+  balls: number;
+  /** False once one of them is out. */
+  open: boolean;
+}
+
 export interface Scorecard {
   instance: number;
   innings: 1 | 2;
@@ -55,7 +64,8 @@ export interface Scorecard {
   overs: OverLine[];
   extras: { wides: number; noballs: number; byes: number; legbyes: number };
   fallOfWickets: FallOfWicket[];
-  partnership: { runs: number; balls: number };
+  /** In the order they happened, so the last one is the pair at the crease. */
+  partnerships: Partnership[];
 }
 
 const EXTRA_KEY = { wide: 'wides', noball: 'noballs', bye: 'byes', legbye: 'legbyes' } as const;
@@ -74,7 +84,7 @@ export function emptyScorecard(ball: EngineBall): Scorecard {
     overs: [],
     extras: { wides: 0, noballs: 0, byes: 0, legbyes: 0 },
     fallOfWickets: [],
-    partnership: { runs: 0, balls: 0 },
+    partnerships: [],
   };
 }
 
@@ -138,8 +148,13 @@ export function addBall(card: Scorecard, ball: EngineBall): void {
   over.bowlerRuns += runsOffBowler(ball);
   over.events.push(eventOf(ball));
 
-  card.partnership.runs += runs;
-  if (ball.extra?.type !== 'wide') card.partnership.balls += 1;
+  let stand = card.partnerships.at(-1);
+  if (!stand?.open) {
+    stand = { batters: [ball.batter, ball.nonStriker], runs: 0, balls: 0, open: true };
+    card.partnerships.push(stand);
+  }
+  stand.runs += runs;
+  if (ball.extra?.type !== 'wide') stand.balls += 1;
 
   if (legal) {
     card.legalBalls += 1;
@@ -160,7 +175,7 @@ export function addBall(card: Scorecard, ball: EngineBall): void {
       overs: formatOvers(card.legalBalls),
       player: playerOut,
     });
-    card.partnership = { runs: 0, balls: 0 };
+    stand.open = false;
   }
 }
 
