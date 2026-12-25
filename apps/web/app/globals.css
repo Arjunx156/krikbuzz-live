@@ -1074,6 +1074,11 @@
 .on-cloth .button:hover {
   background: #e6e9f0;
 }
+/* the light on the folds falls on the cloth, and not on this */
+.hero .button {
+  position: relative;
+  z-index: 1;
+}
 .button:active {
   transform: scale(0.98);
 }
