@@ -11,6 +11,7 @@ import { situation } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { scorelineOf } from '@/lib/store';
 import { nameOf } from '@/lib/teams';
+import { AlertsButton } from './Alerts';
 import { ConnectionButton } from './Connection';
 import { Shots } from './Shots';
 
@@ -30,6 +31,7 @@ export function Scoreboard({ small }: { small: boolean }) {
         <Brand />
         <div className="flex items-center rounded-lg sm:bg-shade sm:px-3">
           <ConnectionButton />
+          <AlertsButton />
           <Menu />
         </div>
       </div>

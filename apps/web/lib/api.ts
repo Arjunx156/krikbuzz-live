@@ -133,6 +133,19 @@ export interface Answer {
 export const ask = (matchId: string, question: string, token: string) =>
   api<Answer>(matchPath(matchId, 'ask'), { method: 'POST', body: { question }, token });
 
+/** What the browser needs to ask its push service for an address. */
+export const getPushKey = () => api<{ key: string }>('/api/push/key').then((r) => r.key);
+
+/** Answers with the last match the alerts are for. */
+export const startAlerts = (matchId: string, subscription: PushSubscription) =>
+  api<{ untilInstance: number }>('/api/push/subscribe', {
+    method: 'POST',
+    body: { matchId, subscription },
+  }).then((r) => r.untilInstance);
+
+export const stopAlerts = (endpoint: string) =>
+  api<{ ok: true }>('/api/push/subscribe', { method: 'DELETE', body: { endpoint } });
+
 export interface Session {
   token: string;
   user: PublicUser;

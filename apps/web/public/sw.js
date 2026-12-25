@@ -1,4 +1,4 @@
-// Opens the app without a connection.
+// Opens the app without a connection, and shows wicket alerts while it is closed.
 //
 // It keeps pages and their files, never scores. The page saves the match it is showing by itself,
 // with the time of its last ball, so an old score can never be taken for a live one.
@@ -51,3 +51,31 @@ async function openFile(request) {
   if (file.ok) await cache.put(request, file.clone());
   return file;
 }
+
+/** The server has already written the words: see `push/alerts.ts`. */
+self.addEventListener('push', (event) => {
+  const { title, body, tag, url } = event.data.json();
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      // a new wicket takes the place of the one before it, and still makes a sound
+      tag,
+      renotify: true,
+      icon: '/icons/192.png',
+      badge: '/icons/badge.png',
+      data: url,
+    }),
+  );
+});
+
+/** Back to the match if it is open in a tab, or else open it. */
+self.addEventListener('notificationclick', (event) => {
+  const { notification } = event;
+  notification.close();
+  const goThere = async () => {
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const tab = tabs.find(({ url }) => new URL(url).pathname === notification.data);
+    return tab ? tab.focus() : self.clients.openWindow(notification.data);
+  };
+  event.waitUntil(goThere());
+});
