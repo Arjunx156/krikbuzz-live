@@ -50,13 +50,16 @@ export const teamOf = (instance: number, player: string): string =>
 
 export const teamName = (code: string) => TEAM_NAMES[code] ?? code;
 
+/** An innings, or null or nothing when none was named. */
+export type Which = 1 | 2 | null | undefined;
+
 /** The innings asked for, or the one being played. */
-export const cardOf = (view: MatchView, which?: number) =>
-  which === undefined ? view.cards.at(-1)! : view.cards.find((card) => card.innings === which);
+export const cardOf = (view: MatchView, which?: Which) =>
+  which ? view.cards.find((card) => card.innings === which) : view.cards.at(-1)!;
 
 /** The innings asked for, or both. */
-export const cardsOf = (view: MatchView, which?: number) =>
-  view.cards.filter((card) => which === undefined || card.innings === which);
+export const cardsOf = (view: MatchView, which?: Which) =>
+  view.cards.filter((card) => !which || card.innings === which);
 
 /** The balls of some overs of one innings. Overs count from 0 here, as they do on a ball. */
 export const ballsOf = (view: MatchView, card: Scorecard, from: number, to: number) =>
@@ -64,10 +67,10 @@ export const ballsOf = (view: MatchView, card: Scorecard, from: number, to: numb
     (ball) => ball.innings === card.innings && ball.over >= from && ball.over <= to,
   );
 
-export const allBatters = (view: MatchView, which?: number) =>
+export const allBatters = (view: MatchView, which?: Which) =>
   cardsOf(view, which).flatMap((card) => card.batting.map((line) => batterFacts(line, card)));
 
-export const allBowlers = (view: MatchView, which?: number) =>
+export const allBowlers = (view: MatchView, which?: Which) =>
   cardsOf(view, which).flatMap((card) => card.bowling.map((line) => bowlerFacts(line, card)));
 
 // --- the facts a lookup returns, with names a fan would use ---------------------------------

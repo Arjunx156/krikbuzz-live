@@ -85,6 +85,8 @@ export class Provider {
   calls = 0;
   rateLimited = 0;
   failures = 0;
+  /** Why the last call that failed did, for the status page. */
+  lastProblem: string | null = null;
   readonly latencyMs = new Reservoir(200);
   /** When each call of the last 24 hours was made. */
   private spent: number[] = [];
@@ -136,7 +138,7 @@ export class Provider {
         signal: AbortSignal.timeout(timeoutMs),
       });
       this.listen(response.headers);
-      if (!response.ok) throw new Refused(response);
+      if (!response.ok) throw new Refused(response, await codeIn(response));
       const body = (await response.json()) as {
         choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[];
       };
@@ -153,6 +155,7 @@ export class Provider {
     } catch (err) {
       this.failures += 1;
       this.failuresInARow += 1;
+      this.lastProblem = err instanceof Error ? err.message : 'unknown';
       if (err instanceof Refused && err.status === 429) this.rateLimited += 1;
       const restMs = err instanceof Refused ? err.restMs : 0;
       // when it keeps failing or timing out, stop making people wait for it
@@ -175,14 +178,21 @@ class Refused extends Error {
   readonly status: number;
   readonly restMs: number;
 
-  constructor(response: Response) {
-    super(`answered ${response.status}`);
+  constructor(response: Response, code: string) {
+    super(`answered ${response.status} ${code}`.trim());
     this.status = response.status;
     const retryAfterS = Number(response.headers.get('retry-after'));
     if (response.status === 429) this.restMs = retryAfterS > 0 ? retryAfterS * 1000 : COOL_OFF_MS;
     // a bad key or a model that is gone will not be better in a few seconds
     else this.restMs = [401, 403, 404].includes(response.status) ? BAD_KEY_MS : 5_000;
   }
+}
+
+/** The short code in an error, such as "model_not_found". The rest can quote the prompt. */
+async function codeIn(response: Response): Promise<string> {
+  const body = (await response.json().catch(() => null)) as { error?: { code?: unknown } } | null;
+  const code = body?.error?.code;
+  return typeof code === 'string' ? code : '';
 }
 
 /**

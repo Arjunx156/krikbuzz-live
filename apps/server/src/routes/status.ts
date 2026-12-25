@@ -55,6 +55,7 @@ export function statusRoutes(
           leftToday: provider.leftToday(),
           rateLimited: provider.rateLimited,
           failures: provider.failures,
+          lastProblem: provider.lastProblem,
           latencyMs: percentiles(provider.latencyMs),
         })),
       },

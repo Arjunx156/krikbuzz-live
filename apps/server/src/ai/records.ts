@@ -8,6 +8,7 @@ import {
   standFacts,
   teamName,
   type MatchView,
+  type Which,
 } from './view';
 
 /** A rate from three balls says nothing, so nobody counts before this many. */
@@ -20,7 +21,7 @@ function leaders<T>(lines: T[], of: (line: T) => number): T[] {
   return best === 0 ? [] : lines.filter((line) => of(line) === best);
 }
 
-const provenBowlers = (view: MatchView, innings?: number) =>
+const provenBowlers = (view: MatchView, innings?: Which) =>
   cardsOf(view, innings).flatMap((card) =>
     card.bowling
       .filter((line) => line.legalBalls >= ENOUGH_BOWLED)
@@ -29,37 +30,37 @@ const provenBowlers = (view: MatchView, innings?: number) =>
 
 /** What there can be a record of in one match, and how to find who holds it. */
 export const RECORDS = {
-  sixes: (view: MatchView, innings?: number) =>
+  sixes: (view: MatchView, innings?: Which) =>
     leaders(allBatters(view, innings), (batter) => batter.sixes),
 
-  fours: (view: MatchView, innings?: number) =>
+  fours: (view: MatchView, innings?: Which) =>
     leaders(allBatters(view, innings), (batter) => batter.fours),
 
-  boundaries: (view: MatchView, innings?: number) =>
+  boundaries: (view: MatchView, innings?: Which) =>
     leaders(
       allBatters(view, innings).map((b) => ({ ...b, boundaries: b.fours + b.sixes })),
       (batter) => batter.boundaries,
     ),
 
-  ballsFaced: (view: MatchView, innings?: number) =>
+  ballsFaced: (view: MatchView, innings?: Which) =>
     leaders(allBatters(view, innings), (batter) => batter.balls),
 
-  strikeRate: (view: MatchView, innings?: number) =>
+  strikeRate: (view: MatchView, innings?: Which) =>
     leaders(
       allBatters(view, innings).filter((batter) => batter.balls >= ENOUGH_FACED),
       (batter) => batter.strikeRate,
     ),
 
-  bestEconomy: (view: MatchView, innings?: number) => {
+  bestEconomy: (view: MatchView, innings?: Which) => {
     const bowlers = provenBowlers(view, innings);
     const best = Math.min(...bowlers.map((bowler) => bowler.economy));
     return bowlers.filter((bowler) => bowler.economy === best);
   },
 
-  mostExpensive: (view: MatchView, innings?: number) =>
+  mostExpensive: (view: MatchView, innings?: Which) =>
     leaders(provenBowlers(view, innings), (bowler) => bowler.economy),
 
-  biggestOver: (view: MatchView, innings?: number) => {
+  biggestOver: (view: MatchView, innings?: Which) => {
     const overs = cardsOf(view, innings).flatMap((card) =>
       card.overs.map(({ over, runs, wickets }) => ({
         team: teamName(card.battingTeam),
@@ -72,7 +73,7 @@ export const RECORDS = {
     return leaders(overs, (over) => over.runs);
   },
 
-  biggestPartnership: (view: MatchView, innings?: number) => {
+  biggestPartnership: (view: MatchView, innings?: Which) => {
     const stands = cardsOf(view, innings).flatMap((card) =>
       card.partnerships.map((stand) => standFacts(stand, card)),
     );
@@ -80,10 +81,10 @@ export const RECORDS = {
   },
 
   // these two are not a contest, so everybody who has one is in the list
-  maidens: (view: MatchView, innings?: number) =>
+  maidens: (view: MatchView, innings?: Which) =>
     allBowlers(view, innings).filter((bowler) => bowler.maidens > 0),
 
-  ducks: (view: MatchView, innings?: number) =>
+  ducks: (view: MatchView, innings?: Which) =>
     allBatters(view, innings).filter((batter) => batter.runs === 0 && batter.howOut !== 'not out'),
 };
 

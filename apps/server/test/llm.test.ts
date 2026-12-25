@@ -101,7 +101,7 @@ describe('choosing a provider', () => {
     await llm.complete(request('ask'));
     expect(groq.bodies).toHaveLength(1);
     const [first] = llm.providers;
-    expect(first!.rateLimited).toBe(1);
+    expect([first!.rateLimited, first!.lastProblem]).toEqual([1, 'answered 429']);
     expect(first!.hasRoom('ask', Date.now() + 29_000)).toBe(false);
     expect(first!.hasRoom('ask', Date.now() + 31_000)).toBe(true);
   });

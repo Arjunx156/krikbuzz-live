@@ -29,21 +29,23 @@ import {
   teamsOf,
   totalOf,
   type MatchView,
+  type Which,
 } from './view';
 
-const innings = z.object({
-  innings: z.literal([1, 2]).optional().describe('Leave it out for the innings being played now.'),
-});
-const eitherInnings = z.object({
-  innings: z.literal([1, 2]).optional().describe('Leave it out for the whole match.'),
-});
+/** Some models send null for what they mean to leave out, and Groq turns that away unless we allow it. */
+const inningsOr = (otherwise: string) =>
+  z.object({
+    innings: z.literal([1, 2]).nullish().describe(`Leave it out for ${otherwise}.`),
+  });
+const innings = inningsOr('the innings being played now');
+const eitherInnings = inningsOr('the whole match');
 const nothing = z.object({});
 
 const NOT_PLAYED = { found: false, note: 'That innings has not been played yet.' };
 const NOT_BOWLED = { found: false, note: 'That over has not been bowled yet.' };
 
 /** The innings that has bowled an over: the one asked for, or the newest that got that far. */
-const cardWithOver = (view: MatchView, over: number, which?: number) =>
+const cardWithOver = (view: MatchView, over: number, which: Which) =>
   cardsOf(view, which).findLast((card) => card.overs.some((line) => line.over === over - 1));
 
 /** A tool: what the model reads about it, what it may pass, and what it gets back. */

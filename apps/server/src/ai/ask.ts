@@ -9,7 +9,7 @@ import type { Llm } from './llm';
 import { ASK, ASK_WITH_RESULTS, REFUSAL } from './prompts';
 import { cannotKnow, isHello, isOffTopic, quickAnswer } from './quick';
 import { runTool, toolSpecs, type Source } from './tools';
-import { viewOf, type MatchView } from './view';
+import { teamName, viewOf, type MatchView } from './view';
 
 const QUESTIONS = 10;
 const WINDOW_MS = 60_000;
@@ -115,6 +115,8 @@ export class Asker {
     view: MatchView,
     deadline: number,
   ): Promise<Source[] | null> {
+    const { innings, battingTeam, bowlingTeam } = view.last;
+    const now = `Innings ${innings} is being played: ${teamName(battingTeam)} are batting and ${teamName(bowlingTeam)} are bowling.`;
     const reply = await this.llm.complete({
       purpose: 'ask',
       temperature: 0,
@@ -122,7 +124,7 @@ export class Asker {
       tools: toolSpecs,
       messages: [
         { role: 'system', content: ASK },
-        { role: 'user', content: quoted(question) },
+        { role: 'user', content: `${now}\n${quoted(question)}` },
       ],
     });
     if (!reply) return null;

@@ -1,13 +1,12 @@
 import { plural, WICKETS_PER_INNINGS } from '@krikbuzz/shared';
 import type { RecordOf } from './records';
 import { tools, type Source, type ToolName } from './tools';
-import { cardsOf, type MatchView } from './view';
+import { cardsOf, type MatchView, type Which } from './view';
 
 // The sentences code answers with. Each one is built from lookups only, and is checked the same way
 // as a sentence from a model before anybody sees it.
 
 type Tools = typeof tools;
-type Which = 1 | 2 | undefined;
 
 /** Runs lookups and remembers them, so an answer can show its working. */
 export class Lookup {
