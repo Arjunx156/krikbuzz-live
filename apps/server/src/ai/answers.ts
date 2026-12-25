@@ -40,6 +40,13 @@ const wicketsIn = (n: number) => (n === 0 ? 'no wicket' : plural(n, 'wicket'));
 const foursAndSixes = ({ fours, sixes }: { fours: number; sixes: number }) =>
   `${plural(fours, 'four')} and ${plural(sixes, 'six')}`;
 
+/** ", with 2 fours and 1 six", without whichever there are none of. */
+function withBoundaries({ fours, sixes }: { fours: number; sixes: number }): string {
+  const hit = [fours > 0 && plural(fours, 'four'), sixes > 0 && plural(sixes, 'six')];
+  const named = hit.filter(Boolean).join(' and ');
+  return named && `, with ${named}`;
+}
+
 const listOf = (names: string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
@@ -325,7 +332,7 @@ export const someOvers =
       const { team, runs, wickets, oversAfter } = found;
       if (from === 1) return `${team} were ${total(found)} after ${inOvers(oversAfter)}.`;
       const where = from === found.to ? `over ${from}` : `overs ${from} to ${found.to}`;
-      return `${team} made ${plural(runs, 'run')} and lost ${wicketsIn(wickets)} in ${where}, with ${foursAndSixes(found)}.`;
+      return `${team} made ${plural(runs, 'run')} and lost ${wicketsIn(wickets)} in ${where}${withBoundaries(found)}.`;
     });
     return lines.join(' ') || 'Those overs have not been bowled yet.';
   };
@@ -490,11 +497,11 @@ export const aboutPlayer =
     if (about === 'strikeRate') {
       return `${name} has a strike rate of ${batting.strikeRate}, with ${made}.`;
     }
-    if (!fell) return `${name} is not out on ${made}, with ${foursAndSixes(batting)}.`;
+    if (!fell) return `${name} is not out on ${made}${withBoundaries(batting)}.`;
     if (about === 'whenOut') {
       return `${name} was out for ${batting.runs} at ${fell.runs}/${fell.wicket}, after ${inOvers(fell.overs)}: ${batting.howOut}.`;
     }
-    return `${name} made ${made}, with ${foursAndSixes(batting)}. Out: ${batting.howOut}.`;
+    return `${name} made ${made}${withBoundaries(batting)}. Out: ${batting.howOut}.`;
   };
 
 /** For a comparison: both players' lines, and the fan can see who is ahead. */
