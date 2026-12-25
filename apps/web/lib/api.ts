@@ -40,6 +40,7 @@ interface Options {
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const { method = 'GET', body, token, signal = AbortSignal.timeout(TIMEOUT_MS) } = options;
   let response: Response;
+  let json: unknown;
   try {
     response = await fetch(API_URL + path, {
       method,
@@ -51,10 +52,15 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    // The connection can still break halfway through the answer, and half an answer is none. An
+    // error may come without a body we can read: its status says enough.
+    json = await response.json().catch((broken: unknown) => {
+      if (response.ok) throw broken;
+      return {};
+    });
   } catch {
     throw new ApiError(0, 'unreachable', "Can't reach the server. Check your connection.");
   }
-  const json: unknown = await response.json().catch(() => ({}));
   if (response.ok) return json as T;
   if (response.status === 401 && token) {
     useSession.getState().logOut();
