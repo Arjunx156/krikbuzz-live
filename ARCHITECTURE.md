@@ -177,7 +177,7 @@ Scoring also reads from what is stored. If the server restarts in the middle of 
 
 ## A wicket alert
 
-1. A fan presses the bell. The browser hands out an address at its maker's push service (Google, Apple, Mozilla), and the server stores it, for this match only.
+1. A fan presses the bell. The browser hands out an address at its maker's push service (Google, Apple, Mozilla), and the server stores it until the match ends. Whoever presses it during a chase gets the next match too.
 2. A wicket ball goes out to everyone watching. Only then does one SQL statement pick the browsers that have not had an alert in the last minute, and mark them. So two wickets in a row, or two servers, cannot reach the same phone twice.
 3. The notice is encrypted for that browser and sent, four at a time, so that a thousand phones do not take the server away from the match.
 4. The service worker shows it, even with the page closed. A new alert takes the place of the last one.
