@@ -11,7 +11,7 @@ import { cannotKnow, isHello, isOffTopic, quickAnswer } from './quick';
 import { runTool, toolSpecs, type Source } from './tools';
 import { teamName, viewOf, type MatchView } from './view';
 
-const QUESTIONS = 10;
+const QUESTIONS = 20;
 const WINDOW_MS = 60_000;
 /**
  * Questions a day that may go to a model. A model's calls are few and shared by everybody, and

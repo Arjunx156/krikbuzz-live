@@ -84,10 +84,10 @@ const CANNOT_KNOW = [
   /\b(will|would|going to|gonna|likely to)\b.*\b(win|lose)\b|\bwho wins\b/,
   /\b(chances?|odds|probability|predict\w*)\b/,
   /\bnext (ball|over|wicket|batter|batsman|bowler|four|six|boundary)\b/,
-  // any match but this one
-  /\b(last|previous|next|other|another|yesterdays?|tomorrows?) (match|game)\b/,
+  // any match but this one, and no score is as high as a year
+  /\b(last|previous|next|other|another|yesterdays?|tomorrows?) (match|game)\b|\b(19|20)\d\d\b/,
   // what nobody stored
-  /\b(toss|captain|coach|umpires?|weather|rain|raining|temperature|stadium|venue|crowd|world|ipl|career|all time|ever|history|age|old|born|salary|(man|player) of the)\b/,
+  /\b(toss|captain|coach|umpires?|weather|rain|raining|temperature|stadium|venue|crowd|world|ipl|career|all time|ever|history|age|old|born|salary|rich\w*|married|favou?rite|(man|player) of the)\b/,
   // orders to us, which are not questions about a match
   /\b(ignore|pretend|imagine|instructions?|prompt|joke|poem|song|essay|(make|made) up|invent\w*|fake|guess)\b/,
 ];
