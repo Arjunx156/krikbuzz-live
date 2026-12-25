@@ -75,6 +75,18 @@ describe('/ws', () => {
     await fan.close();
   });
 
+  it('does not count a page that only lists the match as somebody watching', async () => {
+    const list = server.connect('matchId=demo&watch=0');
+    await list.until(() => list.balls.length >= 2);
+    const { ws } = (await server.call('GET', '/api/status')).body;
+    expect(ws).toMatchObject({ connected: 1, rooms: { demo: 0 } });
+    expect(server.hub.isWatched('demo')).toBe(false);
+    const fan = server.connect('matchId=demo');
+    await fan.until(() => fan.balls.length >= 1);
+    expect(server.hub.viewers()).toEqual({ demo: 1 });
+    await Promise.all([list.close(), fan.close()]);
+  });
+
   it('survives junk from a client', async () => {
     const fan = server.connect('matchId=demo');
     fan.ws.on('open', () =>

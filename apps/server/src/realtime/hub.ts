@@ -31,6 +31,8 @@ export type HistoryStore = Pick<Store, 'ballsSince' | 'oldestSeq' | 'firstSeqOfI
 
 interface Client {
   ws: WebSocket;
+  /** False for the list of matches, which shows a score but is nobody watching the match. */
+  isWatching: boolean;
   /** Buffering while it replays history, live afterwards. */
   mode: 'buffering' | 'live';
   /** What was published while buffering. seq is null for anything that is not a ball. */
@@ -134,10 +136,16 @@ export class Hub {
    * repeat. What makes it work is the order of steps: join the room first, so balls bowled
    * while we read history are queued for this client instead of missed.
    */
-  async join(ws: WebSocket, matchId: string, since: number | null): Promise<void> {
+  async join(
+    ws: WebSocket,
+    matchId: string,
+    since: number | null,
+    isWatching = true,
+  ): Promise<void> {
     const room = this.room(matchId);
     const client: Client = {
       ws,
+      isWatching,
       mode: 'buffering',
       queue: [],
       // no `since` means live only; a `since` from the future means the same
@@ -221,7 +229,7 @@ export class Hub {
 
   // --- connections -----------------------------------------------------------------------
 
-  /** Handles the HTTP upgrade for /ws?matchId=<id>&since=<seq>. */
+  /** Handles the HTTP upgrade for /ws?matchId=<id>&since=<seq>, and &watch=0 for a mere list. */
   handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
     socket.on('error', () => socket.destroy());
     const [path, query] = (request.url ?? '').split('?', 2);
@@ -251,7 +259,7 @@ export class Hub {
       return closeWith(ws, CLOSE.unknownMatch);
     }
     ws.on('message', (data) => answerPing(ws, data as Buffer));
-    this.join(ws, matchId.data, since.data).catch(() => {
+    this.join(ws, matchId.data, since.data, params.get('watch') !== '0').catch(() => {
       // the history read failed; closing makes the client reconnect with the same `since`
       closeWith(ws, CLOSE.replayFailed);
     });
@@ -272,10 +280,8 @@ export class Hub {
   }
 
   private broadcastViewers(): void {
-    for (const [matchId, room] of this.rooms) {
-      if (room.clients.size > 0) {
-        this.broadcast(matchId, { type: 'status', viewers: room.clients.size });
-      }
+    for (const [matchId, viewers] of Object.entries(this.viewers())) {
+      if (viewers > 0) this.broadcast(matchId, { type: 'status', viewers });
     }
   }
 
@@ -291,11 +297,13 @@ export class Hub {
   }
 
   isWatched(matchId: string): boolean {
-    return (this.rooms.get(matchId)?.clients.size ?? 0) > 0;
+    const clients = this.rooms.get(matchId)?.clients ?? [];
+    return [...clients].some((client) => client.isWatching);
   }
 
   viewers(): Record<string, number> {
-    return Object.fromEntries([...this.rooms].map(([id, room]) => [id, room.clients.size]));
+    const watching = ({ clients }: Room) => [...clients].filter((c) => c.isWatching).length;
+    return Object.fromEntries([...this.rooms].map(([id, room]) => [id, watching(room)]));
   }
 
   clientCount(): number {
