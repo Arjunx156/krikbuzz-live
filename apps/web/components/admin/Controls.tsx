@@ -3,13 +3,18 @@
 import type { SimulateBody } from '@krikbuzz/shared';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { Brand } from '@/components/Brand';
+import { Dropped } from '@/components/Dropped';
 import { Footer } from '@/components/Footer';
 import { Ground } from '@/components/Ground';
+import { Headline } from '@/components/match/Scoreboard';
+import { Shots } from '@/components/match/Shots';
+import { Sides } from '@/components/match/Sides';
 import { Menu } from '@/components/Menu';
+import { TopBar } from '@/components/TopBar';
 import { ApiError, getMatches, simulate, type Session } from '@/lib/api';
+import { sidesOf } from '@/lib/feed';
+import { MatchProvider, useMatch } from '@/lib/match';
 import { useSession } from '@/lib/session';
-import { nameOf } from '@/lib/teams';
 import { useLatest } from '@/lib/useLatest';
 
 /** What the next ball can be made to do. */
@@ -26,23 +31,18 @@ export function Controls() {
   if (session === undefined) return <div className="min-h-svh" />;
   if (session?.user.role === 'admin') return <Panel session={session} />;
   return (
-    <main className="keep-shade on-grass relative isolate min-h-svh">
-      <Ground />
-      <div className="wrap flex min-h-15 items-center lg:min-h-18">
-        <Brand />
-      </div>
-      <div className="wrap pt-[5svh] lg:pt-[18svh]">
-        <h1 className="painted text-[min(6rem,23vw)] sm:text-[6rem] lg:text-[9rem]">Admins only</h1>
-        <p className="mt-6 mb-6 max-w-[30ch] text-lg lg:text-xl">
-          {session
-            ? 'Your account can watch, but only match admins can change what happens.'
-            : 'These controls are for match admins. Log in with an admin account to use them.'}
-        </p>
-        <Link href={session ? '/match/demo' : '/login?next=/admin'} className="button">
-          {session ? 'Go to the match' : 'Log in'}
-        </Link>
-      </div>
-    </main>
+    <Dropped
+      title="Admins only"
+      line={
+        session
+          ? 'Your account can watch, but only match admins can change what happens.'
+          : 'These controls are for match admins. Log in with an admin account to use them.'
+      }
+    >
+      <Link href={session ? '/match/demo' : '/login?next=/admin'} className="button">
+        {session ? 'Go to the match' : 'Log in'}
+      </Link>
+    </Dropped>
   );
 }
 
@@ -73,31 +73,22 @@ function Panel({ session }: { session: Session }) {
     setDragged(null);
   };
 
-  const batting = match?.battingTeam ?? 'HAW';
   const spare = [2, 3, 4, 5]
     .map((n) => `match-${n}`)
     .find((id) => !matches?.some((m) => m.id === id));
 
   return (
     <>
-      <div className="on-grass relative isolate [--sink:34cqw]">
-        <Ground />
-        <div className="wrap pb-36 lg:pb-20">
-          <div className="flex min-h-15 items-center justify-between lg:min-h-18">
-            <Brand />
-            <Menu />
-          </div>
-          <h1 className="painted max-w-min pt-4 text-[min(5.75rem,20vw)] sm:text-[5.75rem] lg:text-[8rem]">
-            Match controls
-          </h1>
-          <p className="mt-5 max-w-[30ch] text-lg sm:max-lg:max-w-[22ch] lg:mt-7 lg:text-xl">
-            {failed
-              ? "Can't reach the server. Trying again."
-              : 'Choose what the next ball does. Every fan sees it at the same moment.'}
-          </p>
-        </div>
-      </div>
-      <main className="wrap">
+      {/* the match itself, so an admin sees what a button did */}
+      <MatchProvider key={picked} matchId={picked} snapshot={null} watching={false}>
+        <Header />
+      </MatchProvider>
+      <main className="wrap pb-16">
+        <p className="mt-6 text-lg lg:mt-8 lg:text-xl">
+          {failed
+            ? "Can't reach the server. Trying again."
+            : 'Choose what the next ball does. Every fan sees it at the same moment.'}
+        </p>
         {matches && matches.length > 1 && (
           <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Match to control">
             {matches.map(({ id }) => (
@@ -114,7 +105,7 @@ function Panel({ session }: { session: Session }) {
           </div>
         )}
 
-        <ul className="mt-8 grid grid-cols-2 gap-3 lg:mt-12 lg:grid-cols-4">
+        <ul className="mt-5 grid grid-cols-2 gap-3 lg:mt-6 lg:grid-cols-4">
           {EVENTS.map(({ event, label, kind, ball }) => (
             <li key={event}>
               <button
@@ -134,17 +125,9 @@ function Panel({ session }: { session: Session }) {
 
         <div className="mt-12 grid gap-12 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
           <section aria-labelledby="match-title" className="grid content-start gap-8">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-6">
-              <h2 id="match-title" className="title text-2xl lg:text-3xl">
-                The match
-              </h2>
-              {match && (
-                <p className="text-soft tabular-nums">
-                  {nameOf(batting)} {match.score.runs}/{match.score.wickets}, {match.score.overs}{' '}
-                  overs
-                </p>
-              )}
-            </div>
+            <h2 id="match-title" className="title text-2xl lg:text-3xl">
+              The match
+            </h2>
             <div className="max-w-md">
               <label htmlFor="speed" className="font-bold">
                 {(ballMs / 1000).toFixed(2)} s between balls
@@ -236,6 +219,32 @@ function Panel({ session }: { session: Session }) {
       </main>
       <Footer />
     </>
+  );
+}
+
+function Header() {
+  const cards = useMatch((state) => state.cards);
+  const live = useMatch((state) => state.animate);
+  return (
+    <header className="on-grass grounds [--high:30rem] [--room:15rem] lg:min-h-(--high)">
+      <TopBar>
+        <div className="ml-auto">
+          <Menu />
+        </div>
+      </TopBar>
+      <div className="wrap flex-none pt-3 pb-5 lg:pt-7">
+        <div className="words">
+          <h1 className="painted text-[min(7.5rem,100cqw/5.4)]">Match controls</h1>
+        </div>
+        <div className="mt-6 min-h-34 lg:mt-9 lg:min-h-40">
+          <Sides sides={sidesOf(cards, null)} live={live} />
+          <Headline className="mt-2 text-xl lg:text-2xl" />
+        </div>
+      </div>
+      <Ground>
+        <Shots />
+      </Ground>
+    </header>
   );
 }
 

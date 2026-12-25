@@ -2,10 +2,10 @@
 
 import { plural } from '@krikbuzz/shared';
 import type { ReactNode } from 'react';
-import { Brand } from '@/components/Brand';
 import { Footer } from '@/components/Footer';
 import { Ground } from '@/components/Ground';
 import { Menu } from '@/components/Menu';
+import { TopBar } from '@/components/TopBar';
 import { getStatus, type ServerStatus } from '@/lib/api';
 import { duration } from '@/lib/time';
 import { useLatest } from '@/lib/useLatest';
@@ -35,22 +35,21 @@ export function StatusBoard({ first }: { first: ServerStatus | null }) {
   return (
     <>
       {/* a full screen tall, so numbers that arrive late never push the footer around */}
-      <main className="min-h-svh">
-        <div className="on-grass relative isolate [--sink:24cqw]">
-          <Ground />
-          <div className="wrap pb-36 lg:pb-24">
-            <div className="flex min-h-15 items-center justify-between lg:min-h-18">
-              <Brand />
+      <main className="min-h-svh pb-16">
+        <div className="on-grass grounds [--high:28rem] [--room:13rem] lg:min-h-(--high)">
+          <TopBar>
+            <div className="ml-auto">
               <Menu />
             </div>
-            <h1 className="mt-4 title text-xl lg:mt-8 lg:text-3xl">Server status</h1>
-            <div role="status">
-              <p className="painted mt-3 text-[min(7rem,25vw)] sm:text-[7rem] lg:text-[11rem]">
-                {word}
-              </p>
-              <p className="mt-5 max-w-[30ch] text-lg tabular-nums lg:mt-7 lg:text-xl">{line}</p>
+          </TopBar>
+          <div className="wrap flex-none pt-3 pb-5 lg:pt-8">
+            <h1 className="title text-xl lg:text-3xl">Server status</h1>
+            <div role="status" className="words">
+              <p className="painted mt-3 text-[min(10rem,100cqw/4)] lg:mt-5">{word}</p>
+              <p className="mt-4 max-w-[34ch] text-lg tabular-nums lg:mt-6 lg:text-xl">{line}</p>
             </div>
           </div>
+          <Ground />
         </div>
         {status && <Numbers status={status} />}
       </main>
@@ -66,12 +65,12 @@ function Numbers({ status }: { status: ServerStatus }) {
     <div className="wrap mt-10 grid gap-x-20 gap-y-14 lg:mt-16 lg:grid-cols-2">
       <section aria-labelledby="second">
         <h2 id="second" className="title text-2xl lg:text-3xl">
-          What we do with one second
+          Server time per ball
         </h2>
         <p className="mt-4 num text-8xl lg:text-[9rem]">{spent} ms</p>
         <p className="mt-4 max-w-[48ch] text-soft">
-          A ball has 1000 ms to reach every fan. This is how much the server uses, for 95 of every
-          100 balls. The rest is left for the network.
+          A ball has 1000 ms to reach every fan. 95 of every 100 leave the server within this time,
+          and the rest is left for the network.
         </p>
       </section>
       <section aria-labelledby="fans">

@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { Brand } from '@/components/Brand';
 import { Ground } from '@/components/Ground';
+import { TopBar } from '@/components/TopBar';
 import { ApiError, login, signup } from '@/lib/api';
 import { REPO_URL } from '@/lib/config';
 import { whoIsPlaying } from '@/lib/play';
@@ -83,16 +83,12 @@ export function Account({ isNew, next }: { isNew: boolean; next?: string }) {
 
   return (
     <main className="grid min-h-svh content-start lg:grid-cols-[1.35fr_1fr] lg:content-stretch">
-      <div className="keep-shade on-grass relative isolate [--sink:58cqw]">
-        <Ground />
-        <div className="px-(--gutter) pb-7 lg:pb-14">
-          <div className="flex min-h-15 items-center lg:min-h-18">
-            <Brand />
-          </div>
-          <h1 className="painted pt-3 text-[5.75rem] lg:pt-[14svh] lg:text-[min(11rem,13vw)]">
-            {isNew ? 'Sign up' : 'Log in'}
-          </h1>
-        </div>
+      <div className="on-grass grounds [--room:11rem]">
+        <TopBar />
+        <h1 className="painted flex-none px-(--gutter) pt-3 pb-4 text-[5.5rem] lg:pt-5 lg:text-[min(10rem,18svh)]">
+          {isNew ? 'Sign up' : 'Log in'}
+        </h1>
+        <Ground tall />
       </div>
       <div className="px-(--gutter) pt-8 pb-12 lg:self-center lg:pl-16">
         {loggedIn ? (
