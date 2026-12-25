@@ -78,8 +78,13 @@ export function unknownPlayers(text: string, data: unknown, everyone: string[]):
   });
 }
 
+/** A letter or a digit from another alphabet. The two checks above cannot read those. */
+const UNREADABLE = /(?![\p{Script=Latin}0-9])[\p{L}\p{Nd}]/u;
+
 export function isGrounded(text: string, data: unknown, everyone: string[]): boolean {
   return (
-    unknownNumbers(text, data).length === 0 && unknownPlayers(text, data, everyone).length === 0
+    !UNREADABLE.test(text) &&
+    unknownNumbers(text, data).length === 0 &&
+    unknownPlayers(text, data, everyone).length === 0
   );
 }
