@@ -6,26 +6,42 @@ Call how many runs the next over goes for, talk to the other fans, and ask the s
 
 The match is simulated. Every team and player is invented.
 
-**Live API:** [krikbuzz-api-pd23.onrender.com](https://krikbuzz-api-pd23.onrender.com/api/matches) ([status](https://krikbuzz-api-pd23.onrender.com/api/status))
+**Watch it:** [krikbuzz-match.vercel.app](https://krikbuzz-match.vercel.app/match/demo). No login needed.
 
-**Where it stands (Dec 23):** the live server runs the match, the feed, accounts and replay. Predictions, chat, AI and the web client are finished and tested on a laptop, and go online with the next deploy. The table says which is which.
+**The server:** [krikbuzz-api-pd23.onrender.com](https://krikbuzz-api-pd23.onrender.com/api/matches), and [how it is doing right now](https://krikbuzz-match.vercel.app/status).
+
+## Test logins
+
+A fan can make calls, chat and ask. The admin can also run the match, at [/admin](https://krikbuzz-match.vercel.app/admin).
+
+Fan, `fan@example.com`:
+
+```text
+lZcSK96fsvXpyML1r5fhad1wFP2+baeeMQcS+iFoZug=
+```
+
+Admin, `admin@example.com`:
+
+```text
+6aI4bu95WZQ8cjDxCnU2iyElQOjVx/104EZTUMvOb5I=
+```
 
 ## What works
 
-"Live" means on the link above. "Ready" means finished and tested, but not deployed yet.
+"Live" means you can try it on the links above.
 
-|       | Feature                                                      | Status      | How to check                                                                                                   |
-| ----- | ------------------------------------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------- |
-| M1    | Sign up, log in, fan and admin roles                         | Live        | `pnpm smoke --api <url>`: a fan gets `403` on `/simulate`, no token gets `401`                                 |
-| M2    | Ball-by-ball feed with a correct score                       | Live        | [`GET /api/matches/demo/balls?since=0`](https://krikbuzz-api-pd23.onrender.com/api/matches/demo/balls?since=0) |
-| M3    | Every ball to every fan within a second, replay on reconnect | Live        | `pnpm load --url wss://krikbuzz-api-pd23.onrender.com/ws --clients 100 --seconds 180`                          |
-| M4    | Predictions and leaderboard                                  | Ready       | Log in, open Predict, call the next over and wait for it to finish                                             |
-| M5    | Fan chat with moderation                                     | Ready       | Send six messages quickly for a `429`, or an insult for a `422`                                                |
-| M6    | AI commentary and Ask the match                              | Ready       | Ask "Who is the top scorer?", open the working, then ask "Who will win?"                                       |
-| M7    | Web client for phones and laptops                            | Ready       | Run it as below and open `http://localhost:3000`                                                               |
-| G1    | Two servers with Redis                                       | Not started |                                                                                                                |
-| G2    | Three highlights after each innings                          | Ready       | They appear in the feed when an innings ends, or at `GET /api/matches/demo/highlights`                         |
-| Bonus | Offline scorecard, wicket notifications, voice Ask           | Not started |                                                                                                                |
+|       | Feature                                                      | Status      | How to check                                                                                                                                                                 |
+| ----- | ------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1    | Sign up, log in, fan and admin roles                         | Live        | Log in with either account above. A fan gets `403` from `/simulate`, and nobody logged in gets `401`                                                                         |
+| M2    | Ball-by-ball feed with a correct score                       | Live        | [The match](https://krikbuzz-match.vercel.app/match/demo), or [`GET /api/matches/demo/balls?since=0`](https://krikbuzz-api-pd23.onrender.com/api/matches/demo/balls?since=0) |
+| M3    | Every ball to every fan within a second, replay on reconnect | Live        | Turn flight mode on for ten seconds and off again, or `pnpm load --url wss://krikbuzz-api-pd23.onrender.com/ws --clients 100 --seconds 180`                                  |
+| M4    | Predictions and leaderboard                                  | Live        | Log in, open Predict, call the next over and wait for it to finish                                                                                                           |
+| M5    | Fan chat with moderation                                     | Live        | Send six messages quickly for a `429`, or an insult for a `422`                                                                                                              |
+| M6    | AI commentary and Ask the match                              | Live        | Lines a model wrote are marked "AI". Ask "Who is the top scorer?", open the working, then ask "Who will win?"                                                                |
+| M7    | Web client for phones and laptops                            | Live        | [Open it](https://krikbuzz-match.vercel.app) on a phone                                                                                                                      |
+| G1    | Two servers with Redis                                       | Not started |                                                                                                                                                                              |
+| G2    | Three highlights after each innings                          | Live        | In the feed when an innings ends, or at [`GET /api/matches/demo/highlights`](https://krikbuzz-api-pd23.onrender.com/api/matches/demo/highlights)                             |
+| Bonus | Offline scorecard, wicket notifications, voice Ask           | Not started |                                                                                                                                                                              |
 
 ## Run it
 
@@ -55,23 +71,21 @@ The AI needs no key to run. Without one, commentary comes from a set of phrases,
 
 ## How fast it is
 
-100 clients for 60 seconds against the live server in Singapore. A third of the way in, 20 of them lose their connection for three balls and come back.
+100 clients against the live server in Singapore, with predictions, chat and AI all running. A third of the way in, 20 of them lose their connection for three balls and come back.
 
-| Measured Dec 21                   | From GitHub's network | From a laptop in India | Limit            |
-| --------------------------------- | --------------------- | ---------------------- | ---------------- |
-| Balls delivered                   | 2,855                 | 2,950                  |                  |
-| Missing, repeated or out of order | 0                     | 0                      | 0                |
-| Delivery time, p50 / p95 / p99    | 120 / 128 / 138 ms    | 90 / 252 / 422 ms      | p95 under 300 ms |
-| Slowest single delivery           | 163 ms                | **1,522 ms**           | 1000 ms          |
-| Longest wait between two balls    | 2.5 s                 | 2.5 s                  | 3 s              |
-| Slowest catch-up after a drop     | 7 ms                  | 74 ms                  | 1000 ms          |
-| 50 balls to someone arriving late | 242 ms                | 150 ms                 | 1000 ms          |
+|                                   | From GitHub's network, Dec 25 | From a laptop in India, Dec 21 | Limit            |
+| --------------------------------- | ----------------------------- | ------------------------------ | ---------------- |
+| How long, and balls delivered     | 180 s, 7,650                  | 60 s, 2,950                    |                  |
+| Missing, repeated or out of order | 0                             | 0                              | 0                |
+| Delivery time, p50 / p95 / p99    | 92 / 109 / 113 ms             | 90 / 252 / 422 ms              | p95 under 300 ms |
+| Slowest single delivery           | 349 ms                        | **1,522 ms**                   | 1000 ms          |
+| Longest wait between two balls    | 2.5 s                         | 2.5 s                          | 3 s              |
+| Slowest catch-up after a drop     | 36 ms                         | 74 ms                          | 1000 ms          |
+| 50 balls to someone arriving late | 189 ms                        | 150 ms                         | 1000 ms          |
 
 The laptop misses one limit. Its connection was dropping about 2% of packets, and one client in the hundred waited for a resend. The other clients show the server sent on time: the first of them had every ball within 147 ms. An earlier run from the same laptop was worse, with a p95 of 435 ms and one ball 9.7 s late. [How the two causes were told apart](docs/WALKTHROUGH_NOTES.md#8-a-ball-took-97-seconds-to-arrive-dec-21).
 
 Ten people logging in at the same instant is the heaviest thing a small server is asked to do. On the live one the longest wait between two balls during that was 2.6 s, and the last of the ten logins took 5 s.
-
-Those numbers are from before predictions, chat and AI were added. The full version was run on Dec 23 with everything on one laptop: 100 clients, 180 seconds, 7,550 deliveries, none missing or repeated, p95 11 ms and 20 ms for the slowest. That shows the new work does not slow a ball down. It says nothing about the internet, so the live test is repeated after the next deploy.
 
 ## How it works
 
@@ -128,7 +142,6 @@ The test set asks 20 questions this match can answer and 10 it cannot. Our own c
 
 - The free host puts the server to sleep after 15 minutes without a visitor, so the database visits it every 5 minutes. If it ever does sleep, it takes about a minute to wake and carries on from the last stored ball.
 - A deploy freezes connected fans for about 12 seconds. They then get every ball they missed, so nothing is lost.
-- The two test logins are published here once the web client is up.
 - The match page loads 174 KB of JavaScript, 4 KB over the target. About 150 KB of that is React and Next.js.
 - Balls are kept for the newest 50 matches, a little over eight hours of play.
 - One server process. Running several is on the list above as G1.
