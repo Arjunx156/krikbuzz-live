@@ -479,7 +479,7 @@ export const aboutPlayer =
   (lookup) => {
     const found = lookup.use('get_player', { name });
     if (!('team' in found)) return null;
-    const { team, batting, bowling, fell } = found;
+    const { team, batting, bowling, whenOut } = found;
     if (about === 'team') return `${name} plays for ${team}.`;
 
     const bowled =
@@ -497,9 +497,9 @@ export const aboutPlayer =
     if (about === 'strikeRate') {
       return `${name} has a strike rate of ${batting.strikeRate}, with ${made}.`;
     }
-    if (!fell) return `${name} is not out on ${made}${withBoundaries(batting)}.`;
+    if (!whenOut) return `${name} is not out on ${made}${withBoundaries(batting)}.`;
     if (about === 'whenOut') {
-      return `${name} was out for ${batting.runs} at ${fell.runs}/${fell.wicket}, after ${inOvers(fell.overs)}: ${batting.howOut}.`;
+      return `${name} was out for ${batting.runs} at ${whenOut.runs}/${whenOut.wicket}, after ${inOvers(whenOut.overs)}: ${batting.howOut}.`;
     }
     return `${name} made ${made}${withBoundaries(batting)}. Out: ${batting.howOut}.`;
   };

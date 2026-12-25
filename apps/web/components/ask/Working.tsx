@@ -25,6 +25,10 @@ export function Working({ answer: { sources, asOf } }: { answer: Answer }) {
   );
 }
 
+type Named = Record<string, unknown>;
+const isNamed = (value: unknown): value is Named =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /** Whatever a lookup returned: a list of players, or one set of named facts. */
 function Facts({ of: result }: { of: unknown }) {
   if (Array.isArray(result)) {
@@ -36,17 +40,42 @@ function Facts({ of: result }: { of: unknown }) {
       </ul>
     );
   }
-  const facts = Object.entries(result as object).filter(([, value]) => inline(value) !== '');
   return (
     <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
-      {facts.map(([name, value]) => (
-        <Fragment key={name}>
-          <dt className="text-soft">{words(name)}</dt>
-          <dd className="min-w-0 text-right tabular-nums">{inline(value)}</dd>
-        </Fragment>
-      ))}
+      <Rows of={result as Named} />
     </dl>
   );
+}
+
+/** One row for each fact. A set inside a set, like a player's batting, has rows of its own. */
+function Rows({ of: facts, under = {} }: { of: Named; under?: Named }) {
+  /** Whose batting it is has been said above it. */
+  const isSaid = (name: string, value: unknown) =>
+    under[name] === value || (name === 'player' && under.name === value);
+  return Object.entries(facts).map(([name, value]) => {
+    if (inline(value) === '' || isSaid(name, value)) return null;
+    if (isNamed(value)) {
+      return (
+        <Fragment key={name}>
+          <dt className="col-span-2 mt-2.5 font-semibold">{words(name)}</dt>
+          <Rows of={value} under={facts} />
+        </Fragment>
+      );
+    }
+    const lines = Array.isArray(value) && value.some(isNamed) ? value : [value];
+    return (
+      <Fragment key={name}>
+        <dt className="text-soft">{words(name)}</dt>
+        <dd className="min-w-0 text-right text-pretty tabular-nums">
+          {lines.map((line, i) => (
+            <span key={i} className="block">
+              {inline(line)}
+            </span>
+          ))}
+        </dd>
+      </Fragment>
+    );
+  });
 }
 
 /** "strikeRate" and "top_scorer" to "Strike rate" and "Top scorer". */

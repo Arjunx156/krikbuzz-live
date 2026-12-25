@@ -234,7 +234,7 @@ export const tools = {
         team: teamOf(view.last.instance, name),
         batting: allBatters(view).find((line) => line.name === name) ?? null,
         bowling: allBowlers(view).find((line) => line.name === name) ?? null,
-        fell: wickets.find((wicket) => wicket.player === name) ?? null,
+        whenOut: wickets.find((wicket) => wicket.player === name) ?? null,
       };
     },
   ),
