@@ -223,7 +223,10 @@ describe('GET /api/matches/:id/snapshot', () => {
       headers: { 'accept-encoding': 'identity' },
     });
     expect(plain.headers.get('content-encoding')).toBeNull();
-    for (const { match, balls, highlights } of [zipped.body, (await plain.json()) as any]) {
+    for (const { match, squads, balls, highlights } of [zipped.body, (await plain.json()) as any]) {
+      const { battingTeam, batter } = balls.at(-1);
+      expect(squads[battingTeam]).toHaveLength(11);
+      expect(squads[battingTeam]).toContain(batter);
       const seqs = balls.map((ball: { seq: number }) => ball.seq);
       expect(seqs).toEqual(range(seqs[0], match.lastSeq));
       expect(balls.at(-1).score).toEqual(match.score);
