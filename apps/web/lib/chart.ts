@@ -2,7 +2,7 @@ import { OVERS_PER_INNINGS, totalRuns, type Ball, type OverLine } from '@krikbuz
 
 /** One over of the innings chart. */
 export interface Column {
-  /** The balls that brought runs, oldest first. */
+  /** The balls that brought runs, oldest first. `wickets` counts the wickets, so none are in here. */
   scoring: Ball[];
   runs: number;
   wickets: number;
@@ -23,7 +23,7 @@ export function columnsOf(balls: Ball[], rivals: OverLine[]): Column[] {
     if (ball.innings !== last?.innings || ball.instance !== last.instance) continue;
     const column = columns[ball.over]!;
     column.runs += totalRuns(ball);
-    if (totalRuns(ball) > 0) column.scoring.push(ball);
+    if (totalRuns(ball) > 0) column.scoring.push({ ...ball, wicket: null });
     if (ball.wicket) column.wickets += 1;
   }
   return columns;

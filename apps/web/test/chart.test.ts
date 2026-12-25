@@ -15,6 +15,18 @@ describe('an innings as twenty overs', () => {
     expect(columns[2]!.runs).toBe(0);
   });
 
+  it('shows the run and the wicket of a run-out once each', () => {
+    const runOut: Delivery = {
+      ...runs(1),
+      wicket: { kind: 'runout', playerOut: 'Asha', fielder: 'Bala' },
+    };
+    const [column] = columnsOf(innings([runOut]), []);
+    expect(column).toMatchObject({ runs: 1, wickets: 1 });
+    expect(column!.scoring.map(({ runsBat, wicket }) => ({ runsBat, wicket }))).toEqual([
+      { runsBat: 1, wicket: null },
+    ]);
+  });
+
   it('counts only the innings being played', () => {
     const lastMatch = innings([runs(6)]);
     const first = innings([runs(4)], { firstSeq: 2, instance: 2 });
