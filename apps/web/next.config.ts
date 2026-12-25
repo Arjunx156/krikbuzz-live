@@ -23,6 +23,12 @@ const config: NextConfig = {
   // no generated instruction files in the repo
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // the page talks to the API directly; this is for anybody who only has the address of the site
+  rewrites: () =>
+    Promise.resolve([
+      { source: '/api/:path*', destination: `${api}/api/:path*` },
+      { source: '/ws', destination: `${api}/ws` },
+    ]),
   headers: () =>
     Promise.resolve([
       {

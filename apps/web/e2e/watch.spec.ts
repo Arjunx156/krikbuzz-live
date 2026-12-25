@@ -50,3 +50,10 @@ test('after a dropped connection the missed balls come first', async ({ page, re
   // every ball, once, and in order
   expect(seqs).toEqual(seqs.map((_, i) => seqs[0]! + i));
 });
+
+test('the API answers at the address of the site too', async ({ request }) => {
+  const health = await request.get('/api/health');
+  expect(await health.json()).toEqual({ status: 'ok' });
+  const wrong = await request.post('/api/auth/login', { data: {} });
+  expect(wrong.status()).toBe(400);
+});
