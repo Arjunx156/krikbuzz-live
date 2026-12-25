@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { Ground } from '@/components/Ground';
+import { Cloth, Light } from '@/components/Cloth';
+import { Shirt } from '@/components/Shirt';
 import { TopBar } from '@/components/TopBar';
+import largeShirt from '@/kit/shirt-haw-large.webp';
 import { ApiError, login, signup } from '@/lib/api';
 import { REPO_URL } from '@/lib/config';
 import { whoIsPlaying } from '@/lib/play';
@@ -42,6 +44,7 @@ export function Account({ isNew, next }: { isNew: boolean; next?: string }) {
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [sending, setSending] = useState(false);
+  const [name, setName] = useState('');
   const goingTo = safeNext(next);
   const query = next ? `?next=${encodeURIComponent(goingTo)}` : '';
 
@@ -83,14 +86,30 @@ export function Account({ isNew, next }: { isNew: boolean; next?: string }) {
 
   return (
     <main className="grid min-h-svh content-start lg:grid-cols-[1.35fr_1fr] lg:content-stretch">
-      <div className="on-grass grounds [--room:11rem]">
-        <TopBar />
-        <h1 className="painted flex-none px-(--gutter) pt-3 pb-4 text-[5.5rem] lg:pt-5 lg:text-[min(10rem,18svh)]">
-          {isNew ? 'Sign up' : 'Log in'}
-        </h1>
-        <Ground tall />
+      <div className="twelfth">
+        <header className="on-cloth hero h-full">
+          <TopBar />
+          <Cloth team="HAW" />
+          <div className="hero-words px-(--gutter) pt-1 pb-8">
+            <h1 className="title text-[2.75rem] lg:text-[min(6rem,12svh)]">
+              {isNew ? 'Sign up' : 'Log in'}
+            </h1>
+            <p className="mt-2 text-balance max-lg:max-w-[52%] lg:mt-4 lg:text-[1.375rem]">
+              {isNew
+                ? 'Your name goes on the shirt.'
+                : 'A side has eleven players. The twelfth is you.'}
+            </p>
+          </div>
+          <Light />
+        </header>
+        <Shirt
+          team="HAW"
+          name={name.trim() || session?.user.name || 'You'}
+          figure={12}
+          picture={largeShirt.src}
+        />
       </div>
-      <div className="px-(--gutter) pt-8 pb-12 lg:self-center lg:pl-16">
+      <div className="px-(--gutter) pt-10 pb-12 lg:self-center lg:pl-16">
         {loggedIn ? (
           <div className="grid max-w-md justify-items-start gap-6">
             <p className="text-lg">You are already logged in as {session.user.email}.</p>
@@ -115,6 +134,7 @@ export function Account({ isNew, next }: { isNew: boolean; next?: string }) {
                 autoComplete="name"
                 maxLength={60}
                 error={errors.name}
+                onChange={(event) => setName(event.target.value)}
               />
             )}
             <Field

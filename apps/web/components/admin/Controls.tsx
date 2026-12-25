@@ -3,6 +3,7 @@
 import type { SimulateBody } from '@krikbuzz/shared';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
+import { Cloth, Light } from '@/components/Cloth';
 import { Dropped } from '@/components/Dropped';
 import { Footer } from '@/components/Footer';
 import { Ground } from '@/components/Ground';
@@ -15,6 +16,7 @@ import { ApiError, getMatches, simulate, type Session } from '@/lib/api';
 import { sidesOf } from '@/lib/feed';
 import { MatchProvider, useMatch } from '@/lib/match';
 import { useSession } from '@/lib/session';
+import { scorelineOf } from '@/lib/store';
 import { useLatest } from '@/lib/useLatest';
 
 /** What the next ball can be made to do. */
@@ -77,8 +79,9 @@ function Panel({ session }: { session: Session }) {
     .map((n) => `match-${n}`)
     .find((id) => !matches?.some((m) => m.id === id));
 
+  const line = match && scorelineOf({ balls: [], summary: match });
   return (
-    <>
+    <div data-team={line?.batting}>
       {/* the match itself, so an admin sees what a button did */}
       <MatchProvider key={picked} matchId={picked} snapshot={null} watching={false}>
         <Header />
@@ -218,30 +221,31 @@ function Panel({ session }: { session: Session }) {
         </div>
       </main>
       <Footer />
-    </>
+    </div>
   );
 }
 
 function Header() {
   const cards = useMatch((state) => state.cards);
   const live = useMatch((state) => state.animate);
+  const batting = useMatch((state) => scorelineOf(state)?.batting ?? 'HAW');
   return (
-    <header className="on-grass grounds [--high:30rem] [--room:15rem] lg:min-h-(--high)">
+    <header className="on-cloth hero lg:min-h-[30rem]" data-team={batting}>
       <TopBar>
         <div className="ml-auto">
           <Menu />
         </div>
       </TopBar>
-      <div className="wrap flex-none pt-3 pb-5 lg:pt-7">
-        <div className="words">
-          <h1 className="painted text-[min(7.5rem,100cqw/5.4)]">Match controls</h1>
-        </div>
-        <div className="mt-6 min-h-34 lg:mt-9 lg:min-h-40">
+      <Cloth team={batting} />
+      <div className="hero-words wrap pt-2 pb-8 lg:pb-12">
+        <h1 className="title text-[1.75rem] lg:text-5xl">Match controls</h1>
+        <div className="mt-4 min-h-34 lg:mt-8 lg:min-h-40">
           <Sides sides={sidesOf(cards, null)} live={live} />
-          <Headline className="mt-2 text-xl lg:text-2xl" />
+          <Headline className="mt-2 text-xl lg:mt-4 lg:text-2xl" />
         </div>
       </div>
-      <Ground>
+      <Light />
+      <Ground className="max-lg:hidden">
         <Shots />
       </Ground>
     </header>

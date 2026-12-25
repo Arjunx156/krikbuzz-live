@@ -2,9 +2,10 @@
 
 import { plural } from '@krikbuzz/shared';
 import type { ReactNode } from 'react';
+import { Cloth, Light } from '@/components/Cloth';
 import { Footer } from '@/components/Footer';
-import { Ground } from '@/components/Ground';
 import { Menu } from '@/components/Menu';
+import { Sewn } from '@/components/Sewn';
 import { TopBar } from '@/components/TopBar';
 import { getStatus, type ServerStatus } from '@/lib/api';
 import { duration } from '@/lib/time';
@@ -36,21 +37,23 @@ export function StatusBoard({ first }: { first: ServerStatus | null }) {
     <>
       {/* a full screen tall, so numbers that arrive late never push the footer around */}
       <main className="min-h-svh pb-16">
-        <div className="on-grass grounds [--high:28rem] [--room:13rem] lg:min-h-(--high)">
+        <header className="on-cloth hero lg:min-h-[28rem]">
           <TopBar>
             <div className="ml-auto">
               <Menu />
             </div>
           </TopBar>
-          <div className="wrap flex-none pt-3 pb-5 lg:pt-8">
-            <h1 className="title text-xl lg:text-3xl">Server status</h1>
+          <Cloth team="HAW" />
+          <div className="hero-words wrap pt-2 pb-10 lg:pb-14">
+            <h1 className="title text-[1.375rem] lg:text-4xl">Server status</h1>
             <div role="status" className="words">
-              <p className="painted mt-3 text-[min(10rem,100cqw/4)] lg:mt-5">{word}</p>
-              <p className="mt-4 max-w-[34ch] text-lg tabular-nums lg:mt-6 lg:text-xl">{line}</p>
+              <p className="sr-only">{word}</p>
+              <Sewn text={word} className="mt-5 text-[min(15rem,100cqw/3.8)] lg:mt-8" />
+              <p className="mt-6 max-w-[34ch] text-lg tabular-nums lg:mt-8 lg:text-2xl">{line}</p>
             </div>
           </div>
-          <Ground />
-        </div>
+          <Light />
+        </header>
         {status && <Numbers status={status} />}
       </main>
       <Footer />
@@ -63,12 +66,13 @@ function Numbers({ status }: { status: ServerStatus }) {
   const spent = Math.round(latency.tickToSendMs.p95 ?? 0);
   return (
     <div className="wrap mt-10 grid gap-x-20 gap-y-14 lg:mt-16 lg:grid-cols-2">
-      <section aria-labelledby="second">
+      <section aria-labelledby="second" className="lg:col-span-2">
         <h2 id="second" className="title text-2xl lg:text-3xl">
           Server time per ball
         </h2>
         <p className="mt-4 num text-8xl lg:text-[9rem]">{spent} ms</p>
-        <p className="mt-4 max-w-[48ch] text-soft">
+        <Tape ms={spent} />
+        <p className="mt-5 max-w-[62ch] text-soft">
           A ball has 1000 ms to reach every fan. 95 of every 100 leave the server within this time,
           and the rest is left for the network.
         </p>
@@ -123,6 +127,29 @@ function Numbers({ status }: { status: ServerStatus }) {
     </div>
   );
 }
+
+/** The second that a ball has, as a tailor's tape. A pin shows where the server was done with it. */
+const Tape = ({ ms }: { ms: number }) => (
+  <div aria-hidden className="tape">
+    <svg viewBox="0 0 1000 10" preserveAspectRatio="none">
+      <rect width={ms} height="10" />
+      <path d={MARKS} />
+    </svg>
+    {HUNDREDS.map((at) => (
+      <span key={at} style={{ left: `${at / 10}%` }}>
+        {at}
+      </span>
+    ))}
+    <i style={{ left: `${Math.min(ms, 1000) / 10}%` }} />
+  </div>
+);
+
+const HUNDREDS = Array.from({ length: 9 }, (_, i) => (i + 1) * 100);
+
+/** A line every 10 ms, a longer one every 50 and the longest every 100. */
+const MARKS = Array.from({ length: 99 }, (_, i) => i + 1)
+  .map((n) => `M${n * 10} 0v${n % 10 === 0 ? 4.4 : n % 5 === 0 ? 3.2 : 1.9}`)
+  .join('');
 
 const ms = (value: number | null) => (value === null ? 'No data yet' : `${value.toFixed(1)} ms`);
 const count = (value: number) => value.toLocaleString('en-IN');
