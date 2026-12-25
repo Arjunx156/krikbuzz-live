@@ -1,0 +1,10 @@
+# Only what the server is built from, so a secret can never end up in the image.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/server
+!apps/web/package.json
+!packages/shared
+**/node_modules
+**/dist
