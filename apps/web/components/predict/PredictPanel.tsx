@@ -12,6 +12,7 @@ import {
 } from '@krikbuzz/shared';
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { Overlock, Sewn } from '@/components/Sewn';
 import { ApiError, getPredictions, predict } from '@/lib/api';
 import { currentOver } from '@/lib/feed';
 import { useMatch, useMatchId } from '@/lib/match';
@@ -27,11 +28,10 @@ const HINTS: Record<Bucket, string> = {
 const same = (a: OverId, b: OverId) =>
   a.instance === b.instance && a.innings === b.innings && a.over === b.over;
 
-/** "over 18", or which first over it is when a new innings or match is next. */
-function nameOver(next: OverId, now: OverId | undefined): string {
-  if (now && next.instance !== now.instance) return 'over 1 of the next match';
-  if (now && next.innings !== now.innings) return 'over 1 of the next innings';
-  return `over ${next.over + 1}`;
+/** Which first over it is, when a new innings or match is next. */
+function placeOf(next: OverId, now: OverId): string {
+  if (next.instance !== now.instance) return ' of the next match';
+  return next.innings === now.innings ? '' : ' of the next innings';
 }
 
 /** Call the runs in the next over before it starts. One call each, and it cannot be changed. */
@@ -56,7 +56,8 @@ export function PredictPanel() {
 
   if (!last) return <Skeleton />;
   const open = openOver(last);
-  const name = nameOver(open, last);
+  const place = placeOf(open, last);
+  const name = `over ${open.over + 1}${place}`;
   const called = mine.find((p) => same(p, open));
   // a tap from before the over started does not carry over to the next one
   const choice = picked && same(picked.over, open) ? picked.bucket : null;
@@ -79,13 +80,16 @@ export function PredictPanel() {
 
   return (
     <section aria-labelledby="predict-title">
-      <h2 id="predict-title" className="painted text-[3.75rem] first-letter:uppercase lg:text-7xl">
-        {name}
+      <h2 id="predict-title" className="sr-only">
+        Predict {name}
       </h2>
-      <p className="mt-4 title text-xl">How many runs will it go for?</p>
+      <Sewn text={`Over ${open.over + 1}`} className="text-[5.5rem]" />
+      <p className="mt-5 title text-xl">
+        How many runs will {place ? `the first over${place}` : 'it'} go for?
+      </p>
       <Countdown last={last} name={name} />
       <div
-        className="buckets mt-5 grid grid-cols-3 gap-2"
+        className="buckets mt-5 grid grid-cols-3 gap-3"
         role="group"
         aria-label={`Runs in ${name}`}
       >
@@ -98,10 +102,13 @@ export function PredictPanel() {
               aria-pressed={chosen}
               disabled={called !== undefined || sending || offline}
               onClick={() => setPicked({ bucket, over: open })}
-              className="press grid min-h-28 content-between justify-items-start rounded-lg bg-white p-3 text-left text-[#13200e] aria-pressed:bg-six disabled:not-aria-pressed:opacity-60"
+              className="patch-button press"
             >
-              <span className="num text-[min(2.75rem,13cqw)] whitespace-nowrap">{bucket}</span>
-              <span className="text-sm">{HINTS[bucket]}</span>
+              <Overlock />
+              <span className="num text-[min(3.25rem,14cqw)] font-extrabold! whitespace-nowrap">
+                {bucket}
+              </span>
+              <span className="text-sm font-medium">{HINTS[bucket]}</span>
             </button>
           );
         })}
@@ -154,10 +161,7 @@ function Countdown({ last, name }: { last: Ball; name: string }) {
     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
       <span aria-hidden className="flex gap-1">
         {Array.from({ length: BALLS_PER_OVER }, (_, i) => (
-          <i
-            key={i}
-            className={`size-3 rounded-full ${i < last.ballInOver ? 'bg-white' : 'border-[1.5px] border-white/60'}`}
-          />
+          <i key={i} data-kind={i < last.ballInOver ? 'dot' : 'empty'} className="ball size-5" />
         ))}
       </span>
       <span>
