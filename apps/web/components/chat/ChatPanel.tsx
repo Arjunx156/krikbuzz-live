@@ -18,6 +18,7 @@ export function ChatPanel() {
   const addChat = useMatch((state) => state.addChat);
   const phase = useMatch((state) => state.connection.phase);
   const live = phase === 'live' || phase === 'catching-up';
+  const offline = phase === 'offline';
   const [failed, setFailed] = useState(false);
 
   // runs again after a dropped connection, to fetch what was said in the meantime
@@ -44,19 +45,19 @@ export function ChatPanel() {
           <Messages messages={messages} />
         ) : (
           <div className="flex-1 py-4">
-            {failed ? (
+            {offline && <p>The chat needs a connection.</p>}
+            {!offline && !failed && <Skeleton />}
+            {!offline && failed && (
               <>
                 <p>Can&apos;t load the chat.</p>
                 <button type="button" onClick={load} className="button button-quiet mt-3">
                   Try again
                 </button>
               </>
-            ) : (
-              <Skeleton />
             )}
           </div>
         )}
-        <Composer offline={phase === 'offline'} />
+        <Composer offline={offline} />
       </div>
     </section>
   );

@@ -41,20 +41,16 @@ export function Composer({ offline }: { offline: boolean }) {
     setSending(false);
   };
 
-  const note = offline
-    ? "You're offline"
-    : waiting
-      ? `Slow down. You can send again in ${waitS} s`
-      : problem;
+  const placeholder = name ? `Say something as ${name}` : 'Say something';
   return (
     <form onSubmit={(event) => void send(event)} className="border-t border-line py-3">
       <p role="status" className="px-1 pb-2 font-semibold text-out empty:hidden">
-        {note}
+        {waiting ? `Slow down. You can send again in ${waitS} s` : problem}
       </p>
       <div className="flex gap-2">
         <input
           aria-label="Message"
-          placeholder={name ? `Say something as ${name}` : 'Say something'}
+          placeholder={offline ? "You're offline" : placeholder}
           autoComplete="off"
           enterKeyHint="send"
           maxLength={MAX_CHAT_LENGTH}

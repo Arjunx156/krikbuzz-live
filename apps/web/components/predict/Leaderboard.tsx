@@ -16,6 +16,7 @@ export function Leaderboard() {
   const setRows = useMatch((state) => state.setLeaderboard);
   const me = useSession((state) => state.session?.user.id);
   const live = useMatch((state) => state.connection.phase === 'live');
+  const offline = useMatch((state) => state.connection.phase === 'offline');
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
@@ -39,8 +40,9 @@ export function Leaderboard() {
         Leaderboard
       </h2>
       <div className="mt-4 border-t border-line pt-2">
-        {!rows && !failed && <Skeleton />}
-        {!rows && failed && (
+        {!rows && offline && <p className="py-3">The leaderboard needs a connection.</p>}
+        {!rows && !offline && !failed && <Skeleton />}
+        {!rows && !offline && failed && (
           <div className="py-3">
             <p>Can&apos;t load the leaderboard.</p>
             <button type="button" onClick={load} className="button button-quiet mt-3">

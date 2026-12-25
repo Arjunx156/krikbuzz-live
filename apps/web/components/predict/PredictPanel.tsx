@@ -100,7 +100,7 @@ export function PredictPanel() {
                 aria-pressed={chosen}
                 disabled={called !== undefined || sending || offline}
                 onClick={() => setPicked({ bucket, over: open })}
-                className="press grid min-h-28 content-between justify-items-start rounded-lg bg-white p-3 text-left text-[#13200e] aria-pressed:bg-six"
+                className="press grid min-h-28 content-between justify-items-start rounded-lg bg-white p-3 text-left text-[#13200e] aria-pressed:bg-six disabled:not-aria-pressed:opacity-60"
               >
                 <span className="num text-[min(2.75rem,13cqw)] whitespace-nowrap">{bucket}</span>
                 <span className="text-sm">{HINTS[bucket]}</span>
@@ -131,7 +131,11 @@ export function PredictPanel() {
             </p>
           )}
           {!choice && !called && !problem && !tooLate && (
-            <p>10 points for the right box, 3 for the one next to it.</p>
+            <p>
+              {offline
+                ? 'Calls need a connection.'
+                : '10 points for the right box, 3 for the one next to it.'}
+            </p>
           )}
           {tooLate && (
             <p className="font-semibold">
