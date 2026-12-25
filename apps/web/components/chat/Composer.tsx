@@ -27,7 +27,7 @@ export function Composer({ offline }: { offline: boolean }) {
   if (session === undefined) return <div className="h-18" />;
   if (session === null) {
     return (
-      <div className="border-t border-line p-3">
+      <div className="border-t border-line py-3">
         <LoginButton to="chat" quiet />
       </div>
     );
@@ -55,7 +55,7 @@ export function Composer({ offline }: { offline: boolean }) {
       ? `Slow down. You can send again in ${waitS} s`
       : problem;
   return (
-    <form onSubmit={(event) => void send(event)} className="border-t border-line p-3">
+    <form onSubmit={(event) => void send(event)} className="border-t border-line py-3">
       <p role="status" className="px-1 pb-2 font-semibold text-out empty:hidden">
         {note}
       </p>

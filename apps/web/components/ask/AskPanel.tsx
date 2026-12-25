@@ -38,11 +38,11 @@ export function AskPanel() {
   };
 
   return (
-    <section aria-labelledby="ask-title">
-      <h2 id="ask-title" className="title text-2xl lg:text-3xl">
+    <section aria-labelledby="ask-title" className="max-lg:pt-6">
+      <h2 id="ask-title" className="title text-[1.75rem] lg:text-4xl">
         Ask the match
       </h2>
-      <div className="mt-4 panel-box p-4 sm:p-5">
+      <div className="mt-4 border-t border-line pt-4">
         <div role="status" className="empty:hidden">
           {asked && (
             <div className="mb-5">
@@ -92,7 +92,7 @@ export function AskPanel() {
                 type="button"
                 disabled={offline || busy || !session}
                 onClick={() => void send(text)}
-                className="press min-h-11 rounded-xl bg-raised px-3.5 text-left font-medium"
+                className="press min-h-11 rounded-lg bg-tint px-3.5 text-left hover:bg-line"
               >
                 {text}
               </button>
@@ -112,9 +112,9 @@ function Working({ answer: { sources, asOf } }: { answer: Answer }) {
       <summary className="link flex min-h-11 cursor-pointer items-center">
         Show your working
       </summary>
-      <ul className="mt-1 grid gap-2">
+      <ul className="mt-1 grid">
         {sources.map(({ tool, result }, i) => (
-          <li key={i} className="rounded-lg bg-raised p-3 text-sm">
+          <li key={i} className="border-t border-line py-3 text-[0.9375rem]">
             <p className="font-semibold">{words(tool.replace(/^get_/, ''))}</p>
             <Facts of={result} />
           </li>

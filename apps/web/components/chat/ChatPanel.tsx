@@ -36,14 +36,14 @@ export function ChatPanel() {
 
   return (
     <section aria-labelledby="chat-title">
-      <h2 id="chat-title" className="title text-2xl max-lg:sr-only lg:text-3xl">
+      <h2 id="chat-title" className="title text-4xl max-lg:sr-only">
         Fan chat
       </h2>
-      <div className="chat panel-box overflow-hidden lg:mt-4">
+      <div className="chat lg:mt-4 lg:border-t lg:border-line">
         {messages ? (
           <Messages messages={messages} />
         ) : (
-          <div className="flex-1 p-4">
+          <div className="flex-1 py-4">
             {failed ? (
               <>
                 <p>Can&apos;t load the chat.</p>
@@ -90,7 +90,7 @@ function Messages({ messages }: { messages: ChatMessage[] }) {
 
   if (isEmpty) {
     return (
-      <p className="flex-1 p-4 text-soft">Quiet in here. Say something about that last over.</p>
+      <p className="flex-1 py-4 text-soft">Quiet in here. Say something about that last over.</p>
     );
   }
   return (
@@ -104,7 +104,7 @@ function Messages({ messages }: { messages: ChatMessage[] }) {
           following.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM_PX;
           if (following.current) setBehind(false);
         }}
-        className="h-full overflow-y-auto overscroll-contain p-4"
+        className="h-full overflow-y-auto overscroll-contain py-4"
       >
         <ul className="grid gap-4">
           {messages.map(({ id, userId, name, text, createdAt }) => (
@@ -141,7 +141,7 @@ const ago = (ms: number) => (ms < 60_000 ? 'now' : duration(ms));
 const Skeleton = () => (
   <div aria-hidden className="grid gap-4">
     {[70, 45, 82, 58].map((width) => (
-      <div key={width} className="wait h-11 rounded-lg bg-raised" style={{ width: `${width}%` }} />
+      <div key={width} className="wait h-11 rounded-lg bg-tint" style={{ width: `${width}%` }} />
     ))}
   </div>
 );

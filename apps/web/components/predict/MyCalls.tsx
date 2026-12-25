@@ -16,7 +16,7 @@ export function MyCalls() {
   const calls = mine.filter((p) => p.instance === last?.instance).slice(0, SHOWN);
   if (calls.length === 0) return null;
   return (
-    <div className="mt-5">
+    <div className="mt-6">
       <h3 className="font-bold">Your calls this match</h3>
       <ul className="mt-2 grid gap-1 tabular-nums">
         {calls.map((call) => (

@@ -77,14 +77,14 @@ export function PredictPanel() {
 
   return (
     <section aria-labelledby="predict-title">
-      <div className="arena arena-lg rounded-2xl pt-4 text-center lg:p-5 lg:pt-9">
-        <h2 id="predict-title" className="mx-auto max-w-[12ch] title text-3xl">
-          Call {name}
+      <div className="on-grass shade px-(--gutter) pt-6 pb-5 max-lg:-mx-(--gutter) lg:rounded-lg lg:p-6">
+        <h2 id="predict-title" className="painted text-[3.75rem] first-letter:uppercase">
+          {name}
         </h2>
-        <p className="mt-2">How many runs will it go for?</p>
+        <p className="mt-4 title text-xl">How many runs will it go for?</p>
         <Countdown last={last} name={name} />
-        <div className="mt-6 grid grid-cols-3 gap-2" role="group" aria-label={`Runs in ${name}`}>
-          {BUCKETS.map((bucket, i) => {
+        <div className="mt-5 grid grid-cols-3 gap-2" role="group" aria-label={`Runs in ${name}`}>
+          {BUCKETS.map((bucket) => {
             const chosen = (called?.bucket ?? choice) === bucket;
             return (
               <button
@@ -93,17 +93,10 @@ export function PredictPanel() {
                 aria-pressed={chosen}
                 disabled={!token || called !== undefined || sending || offline}
                 onClick={() => setPicked({ bucket, over: open })}
-                className="press strap grid min-h-36 content-between justify-items-start rounded-xl p-3 text-left aria-pressed:bg-accent aria-pressed:bg-none aria-pressed:text-on-accent"
+                className="press grid min-h-28 content-between justify-items-start rounded-lg bg-white p-3 text-left text-[#13200e] aria-pressed:bg-six"
               >
-                <span aria-hidden className="level">
-                  {BUCKETS.map((b, n) => (
-                    <i key={b} data-on={n <= i || undefined} />
-                  ))}
-                </span>
-                <span>
-                  <span className="num block text-[2.4rem]">{bucket}</span>
-                  <span className="text-sm">{HINTS[bucket]}</span>
-                </span>
+                <span className="num text-[2.75rem]">{bucket}</span>
+                <span className="text-sm">{HINTS[bucket]}</span>
               </button>
             );
           })}
@@ -147,12 +140,12 @@ export function PredictPanel() {
 function Countdown({ last, name }: { last: Ball; name: string }) {
   const left = BALLS_PER_OVER - last.ballInOver;
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
       <span aria-hidden className="flex gap-1">
         {Array.from({ length: BALLS_PER_OVER }, (_, i) => (
           <i
             key={i}
-            className={`h-1.5 w-5 rounded-full ${i < last.ballInOver ? 'bg-accent' : 'bg-white/20'}`}
+            className={`size-3 rounded-full ${i < last.ballInOver ? 'bg-white' : 'border-[1.5px] border-white/60'}`}
           />
         ))}
       </span>
@@ -173,11 +166,11 @@ function InPlay() {
   if (!call || call.points !== null) return null;
   const runs = balls.reduce((sum, ball) => sum + totalRuns(ball), 0);
   return (
-    <p className="mt-3 panel-box px-4 py-3">
+    <p className="mt-3 rounded-lg bg-tint px-4 py-3">
       Over {last.over + 1} is on. You called <b>{call.bucket}</b>, and it has gone for <b>{runs}</b>{' '}
       so far.
     </p>
   );
 }
 
-const Skeleton = () => <div aria-hidden className="wait h-104 panel-box" />;
+const Skeleton = () => <div aria-hidden className="wait h-96 rounded-lg bg-tint" />;
