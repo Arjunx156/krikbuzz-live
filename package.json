@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
-    "db:up": "docker compose up -d --wait postgres",
+    "db:up": "docker compose up -d --wait postgres redis",
     "db:generate": "pnpm -F server db:generate",
     "db:migrate": "pnpm -F server db:migrate",
     "db:seed": "pnpm -F server db:seed",
