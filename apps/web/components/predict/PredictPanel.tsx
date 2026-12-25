@@ -21,7 +21,7 @@ import { useSession } from '@/lib/session';
 
 const HINTS: Record<Bucket, string> = {
   '0-5': 'quiet over',
-  '6-10': 'about par',
+  '6-10': 'usual over',
   '11+': 'big over',
 };
 
@@ -34,7 +34,7 @@ function placeOf(next: OverId, now: OverId): string {
   return next.innings === now.innings ? '' : ' of the next innings';
 }
 
-/** Call the runs in the next over before it starts. One call each, and it cannot be changed. */
+/** Predict the runs in the next over before it starts. Once each, and it cannot be changed. */
 export function PredictPanel() {
   const matchId = useMatchId();
   const token = useSession((state) => state.session?.token);
@@ -132,20 +132,20 @@ export function PredictPanel() {
         )}
         {called && (
           <p>
-            <b>Your call is in: {called.bucket}.</b> 10 points if you are right, 3 if you are one
-            box out.
+            <b>Your prediction is in: {called.bucket}.</b> 10 points if you are right, 3 if you are
+            one box out.
           </p>
         )}
         {!choice && !called && !problem && !tooLate && (
           <p>
             {offline
-              ? 'Calls need a connection.'
+              ? 'Predictions need a connection.'
               : '10 points for the right box, 3 for the one next to it.'}
           </p>
         )}
         {tooLate && (
           <p className="font-semibold">
-            Too late, over {picked.over.over + 1} has started. You can still call {name}.
+            Too late, over {picked.over.over + 1} has started. You can still predict {name}.
           </p>
         )}
         {problem && <p className="font-semibold">{problem}</p>}
@@ -173,7 +173,7 @@ function Countdown({ last, name }: { last: Ball; name: string }) {
   );
 }
 
-/** How the call for the over being bowled right now is doing. */
+/** How the prediction for the over being bowled right now is doing. */
 function InPlay() {
   const balls = useMatch(useShallow((state) => currentOver(state.balls)));
   const mine = useMatch((state) => state.mine);
@@ -183,7 +183,7 @@ function InPlay() {
   const runs = balls.reduce((sum, ball) => sum + totalRuns(ball), 0);
   return (
     <p className="mt-3 rounded-lg bg-tint px-4 py-3">
-      Over {last.over + 1} is on. You called <b>{call.bucket}</b>, and it has gone for <b>{runs}</b>{' '}
+      Over {last.over + 1} is on. You said <b>{call.bucket}</b>, and it has gone for <b>{runs}</b>{' '}
       so far.
     </p>
   );

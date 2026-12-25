@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const REFUSAL = "I can only answer from this match's data, and it doesn't cover that.";
 
-test('a new fan can call an over, chat and ask without a form', async ({ page, isMobile }) => {
+test('a new fan can predict, chat and ask without a form', async ({ page, isMobile }) => {
   /** A phone shows one section at a time. A laptop shows them all. */
   const open = async (section: string) => {
     if (isMobile) await page.getByRole('button', { name: section, exact: true }).click();
@@ -15,8 +15,8 @@ test('a new fan can call an over, chat and ask without a form', async ({ page, i
   const boxes = page.getByRole('group', { name: /^Runs in over/ });
   await boxes.getByRole('button', { name: '6-10' }).click();
   await page.getByRole('button', { name: 'Confirm 6-10' }).click();
-  await expect(page.getByText('Your call is in: 6-10.')).toBeVisible();
-  // one call each, and it cannot be changed
+  await expect(page.getByText('Your prediction is in: 6-10.')).toBeVisible();
+  // once each, and it cannot be changed
   await expect(boxes.getByRole('button', { name: '0-5' })).toBeDisabled();
 
   await open('Chat');

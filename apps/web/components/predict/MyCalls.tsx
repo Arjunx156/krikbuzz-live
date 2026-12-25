@@ -7,14 +7,14 @@ const SHOWN = 6;
 
 const same = (a: OverId, b: OverId) => a.innings === b.innings && a.over === b.over;
 
-/** An innings can end before the over somebody called, and then there is nothing to score. */
+/** An innings can end before the over somebody predicted, and then there is nothing to score. */
 function pointsText(call: Prediction, last: Ball): string {
   if (call.points) return `+${call.points}`;
   if (call.points === 0) return '0';
   return same(call, last) || same(call, openOver(last)) ? 'Waiting' : 'Not bowled';
 }
 
-/** This fan's calls in the current match, newest first. */
+/** What this fan has predicted in the current match, newest first. */
 export function MyCalls() {
   const mine = useMatch((state) => state.mine);
   const last = useMatch((state) => state.balls.at(-1));
@@ -23,7 +23,7 @@ export function MyCalls() {
   return (
     <section aria-labelledby="calls-title" className="xl:col-span-2">
       <h3 id="calls-title" className="title text-xl">
-        Your calls this match
+        Your predictions this match
       </h3>
       <ul className="mt-3 grid grid-cols-3 gap-2 xl:grid-cols-6">
         {calls.map((call) => (

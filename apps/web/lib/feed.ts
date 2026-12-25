@@ -2,6 +2,7 @@ import {
   describeResult,
   formatOvers,
   howOut,
+  howOutInWords,
   inningsIsOver,
   plural,
   projectedScore,
@@ -117,7 +118,10 @@ export function dismissal(ball: Ball): string | null {
 /** One sentence for a screen reader. */
 export function spoken(ball: Ball): string {
   const { score, wicket, batter } = ball;
-  const what = wicket ? `Out. ${dismissal(ball)}.` : `${outcome(ball)}, ${batter}.`;
+  // read out loud, "c Joshi b Ranade" is only letters
+  const what = wicket
+    ? `Out. ${wicket.playerOut}, ${howOutInWords(wicket, ball.bowler)}.`
+    : `${outcome(ball)}, ${batter}.`;
   return `${what} ${ball.battingTeam} ${score.runs} for ${score.wickets} after ${score.overs} overs.`;
 }
 
@@ -168,7 +172,7 @@ export function situation({ score, batting, bowling, innings }: Scoreline, card?
   const stand = card?.partnerships.at(-1);
   if (!stand?.open) return 'Batting first';
   const [one, other] = stand.batters.map(surname);
-  return `${one} and ${other}: ${stand.runs} from ${stand.balls}`;
+  return `${one} and ${other}: ${stand.runs} together`;
 }
 
 /** The same in the few words that fit next to the small score on a phone. */

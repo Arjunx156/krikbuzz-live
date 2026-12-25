@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildScore, describeResult, howOut } from '../src';
+import { buildScore, describeResult, howOut, howOutInWords } from '../src';
 
 describe('describeResult', () => {
   const chase = (runs: number, wickets: number) =>
@@ -14,16 +14,27 @@ describe('describeResult', () => {
   });
 });
 
-describe('howOut', () => {
-  const out = (kind: Parameters<typeof howOut>[0]['kind'], fielder: string | null = null) =>
-    howOut({ kind, playerOut: 'Ravi Menon', fielder }, 'Dev Ranade');
-
-  it('uses the scorer shorthand', () => {
-    expect(out('bowled')).toBe('b Dev Ranade');
-    expect(out('lbw')).toBe('lbw b Dev Ranade');
-    expect(out('caught', 'Joel Colaco')).toBe('c Joel Colaco b Dev Ranade');
-    expect(out('caught', 'Dev Ranade')).toBe('c & b Dev Ranade');
-    expect(out('stumped', 'Joel Colaco')).toBe('st Joel Colaco b Dev Ranade');
-    expect(out('runout', 'Neel Vaswani')).toBe('run out (Neel Vaswani)');
+describe('a wicket, as a scorer writes it and in words', () => {
+  it.each([
+    ['bowled', null, 'b Dev Ranade', 'bowled by Dev Ranade'],
+    ['lbw', null, 'lbw b Dev Ranade', 'lbw to Dev Ranade'],
+    [
+      'caught',
+      'Joel Colaco',
+      'c Joel Colaco b Dev Ranade',
+      'caught by Joel Colaco, bowled by Dev Ranade',
+    ],
+    ['caught', 'Dev Ranade', 'c & b Dev Ranade', 'caught and bowled by Dev Ranade'],
+    [
+      'stumped',
+      'Joel Colaco',
+      'st Joel Colaco b Dev Ranade',
+      'stumped by Joel Colaco, bowled by Dev Ranade',
+    ],
+    ['runout', 'Neel Vaswani', 'run out (Neel Vaswani)', 'run out by Neel Vaswani'],
+  ] as const)('%s, fielder %s', (kind, fielder, short, words) => {
+    const wicket = { kind, playerOut: 'Ravi Menon', fielder };
+    expect(howOut(wicket, 'Dev Ranade')).toBe(short);
+    expect(howOutInWords(wicket, 'Dev Ranade')).toBe(words);
   });
 });

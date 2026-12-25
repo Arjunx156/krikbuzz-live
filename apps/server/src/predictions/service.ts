@@ -50,7 +50,7 @@ export class Predictions {
     // a ball was stored between our check and the insert
     if (saved === 'over_started') throw locked(over);
     if (saved === 'already_predicted') {
-      throw new HttpError(409, 'already_predicted', 'You already made a call for this over.');
+      throw new HttpError(409, 'already_predicted', 'You have already predicted this over.');
     }
     return saved;
   }
@@ -118,7 +118,7 @@ function closed(call: { innings: number; over: number }, open: OverId): HttpErro
     (isNextMatch && call.innings === 2);
   if (started) return locked(call.over);
   const openWindow = { innings: open.innings, over: open.over };
-  return new HttpError(409, 'not_open', `Only over ${open.over + 1} can be called right now.`, {
+  return new HttpError(409, 'not_open', `Only over ${open.over + 1} can be predicted right now.`, {
     openWindow,
   });
 }

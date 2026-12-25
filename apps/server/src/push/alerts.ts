@@ -1,4 +1,4 @@
-import { describeResult, howOut, inningsIsOver, plural, type Ball } from '@krikbuzz/shared';
+import { describeResult, howOutInWords, inningsIsOver, plural, type Ball } from '@krikbuzz/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import { sendNotification } from 'web-push';
 import { total } from '../ai/answers';
@@ -115,9 +115,10 @@ function wicketNotice(ball: Ball, recent: Ball[]): Notice {
     score.target === null
       ? ''
       : ` They need ${plural(score.target - score.runs, 'run')} from ${plural(score.ballsLeft, 'ball')}.`;
+  const how = howOutInWords(wicket!, bowler);
   return {
     title: `${surname(playerOut)} is out for ${line.runs}`,
-    body: `${howOut(wicket!, bowler)}. ${teamName(battingTeam)} are ${total(score)} after ${Number(score.overs)} overs.${need}`,
+    body: `${how[0]!.toUpperCase()}${how.slice(1)}. ${teamName(battingTeam)} are ${total(score)} after ${Number(score.overs)} overs.${need}`,
     tag: matchId,
     url: `/match/${matchId}`,
   };

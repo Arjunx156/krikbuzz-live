@@ -41,7 +41,7 @@ export function Composer({ offline }: { offline: boolean }) {
     setSending(false);
   };
 
-  const placeholder = name ? `Say something as ${name}` : 'Say something';
+  const placeholder = name ? `Chat as ${name}` : 'Say something';
   return (
     <form onSubmit={(event) => void send(event)} className="border-t border-line py-3 lg:pb-0">
       <p role="status" className="px-1 pb-2 font-semibold text-out empty:hidden">

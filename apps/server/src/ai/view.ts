@@ -3,7 +3,7 @@ import {
   ballName,
   beadText,
   formatOvers,
-  howOut,
+  howOutInWords,
   runRate,
   TEAM_NAMES,
   totalRuns,
@@ -97,7 +97,7 @@ export const batterFacts = (
   fours,
   sixes,
   strikeRate: perHundred(runs, balls),
-  howOut: out ? howOut(out, out.bowler) : 'not out',
+  howOut: out ? howOutInWords(out, out.bowler) : 'not out',
 });
 
 export const bowlerFacts = (line: BowlerLine, card: Scorecard) => ({

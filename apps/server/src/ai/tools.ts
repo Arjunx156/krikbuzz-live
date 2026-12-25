@@ -1,7 +1,7 @@
 import {
   describeResult,
   endsOver,
-  howOut,
+  howOutInWords,
   inningsIsOver,
   onStrike,
   projectedScore,
@@ -264,7 +264,7 @@ export const tools = {
     return card.fallOfWickets.map((fell) => {
       const { out } = card.batting.find((line) => line.name === fell.player)!;
       const team = teamName(card.battingTeam);
-      return { ...fell, team, bowler: out!.bowler, howOut: howOut(out!, out!.bowler) };
+      return { ...fell, team, bowler: out!.bowler, howOut: howOutInWords(out!, out!.bowler) };
     });
   }),
 

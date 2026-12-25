@@ -82,7 +82,7 @@ it.each([
 
 it('reads a wicket out as one sentence', () => {
   expect(spoken(innings([runs(4), bowled()]).at(-1)!)).toBe(
-    'Out. Asha b Chand. HAW 4 for 1 after 0.2 overs.',
+    'Out. Asha, bowled by Chand. HAW 4 for 1 after 0.2 overs.',
   );
 });
 
@@ -112,7 +112,7 @@ describe('situation', () => {
       const { score, innings: number, battingTeam: batting, bowlingTeam: bowling } = balls.at(-1)!;
       return situation({ score, batting, bowling, innings: number }, cardsOf(balls)[0]);
     };
-    expect(line([runs(4), wide, dot])).toBe('Asha and Bela: 5 from 2');
+    expect(line([runs(4), wide, dot])).toBe('Asha and Bela: 5 together');
     expect(line([runs(4), bowled()])).toBe('Batting first'); // the next pair is not in yet
   });
 });

@@ -39,6 +39,24 @@ export function howOut({ kind, fielder }: Wicket, bowler: string): string {
   }
 }
 
+/** The same in words anybody can read: "caught by Joshi, bowled by Ranade". */
+export function howOutInWords({ kind, fielder }: Wicket, bowler: string): string {
+  switch (kind) {
+    case 'bowled':
+      return `bowled by ${bowler}`;
+    case 'lbw':
+      return `lbw to ${bowler}`;
+    case 'caught':
+      return fielder === bowler
+        ? `caught and bowled by ${bowler}`
+        : `caught by ${fielder}, bowled by ${bowler}`;
+    case 'stumped':
+      return `stumped by ${fielder}, bowled by ${bowler}`;
+    case 'runout':
+      return `run out by ${fielder}`;
+  }
+}
+
 /**
  * The name of a ball: "9.6" is the last one of the tenth over. `display` is the overs bowled so
  * far, so there the same ball is "10.0". A wide has the number of the ball that has to follow it.

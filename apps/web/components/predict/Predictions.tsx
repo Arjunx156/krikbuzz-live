@@ -5,8 +5,8 @@ import { MyCalls } from './MyCalls';
 import { PredictPanel } from './PredictPanel';
 
 /**
- * The question about the next over, who has been right so far, and what this fan has called. It is on
- * the cloth of the side that has to bowl that over.
+ * The question about the next over, who has been right so far, and what this fan has predicted. It is
+ * on the cloth of the side that has to bowl that over.
  */
 export function Predictions() {
   const bowling = useMatch((state) => scorelineOf(state)?.bowling);

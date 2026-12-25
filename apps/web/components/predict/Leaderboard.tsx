@@ -9,7 +9,7 @@ import { useSession } from '@/lib/session';
 
 const SHOWN = 10;
 
-/** Points from calls in this match. The server sends a new table after every over. */
+/** Points from predictions in this match. The server sends a new table after every over. */
 export function Leaderboard() {
   const matchId = useMatchId();
   const rows = useMatch((state) => state.leaderboard);
@@ -34,6 +34,9 @@ export function Leaderboard() {
   }, [live, load]);
 
   const mine = rows?.find((row) => row.userId === me);
+  const waiting = useMatch((state) =>
+    state.mine.find((p) => p.points === null && p.instance === state.balls.at(-1)?.instance),
+  );
   return (
     <section aria-labelledby="board-title" className="flex h-full flex-col">
       <h2 id="board-title" className="title text-2xl">
@@ -56,13 +59,14 @@ export function Leaderboard() {
           ))}
           {mine && mine.rank > SHOWN && <Row row={mine} mine />}
         </ol>
-        {rows?.length === 0 && (
+        {rows && !mine && (
           <p className="py-3 text-pretty text-soft">
-            Nobody has points yet. Calls are scored at the end of each over.
+            {waiting
+              ? `You get points for your prediction when over ${waiting.over + 1} ends.`
+              : rows.length > 0
+                ? 'Predict an over to get on here.'
+                : 'Nobody has points yet. Predictions are scored at the end of each over.'}
           </p>
-        )}
-        {rows && rows.length > 0 && !mine && (
-          <p className="py-3 text-soft">Call an over to get on here.</p>
         )}
       </div>
     </section>
@@ -75,11 +79,9 @@ function Row({ row, mine }: { row: LeaderboardRow; mine: boolean }) {
       <span className={`num w-6 text-3xl ${row.rank <= 3 ? '' : 'text-soft'}`}>{row.rank}</span>
       <Avatar id={row.userId} name={row.name} />
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate">
-          {row.name}
-          {mine && <span className="font-normal text-soft"> (you)</span>}
-        </span>
+        <span className="block truncate">{row.name}</span>
         <span className="block text-sm font-normal text-soft">
+          {mine && 'You: '}
           {row.exact} right of {row.predictions}
         </span>
       </span>
