@@ -35,19 +35,23 @@ async function call(method: string, path: string, body?: Json, token?: string) {
 const health = await call('GET', '/api/health');
 check('GET /api/health', health.status === 200 && health.body.status === 'ok', health);
 
+// an address like a guest's, so the server forgets this account after a week
 const fan = {
-  email: `smoke-${randomBytes(4).toString('hex')}@example.com`,
+  email: `smoke-${randomBytes(4).toString('hex')}@guest.krikbuzz.invalid`,
   password: 'smoke-test-1',
 };
 const signup = await call('POST', '/api/auth/signup', { ...fan, name: 'Smoke Test' });
-const fanToken = signup.body.token as string;
-check('POST /api/auth/signup is 201 with a token', signup.status === 201 && !!fanToken, signup);
+check('POST /api/auth/signup is 201', signup.status === 201 && !!signup.body.token, signup);
 const again = await call('POST', '/api/auth/signup', { ...fan, name: 'Smoke Test' });
 check('a repeated signup is 409', again.status === 409, again);
 const login = await call('POST', '/api/auth/login', fan);
 check('POST /api/auth/login is 200', login.status === 200 && !!login.body.token, login.status);
 const wrong = await call('POST', '/api/auth/login', { ...fan, password: 'wrong-password' });
 check('a wrong password is 401', wrong.status === 401, wrong);
+// the rest is done as a guest, because other fans can see it
+const guest = await call('POST', '/api/auth/guest');
+const fanToken = guest.body.token as string;
+check('POST /api/auth/guest is 201', guest.status === 201 && !!fanToken, guest);
 
 const list = await call('GET', '/api/matches');
 const demo = (list.body.matches as Json[]).find((m) => m.id === 'demo');
@@ -62,6 +66,12 @@ check(
   seqs.length >= lastSeq - since && seqs.every((seq, i) => seq === since + 1 + i),
   seqs,
 );
+
+const snapshot = await call('GET', '/api/matches/demo/snapshot');
+const { match, balls } = snapshot.body as { match?: Json; balls?: Json[] };
+check('GET /snapshot has the match and its balls', !!match && !!balls?.length, snapshot.status);
+const pushKey = await call('GET', '/api/push/key');
+check('GET /push/key is a public key', String(pushKey.body.key).length === 87, pushKey);
 
 type Window = { innings: number; over: number };
 /** Predicts the over that is open now. The window can move between the two calls. */
@@ -87,8 +97,9 @@ check('POST /chat is 201', said.status === 201 && !!said.body.message, said);
 check('chat without a token is 401', (await say('hello')).status === 401);
 const abuse = await say('you stupid idiot', fanToken);
 check('abusive chat is 422', abuse.status === 422, abuse);
+// blocked messages count towards the limit too, so nobody has to read these
 const statuses = [];
-for (let i = 3; i <= 6; i += 1) statuses.push((await say(`Good over ${i}`, fanToken)).status);
+for (let i = 3; i <= 6; i += 1) statuses.push((await say('you stupid idiot', fanToken)).status);
 check('the sixth message in 10 seconds is 429', statuses.at(-1) === 429, statuses);
 
 const ask = (question: string, token?: string) =>
