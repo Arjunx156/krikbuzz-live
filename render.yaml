@@ -32,7 +32,7 @@ services:
       - key: PGPASSWORD # the pg driver uses it when the URL has no password
         sync: false
       - key: CORS_ORIGINS
-        value: http://localhost:3000 # add the Vercel address when the web client is live
+        value: https://krikbuzz-match.vercel.app,http://localhost:3000
       # free keys for commentary, Ask and chat moderation; the app also runs without them
       - key: GROQ_API_KEY
         sync: false
