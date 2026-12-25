@@ -82,7 +82,7 @@ describe('WicketAlerts', () => {
     (await pool.query('select endpoint from push_subscriptions')).rows.map((r) => r.endpoint);
 
   it('sends a first notice at once, so a fan knows it works', async () => {
-    expect(await alerts.start('demo', balls[0], browser('a'))).toBe(true);
+    expect(await alerts.start('demo', balls[0], browser('a'))).toBe(1);
     expect(sent()).toMatchObject([
       {
         title: 'Wicket alerts are on',
@@ -94,7 +94,7 @@ describe('WicketAlerts', () => {
 
   it('is not on when the push service says no', async () => {
     refuse(500);
-    expect(await alerts.start('demo', balls[0], browser('a'))).toBe(false);
+    expect(await alerts.start('demo', balls[0], browser('a'))).toBeNull();
     expect(await listed()).toEqual([]);
   });
 
@@ -134,7 +134,7 @@ describe('WicketAlerts', () => {
 
   it('ends with the result, and the browser comes off the list', async () => {
     await alerts.start('demo', balls[0], browser('this match'));
-    await alerts.start('demo', chase, browser('the next too'));
+    expect(await alerts.start('demo', chase, browser('the next too'))).toBe(2);
     post.mockClear();
     await alerts.afterBall(balls.at(-1)!);
     expect(sent()).toMatchObject([
@@ -172,7 +172,10 @@ describe('/api/push', () => {
   });
 
   it('takes a browser on and off the list, without a login', async () => {
-    expect((await subscribe(browser('b'))).status).toBe(201);
+    expect(await subscribe(browser('b'))).toMatchObject({
+      status: 201,
+      body: { untilInstance: expect.any(Number) as number },
+    });
     const { endpoint } = browser('b');
     const off = await server.call('DELETE', '/api/push/subscribe', { body: { endpoint } });
     expect(off.status).toBe(200);

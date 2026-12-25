@@ -13,11 +13,11 @@ export function pushRoutes(app: FastifyInstance, sims: SimulatorManager, alerts:
 
   app.post('/api/push/subscribe', { config }, async (request, reply) => {
     const { matchId, subscription } = subscribeBody.parse(request.body ?? {});
-    const isOn = await alerts.start(matchId, sims.get(matchId).lastBall, subscription);
-    if (!isOn) {
+    const untilInstance = await alerts.start(matchId, sims.get(matchId).lastBall, subscription);
+    if (untilInstance === null) {
       throw new HttpError(422, 'push_failed', "Your browser's push service did not answer.");
     }
-    return reply.code(201).send({ ok: true });
+    return reply.code(201).send({ untilInstance });
   });
 
   app.delete('/api/push/subscribe', { config }, async (request) => {

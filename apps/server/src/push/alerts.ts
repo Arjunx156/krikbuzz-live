@@ -48,12 +48,13 @@ export class WicketAlerts {
 
   /**
    * Alerts are for one match, because here the next one starts at once and it would never stop.
-   * Somebody who asks in a second innings gets the next match too. False means the push service
-   * did not take the first notice, so the browser should not say that alerts are on.
+   * Somebody who asks in a second innings gets the next match too. Says which match is the last,
+   * or null when the push service did not take the first notice, because then they are not on.
    */
-  async start(matchId: string, last: Ball | undefined, to: Subscription): Promise<boolean> {
+  async start(matchId: string, last: Ball | undefined, to: Subscription): Promise<number | null> {
     const [instance, innings] = [last?.instance ?? 1, last?.innings ?? 1];
-    await this.store.save(matchId, innings === 1 ? instance : instance + 1, to);
+    const untilInstance = innings === 1 ? instance : instance + 1;
+    await this.store.save(matchId, untilInstance, to);
     const until = innings === 1 ? 'this match ends' : 'the next match ends';
     const isOn = await this.sendOne(to, {
       title: 'Wicket alerts are on',
@@ -61,8 +62,9 @@ export class WicketAlerts {
       tag: matchId,
       url: `/match/${matchId}`,
     });
-    if (!isOn) await this.store.remove(to.endpoint);
-    return isOn;
+    if (isOn) return untilInstance;
+    await this.store.remove(to.endpoint);
+    return null;
   }
 
   stop(endpoint: string): Promise<void> {
