@@ -75,7 +75,7 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Symptom.** Found by watching real deploys as a fan. No ball is lost or repeated and the match itself never pauses, but the fan sees nothing for 12 to 13 s, then reconnects and gets the missed balls at once.
 - **Two fixes that did not help.** Cutting every connection one second into the shutdown (12.9 s), and the `closing` message from the entry above (12.3 s). Both work when tested without the proxy.
 - **Best explanation so far.** Once the new server is live, Render passes on nothing more from the old one, but keeps the fan's connection open for about 10 s. Nothing the old server sends can help then.
-- **Next.** The web client treats 6 s of silence as a lost connection and reconnects (`390bfc7`). The server sends something at least every 2.5 s, so silence always means trouble. This also covers the stalled connection in entry 8. It still has to be proved against a real deploy, so do not deploy while it is being judged.
+- **Since then.** The web client treats 6 s of silence as a lost connection and reconnects (`390bfc7`). The server sends something at least every 2.5 s, so silence always means trouble. This also covers the stalled connection in entry 8. Any deploy is still a pause for the people watching, so there are none while it is being judged.
 
 ### 11. The poster turned into an empty ground (Dec 22, `43da6d4`)
 
@@ -161,6 +161,103 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Fix.** The drawer sets the normal colours again.
 - **Where.** `:root, .drawer` in `apps/web/app/globals.css`.
 
+### 23. One wrong import kept the server from starting (Dec 25, `901e127`)
+
+- **Symptom.** Wicket alerts passed all their tests. The real server crashed as it started.
+- **Cause.** `import webPush from 'web-push'`. Version 4 of the library only has its functions to import, not one thing that holds them all. The tests put a stand-in in its place, and the stand-in did have that.
+- **Fix.** Import the functions by name. The tests now keep the real library and replace only the one function that sends something over the internet.
+- **Lesson.** After adding a library, start the built server once. Tests that replace it cannot tell.
+- **Where.** `apps/server/src/push/alerts.ts`, the top of `apps/server/test/alerts.test.ts`.
+
+### 24. Questions to a model failed before they left (Dec 25, `0d0858b`)
+
+- **Symptom.** Some Ask questions were refused although a model could answer them. The status page counted failures, with nothing to say why.
+- **Cause.** With two providers, the first gets part of the time. That came to 2912.4 ms, and Node throws on a timeout that is not a whole number.
+- **Fix.** `Math.round`. It took a minute to find once the server kept the reason of the last failure, which it now always does.
+- **Where.** `complete()` and `lastProblem` in `apps/server/src/ai/llm.ts`.
+
+### 25. The quiz caught a model looking at the wrong innings (Dec 25, `f4a9057`)
+
+- **Symptom.** Asked about "this innings" during the second one, a model looked up the first. The answer was grounded, well worded and wrong.
+- **Cause.** The checker can only say that a number is in the data that was looked up. It cannot say that the right thing was looked up.
+- **Fix.** The model is told which innings is on and who is batting. That is not a score, so it gives it nothing to make up.
+- **How it was found.** `pnpm eval:live` asks the live server 37 questions and works out the right answers itself, from the balls. Before that, every test of ours had marked our own homework.
+- **Where.** `scripts/eval-ask.ts`, `apps/server/src/ai/ask.ts`.
+
+### 26. A new guest's prediction vanished (Dec 25, `ec5b818`)
+
+- **Symptom.** The very first test in a real browser failed. A new guest predicted an over, saw "Your prediction is in", and then saw it gone.
+- **Cause.** Two requests crossed. Becoming a guest makes the page ask for that fan's predictions. The empty list was read before the prediction was stored, arrived after it, and wiped it from the screen. It was safe in the database all along.
+- **Fix.** A prediction newer than everything in the list stays.
+- **Where.** `setMine` in `apps/web/lib/store.ts`, `apps/web/e2e/play.spec.ts`.
+
+### 27. A deploy with new squads could stop the match (Dec 25, `65b0f8d`)
+
+- **Symptom.** Found on paper, while teaching one server to follow another. After such a deploy, every beat of the new server would have failed, with no way out.
+- **Cause.** The new server has to take in a ball that the old one bowled, for a player it has never heard of. Loading a match could deal with that (entry 5). Catching up with one could not.
+- **Fix.** Both now go through the same function. A match that cannot be continued ends, and the next beat starts a new one.
+- **Where.** `replayAll()` in `apps/server/src/sim/runner.ts`.
+
+### 28. Every ball late for a minute, and no number showed it (Dec 25, `e4fceab`)
+
+- **Symptom.** During a deploy, fans still on the old server got each ball up to 2.5 s late. The delivery times looked perfect.
+- **Cause.** Two mistakes that covered for each other. A new server bowled at once and won every race from then on, so the old one only learned about a ball when its own was turned down. And `sentAt` was stamped by the server that passed a ball on, not by the one that bowled it.
+- **Fix.** A new server waits until 0.3 s after the next ball is due, and bowls only if nobody else has. `sentAt` is the moment a ball was bowled, whoever passes it on. In the first deploy with this, the longest wait between two balls was 2.8 s.
+- **Where.** `dueAfterOthers()` in `apps/server/src/sim/runner.ts`.
+
+### 29. The reconnect test failed, and it was the test (Dec 25, `8066e4e`)
+
+- **Symptom.** Once in many runs: "ball 25020 arrived twice". Repeats are the one thing this app must not have.
+- **Cause.** The test sits between the page and the server, cuts the line and counts balls. It also counted one that reached it just after the cut. The page never got that ball, so it asked for it again, and was right to.
+- **Fix.** Count only what the page gets. 20 of 20 runs passed after that.
+- **Where.** `apps/web/e2e/watch.spec.ts`.
+
+### 30. The first screen was cut off on real phones (Dec 25, `f78ab7a`)
+
+- **Symptom.** The over being bowled was below the edge of the screen on most phones, though it fitted in every test photo.
+- **Cause.** The photos were 390 by 844, which is the size of the phone. The browser's own bars take about a fifth of that.
+- **Fix.** On a short screen the run rate moves up beside the score. Measured at five real page sizes, down to 360 by 640.
+- **Where.** `.first-screen` in `apps/web/app/globals.css`.
+
+### 31. Words on the bright part of a shirt (Dec 25, `e2a1db4`)
+
+- **Symptom.** "Log in" was white on yellow, on tablets, but only when the Panthers were batting.
+- **Cause.** The print of a shirt is as bright as the words on it, and where it falls depends on the team and the width of the screen.
+- **Fix.** The print keeps clear of the words, and the controls have a dark woven label of their own.
+- **How it was found.** A script fills the page with the longest names and scores there are, in all four shirts and at a dozen screen sizes, and checks every line of text against the picture behind it.
+- **Where.** `.across .layer` and `.label` in `apps/web/app/globals.css`.
+
+### 32. Two servers looked no faster than one (Dec 25)
+
+- **Symptom.** With 1,000 fans, the slowest 5% of deliveries took as long from two servers as from one.
+- **Cause.** The way it was measured. nginx, both servers and all the fans were on one laptop, and nginx gives a server one second to answer before it tries the other. Servers this small needed longer.
+- **Fix.** Half of the fans connected to each server directly. 95% of deliveries then took under 166 ms, down from 402 ms with one server.
+- **Lesson.** The first draft of `SCALING.md` guessed that connections run out first. Measured, memory hardly moves. Sending is what breaks.
+- **Where.** `docs/SCALING.md`.
+
+### 33. A white stripe for a thirtieth of a second (Dec 25, `3d6369a`)
+
+- **Symptom.** Found frame by frame in the film for the README. Tapping "Predict" showed a white stripe where the small score should be.
+- **Cause.** The small score slides in when you scroll past the big one. It also slid in after a tap, and until it arrived there was a hole.
+- **Fix.** After a tap the slide is ended before the page is drawn. It still slides while you scroll.
+- **Where.** `MatchCentre.tsx`.
+
+## Where the build differs from the plan
+
+`CLAUDE.md` was written before the first line of code. These parts of it were changed on purpose.
+
+| The plan                                                            | What was built                                                        | Why                                                                                                        |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Neon for the database                                               | Supabase                                                              | Neon's free hours run out in the middle of January                                                         |
+| `bcryptjs`                                                          | `bcrypt`                                                              | the first one hashes on the thread that bowls (entry 3)                                                    |
+| A leader with a 10 second lock in Redis                             | the database decides who bowls                                        | when a leader dies, its lock takes up to 10 s to run out, and the contest wants a ball every 3 s           |
+| Hold a chat message back if no model answers                        | let it through once the word filter has                               | the filter catches the clear cases, and holding back would silence the chat whenever a free limit runs out |
+| A library for the service worker                                    | 90 lines of our own                                                   | it has three jobs, and all of them can be read                                                             |
+| Commentary for every ball from a model, or a library of saved lines | a model gets three balls at a time, and our own phrases fill the gaps | the free limits allow about one call for every three balls                                                 |
+| Logging in to predict and chat                                      | a guest account with the first tap                                    | nobody fills in a form in the middle of an over                                                            |
+| A dark "floodlight" look                                            | the shirt of the team that is batting                                 | the dark version looked like every other app                                                               |
+| "Call over 18"                                                      | "Predict"                                                             | everyone knows what it means                                                                               |
+
 ## Where the answers live
 
 | Question                                               | Open this                                                                                               |
@@ -175,3 +272,6 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 | When does an over lock, and what if two taps race?     | `openOver()` in `packages/shared/src/predictions.ts`, `addPrediction()` in `apps/server/src/db/fans.ts` |
 | What happens to a chat message?                        | `post()` and `judge()` in `apps/server/src/chat/service.ts`                                             |
 | What if a model is slow, broken or out of calls?       | `Provider` in `apps/server/src/ai/llm.ts`, `Commentator` in `commentary.ts`                             |
+| How do two servers share one match?                    | `insertBall()` in `apps/server/src/db/queries.ts`, `follow()` in `sim/runner.ts`, `realtime/bus.ts`     |
+| How does a wicket reach a closed page?                 | `apps/server/src/push/alerts.ts`, then `push` in `apps/web/public/sw.js`                                |
+| How does the page open without a connection?           | `apps/web/public/sw.js`, `apps/web/lib/saved.ts`                                                        |
