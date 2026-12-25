@@ -94,18 +94,24 @@ export class Hub {
     this.metrics.broadcastLoopMs.add(performance.now() - startedAt);
   }
 
-  /** Everything that is not a ball: innings end, viewer counts and so on. */
+  /**
+   * Everything that is not a ball: innings end, viewer counts and so on. Scores and commentary can
+   * be ready after an admin has taken their match away, and then there is nobody left to tell.
+   */
   broadcast(matchId: string, event: ServerEvent): void {
-    this.sendToRoom(this.room(matchId), null, JSON.stringify(event));
+    const room = this.rooms.get(matchId);
+    if (room) this.sendToRoom(room, null, JSON.stringify(event));
   }
 
   /** Adds a line to a ball that is already out, for fans here now and for later replays. */
   addCommentary(matchId: string, ballSeq: number, text: string, source: CommentarySource): void {
-    this.room(matchId).ring.update(ballSeq, { commentary: text, commentarySource: source });
+    this.rooms.get(matchId)?.ring.update(ballSeq, { commentary: text, commentarySource: source });
     this.broadcast(matchId, { type: 'commentary', ballSeq, text, source });
   }
 
   private sendToRoom(room: Room, seq: number | null, frame: string): void {
+    // turned into bytes once, or the socket library would do it again for every single fan
+    const bytes = Buffer.from(frame);
     for (const client of room.clients) {
       if (client.mode === 'buffering') {
         client.queue.push({ seq, frame });
@@ -115,7 +121,7 @@ export class Hub {
         room.clients.delete(client);
         closeWith(client.ws, CLOSE.slowConsumer);
       } else {
-        client.ws.send(frame);
+        client.ws.send(bytes, { binary: false });
         if (seq !== null) client.lastSentSeq = seq;
       }
     }
@@ -277,11 +283,15 @@ export class Hub {
 
   /** The balls in memory, oldest first. Always enough for the whole current match. */
   recentBalls(matchId: string): Ball[] {
-    return this.room(matchId).ring.balls();
+    return this.recentEntries(matchId).map((entry) => entry.ball);
+  }
+
+  recentEntries(matchId: string): readonly Entry[] {
+    return this.room(matchId).ring.all();
   }
 
   isWatched(matchId: string): boolean {
-    return this.room(matchId).clients.size > 0;
+    return (this.rooms.get(matchId)?.clients.size ?? 0) > 0;
   }
 
   viewers(): Record<string, number> {

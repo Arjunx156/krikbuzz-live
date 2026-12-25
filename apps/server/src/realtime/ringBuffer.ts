@@ -36,8 +36,8 @@ export class RingBuffer {
     if (entry) this.entries[index] = toEntry({ ...entry.ball, ...change });
   }
 
-  balls(): Ball[] {
-    return this.entries.map((entry) => entry.ball);
+  all(): readonly Entry[] {
+    return this.entries;
   }
 
   /** Up to `count` balls, ending with `seq`. */

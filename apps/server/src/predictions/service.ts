@@ -14,6 +14,8 @@ import { HttpError } from '../errors';
 import type { Hub } from '../realtime/hub';
 
 const BOARD_SIZE = 50;
+/** Sent to every fan after every over, so it stays short. The full board is one request away. */
+const TOP = 10;
 
 export interface Leaderboard {
   /** Which match the points are from. Null until somebody has some. */
@@ -92,7 +94,7 @@ export class Predictions {
     this.hub.broadcast(matchId, {
       type: 'leaderboard',
       instance: board.instance,
-      top: board.rows,
+      top: board.rows.slice(0, TOP),
     });
   }
 }

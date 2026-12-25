@@ -15,6 +15,7 @@ import type { Env } from './env';
 import { Metrics } from './metrics/metrics';
 import { Predictions } from './predictions/service';
 import { Hub } from './realtime/hub';
+import { Snapshots } from './realtime/snapshot';
 import { SimulatorManager } from './sim/manager';
 
 const RETENTION_MS = 60 * 60_000;
@@ -39,6 +40,7 @@ export async function startServer(env: Env) {
   const highlights = new Highlights(llm, hub, app.log);
   const chat = new Chat(fans, hub, new Moderator(llm), metrics, app.log);
   const asker = new Asker(llm, fans, metrics, app.log);
+  const snapshots = new Snapshots(hub);
 
   /** Everything that follows a ball. None of it is awaited, so none of it can hold up the next. */
   function afterBall(ball: Ball): void {
@@ -52,6 +54,7 @@ export async function startServer(env: Env) {
   function afterRemoval(matchId: string): void {
     predictions.forget(matchId);
     highlights.forget(matchId);
+    snapshots.forget(matchId);
   }
 
   const { SIM_SEED: seed, RING_BUFFER_SIZE: ringSize } = env;
@@ -76,6 +79,7 @@ export async function startServer(env: Env) {
     chat,
     asker,
     highlights,
+    snapshots,
     llm,
   });
   app.server.on('upgrade', (request, socket, head) => hub.handleUpgrade(request, socket, head));

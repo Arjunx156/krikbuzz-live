@@ -183,6 +183,29 @@ describe('GET /api/matches/:id/balls', () => {
   });
 });
 
+describe('GET /api/matches/:id/snapshot', () => {
+  it('has the match, all its balls and the highlights, zipped or not', async () => {
+    const zipped = await server.call('GET', '/api/matches/demo/snapshot');
+    expect(zipped.status).toBe(200);
+    const plain = await fetch(`http://127.0.0.1:${server.port}/api/matches/demo/snapshot`, {
+      headers: { 'accept-encoding': 'identity' },
+    });
+    expect(plain.headers.get('content-encoding')).toBeNull();
+    for (const { match, balls, highlights } of [zipped.body, (await plain.json()) as any]) {
+      const seqs = balls.map((ball: { seq: number }) => ball.seq);
+      expect(seqs).toEqual(range(seqs[0], match.lastSeq));
+      expect(balls.at(-1).score).toEqual(match.score);
+      const older = balls.filter((b: { instance: number }) => b.instance !== match.instance);
+      expect(older.length).toBeLessThanOrEqual(12);
+      expect(highlights).toEqual(expect.any(Array));
+    }
+  });
+
+  it('is 404 for an unknown match', async () => {
+    expect((await server.call('GET', '/api/matches/nope/snapshot')).status).toBe(404);
+  });
+});
+
 describe('POST /api/matches/:id/simulate', () => {
   const simulate = (token?: string, body?: unknown) =>
     server.call('POST', '/api/matches/demo/simulate', { token, body });

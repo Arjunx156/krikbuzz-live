@@ -17,6 +17,7 @@ import type { Metrics } from './metrics/metrics';
 import { clientIp } from './net';
 import type { Predictions } from './predictions/service';
 import type { Hub } from './realtime/hub';
+import type { Snapshots } from './realtime/snapshot';
 import { authRoutes } from './routes/auth';
 import { healthRoutes } from './routes/health';
 import { askRoutes } from './routes/ask';
@@ -41,6 +42,7 @@ export interface AppDeps {
   chat: Chat;
   asker: Asker;
   highlights: Highlights;
+  snapshots: Snapshots;
   llm: Llm;
 }
 
@@ -58,6 +60,7 @@ export function createServer(env: Env): FastifyInstance {
 
 export async function registerRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { env, store, users, hub, sims, metrics, predictions, chat, asker, highlights, llm } = deps;
+  const { snapshots } = deps;
 
   app.decorateRequest('user', null);
   app.addHook('onSend', async (request, reply) => {
@@ -71,6 +74,7 @@ export async function registerRoutes(app: FastifyInstance, deps: AppDeps): Promi
     origin: env.CORS_ORIGINS,
     methods: ['GET', 'POST', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type'],
+    maxAge: 2 * 60 * 60, // the longest Chrome remembers, and one round trip less per request
   });
   await app.register(rateLimit, {
     global: false,
@@ -81,7 +85,7 @@ export async function registerRoutes(app: FastifyInstance, deps: AppDeps): Promi
   const guards = createGuards(tokens, users);
   healthRoutes(app, store, sims);
   authRoutes(app, users, tokens, env.AUTH_ATTEMPTS_PER_MIN);
-  matchRoutes(app, hub, sims);
+  matchRoutes(app, hub, sims, snapshots, highlights);
   simulateRoutes(app, guards, sims);
   predictionRoutes(app, guards, sims, predictions);
   chatRoutes(app, guards, sims, chat);
