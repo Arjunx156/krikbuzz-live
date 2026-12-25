@@ -121,5 +121,3 @@ export async function startServer(env: Env) {
   const { port } = app.server.address() as AddressInfo;
   return { app, hub, sims, store, fans, users, metrics, port, close };
 }
-
-export type RunningServer = Awaited<ReturnType<typeof startServer>>;
