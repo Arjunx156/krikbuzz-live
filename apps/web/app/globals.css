@@ -367,7 +367,7 @@
 .meeting .layer {
   --s: max(100cqw / 170, 100cqh / 215);
   --x: 108cqw;
-  --y: calc(100cqh - 95 * var(--s));
+  --y: calc(100cqh - 87 * var(--s));
   grid-area: 1 / 1 / -1 / -1;
 }
 /* and on the lower side clear of the line that goes all the way across */

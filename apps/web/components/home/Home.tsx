@@ -80,7 +80,7 @@ function LiveMatch() {
         <h1 className="title">
           <span className="block">Live cricket,</span> <span className="block">ball by ball</span>
         </h1>
-        <p className="mt-3 max-w-[34ch] text-pretty lg:mt-6 lg:text-[1.375rem]">
+        <p className="mt-3 max-w-[34ch] text-balance lg:mt-6 lg:text-[1.375rem]">
           Follow every ball, predict the next over, chat with other fans and ask the scorecard.
         </p>
       </div>
