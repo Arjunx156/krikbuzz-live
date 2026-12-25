@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Footer } from '@/components/Footer';
-import { Matches } from '@/components/home/Matches';
+import { Home } from '@/components/home/Home';
 import { getMatches } from '@/lib/api';
 import { GIVE_UP_AFTER_MS } from '@/lib/config';
 
@@ -13,9 +13,9 @@ export default async function HomePage() {
   return (
     <>
       <main>
-        <Matches first={matches} />
+        <Home first={matches} />
       </main>
-      <Footer />
+      <Footer home />
     </>
   );
 }
