@@ -2,7 +2,16 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { jsonIn, Llm, Pot, Provider, type LlmRequest, type ProviderConfig } from '../src/ai/llm';
+import {
+  createLlm,
+  jsonIn,
+  Llm,
+  Pot,
+  Provider,
+  type LlmRequest,
+  type ProviderConfig,
+} from '../src/ai/llm';
+import { loadEnv } from '../src/env';
 
 interface Canned {
   status?: number;
@@ -95,6 +104,27 @@ describe('choosing a provider', () => {
     expect(first!.rateLimited).toBe(1);
     expect(first!.hasRoom('ask', Date.now() + 29_000)).toBe(false);
     expect(first!.hasRoom('ask', Date.now() + 31_000)).toBe(true);
+  });
+
+  it('counts the calls of each Groq model by itself', () => {
+    const env = loadEnv({
+      DATABASE_URL: 'postgres://x',
+      JWT_SECRET: 'x'.repeat(32),
+      GROQ_API_KEY: 'k',
+      GROQ_MODEL: 'big, small',
+      GEMINI_API_KEY: 'k',
+      GEMINI_MODEL: 'other',
+    });
+    const { providers } = createLlm(env, Fastify({ logger: false }).log);
+    expect(providers.map(({ config }) => config.model)).toEqual(['big', 'small', 'other']);
+    expect(providers.map((provider) => provider.leftToday())).toEqual([100, 100, 500]);
+  });
+
+  it('leaves a model that does not exist any more alone', async () => {
+    const [provider] = make().providers;
+    groq.next = [{ status: 404 }];
+    await provider!.call(request('ask'), 500).catch(() => {});
+    expect(provider!.hasRoom('ask', Date.now() + 9 * 60_000)).toBe(false);
   });
 
   it('stops trusting a provider that keeps failing', async () => {

@@ -180,7 +180,8 @@ class Refused extends Error {
     this.status = response.status;
     const retryAfterS = Number(response.headers.get('retry-after'));
     if (response.status === 429) this.restMs = retryAfterS > 0 ? retryAfterS * 1000 : COOL_OFF_MS;
-    else this.restMs = response.status === 401 || response.status === 403 ? BAD_KEY_MS : 5_000;
+    // a bad key or a model that is gone will not be better in a few seconds
+    else this.restMs = [401, 403, 404].includes(response.status) ? BAD_KEY_MS : 5_000;
   }
 }
 
@@ -196,7 +197,10 @@ export class Llm {
     private readonly log: FastifyBaseLogger,
   ) {}
 
-  /** Groq is quicker, so it answers people. Gemini allows more calls, so it writes commentary. */
+  /**
+   * Groq is quicker, so it answers people, with its bigger model first. Gemini allows more calls,
+   * so it writes commentary.
+   */
   private inOrder(purpose: Purpose): Provider[] {
     return purpose === 'commentary' ? this.providers.toReversed() : this.providers;
   }
@@ -237,13 +241,14 @@ export class Llm {
 
 export function createLlm(env: Env, log: FastifyBaseLogger): Llm {
   const providers: Provider[] = [];
-  if (env.GROQ_API_KEY) {
+  // Groq counts every model by itself, so each one brings free calls of its own
+  for (const model of env.GROQ_API_KEY ? env.GROQ_MODEL : []) {
     providers.push(
       new Provider({
         name: 'groq',
         url: 'https://api.groq.com/openai/v1',
-        key: env.GROQ_API_KEY,
-        model: env.GROQ_MODEL,
+        key: env.GROQ_API_KEY!,
+        model,
         perMinute: env.GROQ_RPM,
         perDay: env.GROQ_RPD,
       }),

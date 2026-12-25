@@ -99,8 +99,8 @@ function Numbers({ status }: { status: ServerStatus }) {
         <Row label="AI lines thrown away for a wrong fact">
           {count(ai.commentary.rejected + ai.ask.rejected)}
         </Row>
-        {ai.providers.map(({ name, calls, rateLimited, latencyMs }) => (
-          <Row key={name} label={`Calls to ${name}`}>
+        {ai.providers.map(({ model, calls, rateLimited, latencyMs }) => (
+          <Row key={model} label={`Calls to ${model.replace('openai/', '')}`}>
             {count(calls)}
             {calls > 0 && `, usually ${ms(latencyMs.p50)}`}
             {rateLimited > 0 && `, ${count(rateLimited)} over the limit`}
