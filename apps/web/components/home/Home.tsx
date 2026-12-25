@@ -2,44 +2,62 @@
 
 import type { MatchSummary } from '@krikbuzz/shared';
 import Link from 'next/link';
-import { Ground } from '@/components/Ground';
-import { Headline } from '@/components/match/Scoreboard';
-import { Shots } from '@/components/match/Shots';
+import type { ReactNode } from 'react';
+import { Badge } from '@/components/Badge';
+import { Cloth, Light, Seam } from '@/components/Cloth';
+import { Headline, SewnScore } from '@/components/match/Scoreboard';
 import { Sides } from '@/components/match/Sides';
 import { Menu } from '@/components/Menu';
 import { TopBar } from '@/components/TopBar';
 import { getMatches } from '@/lib/api';
-import { sidesOf, situation } from '@/lib/feed';
+import { sidesOf, situation, type Side } from '@/lib/feed';
 import { MatchProvider, useMatch } from '@/lib/match';
 import { useSession } from '@/lib/session';
 import { scorelineOf } from '@/lib/store';
+import { nameOf } from '@/lib/teams';
 import { useLatest } from '@/lib/useLatest';
 
 /** The match that is always on. */
 const DEMO = 'demo';
 
-/** The live match on its ground, and under it whatever else is on. */
-export function Home({ first }: { first: MatchSummary[] | null }) {
+/** The live match, and under it whatever else is on. The children go at the end of the page. */
+export function Home({ first, children }: { first: MatchSummary[] | null; children: ReactNode }) {
   const demo = first?.find(({ id }) => id === DEMO);
   return (
-    <>
-      {/* the page comes with the score, and the balls follow */}
-      <MatchProvider
-        matchId={DEMO}
-        snapshot={demo ? { match: demo, balls: [], highlights: [] } : null}
-        watching={false}
-      >
-        <LiveMatch />
-      </MatchProvider>
-      <AlsoOn first={first} />
-    </>
+    // the page comes with the score, and the balls follow
+    <MatchProvider
+      matchId={DEMO}
+      snapshot={demo ? { match: demo, balls: [], highlights: [] } : null}
+      watching={false}
+    >
+      <Dressed>
+        <main>
+          <LiveMatch />
+          <AlsoOn first={first} />
+        </main>
+        {children}
+      </Dressed>
+    </MatchProvider>
   );
 }
 
+/** Everything wears the colours of the side that is batting. */
+function Dressed({ children }: { children: ReactNode }) {
+  const batting = useMatch((state) => scorelineOf(state)?.batting);
+  return <div data-team={batting}>{children}</div>;
+}
+
+/** The shirts of the two sides sewn together, each with its badge and what it has made. */
 function LiveMatch() {
   const loggedOut = useSession((state) => !state.session);
+  const cards = useMatch((state) => state.cards);
+  const summary = useMatch((state) => state.summary);
+  const lost = useMatch(({ connection }) => ['reconnecting', 'offline'].includes(connection.phase));
+  const sides = sidesOf(cards, summary);
+  const batting = sides.find((side) => side.batting);
+  const other = sides.find((side) => !side.batting);
   return (
-    <div className="home-screen on-grass grounds min-h-svh lg:min-h-(--high)">
+    <header className="on-cloth hero meeting">
       <TopBar>
         <div className="ml-auto flex items-center gap-5">
           {loggedOut && (
@@ -50,50 +68,69 @@ function LiveMatch() {
           <Menu />
         </div>
       </TopBar>
-      <div className="wrap flex flex-col gap-7 pt-4 pb-5 lg:flex-1 lg:justify-between lg:pt-[5svh] lg:pb-12">
-        <div className="words">
-          <h1 className="painted slogan">
-            <span className="block">Live cricket,</span> <span className="block">ball by ball</span>
-          </h1>
-          <p className="mt-4 max-w-[34ch] text-pretty text-soft lg:mt-7 lg:text-[1.375rem] lg:text-text">
-            Follow every ball, call the next over, chat with other fans and ask the scorecard.
-          </p>
+      <Cloth team={batting?.team ?? 'HAW'} />
+      <div aria-hidden className="across">
+        <div>
+          <Cloth team={other?.team ?? 'PAN'} />
         </div>
-        <Score />
+        <Seam />
       </div>
-      <Ground>
-        <Shots />
-      </Ground>
-    </div>
+      <div className="slogan words">
+        <h1 className="title">
+          <span className="block">Live cricket,</span> <span className="block">ball by ball</span>
+        </h1>
+        <p className="mt-3 max-w-[34ch] text-pretty lg:mt-6 lg:text-[1.375rem]">
+          Follow every ball, call the next over, chat with other fans and ask the scorecard.
+        </p>
+      </div>
+      <h2 className="sr-only">On now</h2>
+      {batting && <Team side={batting} className="one" />}
+      {other && <Team side={other} className="two" />}
+      <div className="onward">
+        {batting ? (
+          <Headline className="text-[1.375rem] lg:text-[1.75rem]" />
+        ) : (
+          <p role="status" className="title text-2xl">
+            Finding the match
+          </p>
+        )}
+        {lost && <p className="mt-1">Can&apos;t reach the server. Trying again.</p>}
+        <Link href={`/match/${DEMO}`} className="button mt-4 min-h-14! px-8! text-lg lg:mt-6">
+          Follow live
+        </Link>
+      </div>
+      <Light />
+    </header>
   );
 }
 
-function Score() {
-  const cards = useMatch((state) => state.cards);
-  const summary = useMatch((state) => state.summary);
-  const lost = useMatch(({ connection }) => ['reconnecting', 'offline'].includes(connection.phase));
+function Team({ side, className }: { side: Side; className: string }) {
+  const { team, total } = side;
   const live = useMatch((state) => state.animate);
-  const sides = sidesOf(cards, summary);
   return (
-    <div className="words">
-      <h2 className="sr-only">On now</h2>
-      {sides.length > 0 ? (
-        <>
-          <Sides sides={sides} live={live} />
-          <Headline className="mt-2 text-xl lg:mt-3 lg:text-2xl" />
-        </>
-      ) : (
-        <p role="status" className="title text-2xl">
-          Finding the match
-        </p>
-      )}
-      {lost && <p className="mt-1 text-soft">Can&apos;t reach the server. Trying again.</p>}
-      <Link
-        href={`/match/${DEMO}`}
-        className="button mt-5 lg:mt-6 lg:min-h-14! lg:px-8! lg:text-lg"
-      >
-        Follow live
-      </Link>
+    <div className={`team ${className}`} data-team={team}>
+      {/* 6rem on a phone, but there the middle picture is sharp enough at half the weight */}
+      <Badge team={team} className="w-(--badge)" sizes="(min-width: 64rem) 16rem, 4.5rem" first />
+      <div>
+        <p className="title text-xl lg:text-[1.75rem]">{nameOf(team)}</p>
+        {total ? (
+          <>
+            <p className="sr-only">
+              {total.runs} for {total.wickets}
+            </p>
+            <SewnScore
+              key={`${total.runs}/${total.wickets}`}
+              runs={total.runs}
+              wickets={total.wickets}
+              moves={live}
+              className="mt-2 text-[4.75rem] lg:mt-4 lg:text-[7.5rem]"
+            />
+            <p className="mt-1 tabular-nums lg:mt-2 lg:text-xl">{total.overs} overs</p>
+          </>
+        ) : (
+          <p className="mt-1 lg:text-xl">Yet to bat</p>
+        )}
+      </div>
     </div>
   );
 }

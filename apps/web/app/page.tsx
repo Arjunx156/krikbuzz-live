@@ -11,11 +11,8 @@ export const dynamic = 'force-dynamic';
 export default async function HomePage() {
   const matches = await getMatches(AbortSignal.timeout(GIVE_UP_AFTER_MS)).catch(() => null);
   return (
-    <>
-      <main>
-        <Home first={matches} />
-      </main>
+    <Home first={matches}>
       <Footer home />
-    </>
+    </Home>
   );
 }
