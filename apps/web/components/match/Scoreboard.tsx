@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Badge } from '@/components/Badge';
 import { Cloth, Light } from '@/components/Cloth';
@@ -63,7 +63,6 @@ function Score() {
   }
   const { score, batting, bowling } = line;
   const { runs, wickets, overs, target } = score;
-  const rate = pace(score);
   return (
     <div className="words">
       <div className="flex items-center gap-3 lg:gap-5">
@@ -86,8 +85,12 @@ function Score() {
         className="score mt-2.5 lg:mt-5"
       />
       <Headline className="mt-3 text-[1.4375rem] lg:mt-7 lg:text-[min(2.25rem,100cqw/12.6)]" />
-      <p className="mt-0.5 text-[0.9375rem] text-balance tabular-nums lg:mt-2 lg:text-xl">
-        {overs} overs{rate && ` at ${rate}`}
+      <p className="pace mt-0.5 text-[0.9375rem] tabular-nums lg:mt-2 lg:text-xl">
+        {pace(score).map((words) => (
+          <Fragment key={words}>
+            <span className="inline-block">{words}</span>{' '}
+          </Fragment>
+        ))}
       </p>
     </div>
   );

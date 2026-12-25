@@ -207,11 +207,11 @@
    So here it only takes how many pixels a metre is, --m for the ground and --s for the cloth, and
    where the middle goes, --x and --y. */
 .layer {
-  --m: calc(min(100cqw - 1rem, 100cqh - 2.1rem) / 148);
+  --m: calc(min(100cqw - 1rem, 100cqh - 2.6rem) / 148);
   /* the cloth has to reach the top of the page and both sides */
   --s: max(var(--m), 29rem / 180, 50cqw / 150);
   --x: 50cqw;
-  --y: calc(50cqh - 1.1rem);
+  --y: calc(50cqh - 1.25rem);
   position: relative;
   grid-area: 3 / 1;
   container-type: size;
@@ -759,6 +759,35 @@
 .score {
   /* a three-digit total with ten wickets has to fit */
   font-size: min(clamp(7rem, 17svh, 9.5rem), 100cqw / 2);
+}
+/* The bars of a phone's own browser can take a fifth of the screen. What is left still shows all of
+   it: the overs go next to a smaller score, and the shirts alone say who is playing. */
+@media (max-width: 39.99rem) and (max-height: 49rem) {
+  .first-screen {
+    --shirt: min(28vw, 10rem);
+    --strip: 12.75rem;
+    --high: max(23rem, 100svh - 3.75rem - env(safe-area-inset-bottom) - var(--strip));
+  }
+  .first-screen .words {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 0.875rem;
+  }
+  .words > * {
+    grid-column: 1 / -1;
+  }
+  .score {
+    grid-area: 2 / 1;
+    font-size: min(5.25rem, 100cqw / 3.4);
+  }
+  .pace {
+    grid-area: 2 / 2;
+  }
+  .player-name {
+    position: absolute;
+    clip-path: inset(50%);
+  }
 }
 @media (min-width: 44rem), (min-width: 40rem) and (orientation: landscape) {
   .first-screen {

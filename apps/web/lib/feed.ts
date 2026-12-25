@@ -184,15 +184,16 @@ export function briefly(score: Score): string {
 /** One six would project a score of 720, so wait two overs before guessing. */
 const ENOUGH_TO_PROJECT = 12;
 
-/** How fast the runs are coming, and what that leads to. Null before the first ball. */
-export function pace(score: Score): string | null {
-  const { runs, legalBalls, runRate, requiredRate } = score;
-  if (legalBalls === 0) return null;
-  const rate = `${runRate.toFixed(2)} an over`;
-  if (inningsIsOver(score)) return rate;
-  if (requiredRate !== null) return `${rate}, needing ${requiredRate.toFixed(2)}`;
-  if (legalBalls < ENOUGH_TO_PROJECT) return rate;
-  return `${rate}, on course for ${projectedScore(runs, legalBalls)}`;
+/** The overs, how fast the runs are coming and what that leads to. A line can end between two. */
+export function pace(score: Score): string[] {
+  const { runs, legalBalls, overs, runRate, requiredRate } = score;
+  if (legalBalls === 0) return ['0 overs'];
+  const soFar = `${overs} overs`;
+  const rate = `at ${runRate.toFixed(2)} an over`;
+  if (inningsIsOver(score)) return [soFar, rate];
+  if (requiredRate !== null) return [soFar, `${rate},`, `needing ${requiredRate.toFixed(2)}`];
+  if (legalBalls < ENOUGH_TO_PROJECT) return [soFar, rate];
+  return [soFar, `${rate},`, `on course for ${projectedScore(runs, legalBalls)}`];
 }
 
 /** What a ball was worth talking about, if it was: a wicket, a fifty, a hundred or a six. */
