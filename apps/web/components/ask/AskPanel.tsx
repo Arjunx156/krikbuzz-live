@@ -1,164 +1,163 @@
 'use client';
 
-import { Fragment, useState, type FormEvent } from 'react';
+import { MicrophoneIcon } from '@phosphor-icons/react/dist/csr/Microphone';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { ApiError, ask, type Answer } from '@/lib/api';
 import { useMatch, useMatchId } from '@/lib/match';
 import { whoIsPlaying } from '@/lib/play';
+import { questionsFor } from '@/lib/questions';
+import { speak, useVoice } from '@/lib/voice';
+import { Working } from './Working';
 
-const SUGGESTIONS = [
-  'Who is the top scorer?',
-  'What happened last over?',
-  'Who is the best bowler?',
-  'How many sixes?',
-];
+/** A question and what came back. While we wait for that it has neither. */
+interface Exchange {
+  question: string;
+  answer?: Answer;
+  problem?: string;
+}
 
 /** Questions about this match, answered from its stored balls and nothing else. */
 export function AskPanel() {
   const matchId = useMatchId();
   const offline = useMatch((state) => state.connection.phase === 'offline');
-  const [question, setQuestion] = useState('');
-  const [asked, setAsked] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const busy = asked !== null && answer === null && problem === null;
+  const questions = useMatch(useShallow(questionsFor));
+  const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  const [typed, setTyped] = useState('');
+  const list = useRef<HTMLDivElement>(null);
+  const newest = exchanges.at(-1);
+  const busy = newest !== undefined && !newest.answer && !newest.problem;
 
-  const send = async (text: string) => {
-    if (!text.trim() || busy) return;
-    setAsked(text);
-    setAnswer(null);
-    setProblem(null);
+  const send = async (question: string, aloud = false) => {
+    if (!question.trim() || busy) return;
+    const show = (exchange: Exchange) => setExchanges([...exchanges, exchange]);
+    show({ question });
+    setTyped('');
     try {
       const { token } = await whoIsPlaying();
-      setAnswer(await ask(matchId, text, token));
-      setQuestion('');
+      const answer = await ask(matchId, question, token);
+      show({ question, answer });
+      // a question that was asked out loud is answered out loud
+      if (aloud) speak(answer.answer);
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : "Couldn't get an answer. Try again.");
+      const problem = error instanceof ApiError ? error.message : 'Not sent. Try again.';
+      show({ question, problem });
+      setTyped(question);
     }
   };
+  const voice = useVoice((question) => void send(question, true));
+  const listening = voice.words !== null;
+
+  useLayoutEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight });
+  }, [exchanges]);
 
   return (
-    <section aria-labelledby="ask-title" className="max-lg:pt-6">
-      <h2 id="ask-title" className="title text-[1.75rem] lg:text-4xl">
+    <section aria-labelledby="ask-title">
+      <h2 id="ask-title" className="title text-4xl max-lg:sr-only">
         Ask the match
       </h2>
-      <div className="mt-4 border-t border-line pt-4">
-        <div role="status" className="empty:hidden">
-          {asked && (
-            <div className="mb-5">
-              <p className="font-semibold text-soft">{asked}</p>
-              {busy && <p className="wait mt-1 text-xl font-semibold">Checking the scorecard</p>}
-              {answer && (
-                <p className="arrive mt-1 text-2xl leading-snug font-bold text-balance">
-                  {answer.answer}
-                </p>
-              )}
-              {problem && <p className="mt-1 font-semibold text-out">{problem}</p>}
-              {answer && <Working answer={answer} />}
-            </div>
+      <div className="chat lg:mt-4 lg:border-t lg:border-line">
+        <div
+          ref={list}
+          tabIndex={0}
+          role="log"
+          aria-label="Questions and answers"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4"
+        >
+          <p className="text-soft">Answers come only from the live scorecard.</p>
+          {!newest && (
+            <ul className="mt-3 grid gap-2">
+              {questions.map((question) => (
+                <li key={question}>
+                  <button
+                    type="button"
+                    disabled={offline || listening}
+                    onClick={() => void send(question)}
+                    className="press min-h-14 w-full rounded-lg bg-tint px-4 text-left text-lg font-semibold hover:bg-line"
+                  >
+                    {question}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
+          <ol className="grid gap-6 pt-5 empty:hidden">
+            {exchanges.map(({ question, answer, problem }, i) => (
+              <li key={i}>
+                <p className="text-soft">{question}</p>
+                {!answer && !problem && (
+                  <p className="wait mt-1 text-xl font-semibold">Checking the scorecard</p>
+                )}
+                {answer && (
+                  <p className="arrive mt-1 text-xl leading-snug font-bold text-pretty">
+                    {answer.answer}
+                  </p>
+                )}
+                {problem && <p className="mt-1 font-semibold text-out">{problem}</p>}
+                {answer && <Working answer={answer} />}
+              </li>
+            ))}
+          </ol>
         </div>
-        {!asked && <p className="mb-4 text-soft">Answers come only from the live scorecard.</p>}
+        {newest && (
+          <ul aria-label="More questions" className="flex gap-2 overflow-x-auto py-2">
+            {questions
+              .filter((question) => question !== newest.question)
+              .map((question) => (
+                <li key={question} className="flex-none">
+                  <button
+                    type="button"
+                    disabled={offline || busy || listening}
+                    onClick={() => void send(question)}
+                    className="press min-h-11 rounded-lg bg-tint px-3.5 hover:bg-line"
+                  >
+                    {question}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        )}
         <form
-          className="flex gap-2"
+          className="border-t border-line py-3"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
-            void send(question);
+            void send(typed);
           }}
         >
-          <input
-            aria-label="Your question"
-            placeholder={offline ? 'Ask needs a connection' : 'Ask about this match'}
-            autoComplete="off"
-            enterKeyHint="go"
-            maxLength={300}
-            value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-            disabled={offline}
-            className="field min-w-0 flex-1"
-          />
-          <button type="submit" disabled={busy || offline} className="button">
-            Ask
-          </button>
-        </form>
-        <ul className="mt-3 flex flex-wrap gap-2">
-          {SUGGESTIONS.filter((text) => text !== asked).map((text) => (
-            <li key={text}>
+          <p role="status" className="px-1 pb-2 font-semibold text-out empty:hidden">
+            {offline ? 'Ask needs a connection.' : voice.problem}
+          </p>
+          <div className="flex gap-2">
+            <input
+              aria-label="Your question"
+              placeholder={listening ? 'Listening' : 'Ask about this match'}
+              autoComplete="off"
+              enterKeyHint="go"
+              maxLength={300}
+              value={voice.words ?? typed}
+              onChange={(event) => setTyped(event.target.value)}
+              readOnly={listening}
+              disabled={offline}
+              className="field min-w-0 flex-1"
+            />
+            {voice.canListen && (
               <button
                 type="button"
-                disabled={offline || busy}
-                onClick={() => void send(text)}
-                className="press min-h-11 rounded-lg bg-tint px-3.5 text-left hover:bg-line"
+                aria-label={listening ? 'Stop listening' : 'Ask out loud'}
+                disabled={busy || offline}
+                onClick={voice.listen}
+                className={`button px-3.5! ${listening ? '' : 'button-quiet'}`}
               >
-                {text}
+                <MicrophoneIcon size={22} weight={listening ? 'fill' : 'bold'} aria-hidden />
               </button>
-            </li>
-          ))}
-        </ul>
+            )}
+            <button type="submit" disabled={busy || offline || listening} className="button">
+              Ask
+            </button>
+          </div>
+        </form>
       </div>
     </section>
   );
-}
-
-/** What was looked up to answer, so nobody has to take the answer on trust. */
-function Working({ answer: { sources, asOf } }: { answer: Answer }) {
-  if (sources.length === 0) return null;
-  return (
-    <details className="mt-3">
-      <summary className="link flex min-h-11 cursor-pointer items-center">
-        Show your working
-      </summary>
-      <ul className="mt-1 grid">
-        {sources.map(({ tool, result }, i) => (
-          <li key={i} className="border-t border-line py-3 text-[0.9375rem]">
-            <p className="font-semibold">{words(tool.replace(/^get_/, ''))}</p>
-            <Facts of={result} />
-          </li>
-        ))}
-      </ul>
-      {asOf && <p className="mt-2 text-sm text-soft">As of ball {asOf}</p>}
-    </details>
-  );
-}
-
-/** Whatever a lookup returned: a list of players, or one set of named facts. */
-function Facts({ of: result }: { of: unknown }) {
-  if (Array.isArray(result)) {
-    return (
-      <ul className="mt-1 grid gap-1 text-soft">
-        {result.map((row, i) => (
-          <li key={i}>{inline(row)}</li>
-        ))}
-      </ul>
-    );
-  }
-  const facts = Object.entries(result as object).filter(([, value]) => inline(value) !== '');
-  return (
-    <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
-      {facts.map(([name, value]) => (
-        <Fragment key={name}>
-          <dt className="text-soft">{words(name)}</dt>
-          <dd className="min-w-0 text-right tabular-nums">{inline(value)}</dd>
-        </Fragment>
-      ))}
-    </dl>
-  );
-}
-
-/** "strikeRate" and "top_scorer" to "Strike rate" and "Top scorer". */
-function words(name: string): string {
-  const spaced = name.replace(/_/g, ' ').replace(/([A-Z])/g, ' $1');
-  return spaced[0]!.toUpperCase() + spaced.slice(1).toLowerCase();
-}
-
-/** Any value on one line, with a name in front of each number: "Ravi Menon, runs 48, balls 31". */
-function inline(value: unknown): string {
-  if (typeof value === 'string' || typeof value === 'number') return `${value}`;
-  if (typeof value === 'boolean') return value ? 'yes' : 'no';
-  if (Array.isArray(value)) return value.map(inline).join(', ');
-  return Object.entries(value ?? {})
-    .map(([name, part]) =>
-      typeof part === 'number' ? `${words(name).toLowerCase()} ${part}` : inline(part),
-    )
-    .filter(Boolean)
-    .join(', ');
 }

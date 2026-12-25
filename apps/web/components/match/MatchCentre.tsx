@@ -74,7 +74,7 @@ function Match() {
         <div className={on('live')}>
           <Feed />
         </div>
-        <div className={`grid content-start gap-14 ${on('predict', 'chat')}`}>
+        <div className={`grid grid-cols-1 content-start gap-14 ${on('predict', 'chat')}`}>
           <div className={on('predict')}>
             <PredictPanel />
           </div>
@@ -82,7 +82,7 @@ function Match() {
             <ChatPanel />
           </div>
         </div>
-        <div className={`grid content-start gap-14 ${on('ask', 'predict')}`}>
+        <div className={`grid grid-cols-1 content-start gap-14 ${on('ask', 'predict')}`}>
           <div className={on('ask')}>
             <AskPanel />
           </div>
