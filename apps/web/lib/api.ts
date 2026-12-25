@@ -9,6 +9,10 @@ import type {
   SimulateBody,
 } from '@krikbuzz/shared';
 import { API_URL } from './config';
+import { useSession } from './session';
+
+/** Longer than any answer should take, and short enough that nobody stares at a dead page. */
+const TIMEOUT_MS = 10_000;
 
 /** An error the server explained. `message` is written for people. */
 export class ApiError extends Error {
@@ -25,14 +29,14 @@ export class ApiError extends Error {
 }
 
 interface Options {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   body?: unknown;
   token?: string;
   signal?: AbortSignal;
 }
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
-  const { method = 'GET', body, token, signal } = options;
+  const { method = 'GET', body, token, signal = AbortSignal.timeout(TIMEOUT_MS) } = options;
   let response: Response;
   try {
     response = await fetch(API_URL + path, {
@@ -50,6 +54,10 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   }
   const json: unknown = await response.json().catch(() => ({}));
   if (response.ok) return json as T;
+  if (response.status === 401 && token) {
+    useSession.getState().logOut();
+    throw new ApiError(401, 'expired', 'Your login has run out. Log in again, or play as a guest.');
+  }
   const problem = json as {
     error?: string;
     message?: string;
@@ -68,10 +76,19 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
 export const getMatches = (signal?: AbortSignal) =>
   api<{ matches: MatchSummary[] }>('/api/matches', { signal }).then((r) => r.matches);
 
-export const getBalls = (matchId: string, since: number) =>
-  api<{ balls: Ball[] }>(`/api/matches/${matchId}/balls?since=${since}`).then((r) => r.balls);
-
 const matchPath = (matchId: string, what: string) => `/api/matches/${matchId}/${what}`;
+
+/** Everything a page needs to draw a match. */
+export interface Snapshot {
+  match: MatchSummary;
+  /** Every ball of this match, and the last few of the one before. */
+  balls: Ball[];
+  /** Three lines about each innings that has already finished. */
+  highlights: { instance: number; innings: 1 | 2; highlights: string[] }[];
+}
+
+export const getSnapshot = (matchId: string, signal?: AbortSignal) =>
+  api<Snapshot>(matchPath(matchId, 'snapshot'), { signal });
 
 export const getLeaderboard = (matchId: string) =>
   api<{ leaderboard: LeaderboardRow[] }>(matchPath(matchId, 'leaderboard')).then(
@@ -104,12 +121,6 @@ export const sendChat = (matchId: string, text: string, token: string) =>
     token,
   }).then((r) => r.message);
 
-/** Three lines about each innings that has already finished. */
-export const getHighlights = (matchId: string) =>
-  api<{ innings: { instance: number; innings: 1 | 2; highlights: string[] }[] }>(
-    matchPath(matchId, 'highlights'),
-  ).then((r) => r.innings);
-
 export interface Answer {
   answer: string;
   refused: boolean;
@@ -132,6 +143,9 @@ export const login = (body: { email: string; password: string }) =>
 
 export const signup = (body: { name: string; email: string; password: string }) =>
   api<Session>('/api/auth/signup', { method: 'POST', body });
+
+/** An account with a made-up name, for somebody who only wants to play. */
+export const becomeGuest = () => api<Session>('/api/auth/guest', { method: 'POST' });
 
 export interface SimState {
   status: 'live' | 'completed';

@@ -1,12 +1,12 @@
 'use client';
 
-import type { MatchSummary } from '@krikbuzz/shared';
 import { useEffect, useRef, useState } from 'react';
 import { AskPanel } from '@/components/ask/AskPanel';
 import { ChatPanel } from '@/components/chat/ChatPanel';
 import { Footer } from '@/components/Footer';
 import { Leaderboard } from '@/components/predict/Leaderboard';
 import { PredictPanel } from '@/components/predict/PredictPanel';
+import type { Snapshot } from '@/lib/api';
 import { MatchProvider, useMatch } from '@/lib/match';
 import { scorelineOf } from '@/lib/store';
 import { nameOf } from '@/lib/teams';
@@ -18,7 +18,7 @@ import { Scoreboard } from './Scoreboard';
 import { Scorecard } from './Scorecard';
 import { SectionNav, type Section } from './SectionNav';
 
-export function MatchCentre(props: { matchId: string; summary: MatchSummary | null }) {
+export function MatchCentre(props: { matchId: string; snapshot: Snapshot | null }) {
   return (
     <MatchProvider {...props}>
       <Match />

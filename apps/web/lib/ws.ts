@@ -1,16 +1,19 @@
-import type { Ball, ServerMessage } from '@krikbuzz/shared';
-import { getBalls, getHighlights, getMatches } from './api';
+import type { Ball, LeaderboardRow, ServerMessage } from '@krikbuzz/shared';
+import { ApiError, getLeaderboard, getSnapshot } from './api';
 import { WS_URL } from './config';
+import { useSession } from './session';
 import { inningsKey, type Connection, type MatchStore } from './store';
 
-/** Longer than the longest match, so the whole scorecard can be built. */
-const HISTORY_BALLS = 320;
+/** This many balls behind, it is quicker to load the current match than to replay them all. */
+const TOO_FAR_BEHIND = 600;
 /** The server sends something at least every 5 s, so silence means the connection is dead. */
 const SILENCE_MS = 6_000;
 const PING_EVERY_MS = 5_000;
-/** After this long away it is quicker to reload the current match than to replay every ball. */
-const STALE_AFTER_MS = 10 * 60_000;
+/** The first ping goes out on opening. Two more soon after, because one can be unlucky. */
+const EARLY_PINGS_MS = [250, 750];
 const MAX_BACKOFF_MS = 10_000;
+/** A tab nobody has looked at for this long lets go, and is back the moment somebody does. */
+const HIDDEN_FOR_MS = 5 * 60_000;
 /** Long enough to read "Catching up". The balls themselves are already on screen. */
 const SHOW_CATCH_UP_MS = 1_500;
 const LATENCY_SAMPLES = 20;
@@ -33,10 +36,13 @@ export class MatchSocket {
   private silenceTimer: ReturnType<typeof setTimeout> | undefined;
   private pingTimer: ReturnType<typeof setInterval> | undefined;
   private caughtUpTimer: ReturnType<typeof setTimeout> | undefined;
+  private hiddenTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly matchId: string,
     private readonly store: MatchStore,
+    /** False on the list of matches, which nobody would call watching. */
+    private readonly watching = true,
   ) {}
 
   start(): void {
@@ -52,6 +58,7 @@ export class MatchSocket {
     window.removeEventListener('offline', this.goOffline);
     document.removeEventListener('visibilitychange', this.onVisible);
     clearTimeout(this.caughtUpTimer);
+    clearTimeout(this.hiddenTimer);
     this.hangUp();
   }
 
@@ -60,46 +67,28 @@ export class MatchSocket {
   private async open(): Promise<void> {
     this.hangUp();
     const turn = this.turn;
-    const { lastSeq, startOver, addBalls } = this.store.getState();
-    const stale = lastSeq === 0 || Date.now() - this.lastHeardAt > STALE_AFTER_MS;
-    if (stale) {
-      const history = await this.fetchHistory().catch(() => 'failed' as const);
+    // usually the page came with the match in it, and there is nothing to load
+    if (this.store.getState().lastSeq === 0) {
+      const found = await getSnapshot(this.matchId).catch((error: ApiError) => error);
       // the phone went offline, the page closed, or another attempt began while we waited
       if (turn !== this.turn) return;
-      if (history === 'failed') return this.retryLater();
-      if (history === 'missing') return this.giveUp();
-      startOver();
-      addBalls(history);
-      this.fetchHighlights();
+      if (found instanceof Error) {
+        return found.status === 404 ? this.giveUp() : this.retryLater();
+      }
+      this.store.getState().load(found);
     }
     this.connect();
   }
 
-  private async fetchHistory(): Promise<Ball[] | 'missing'> {
-    const match = (await getMatches()).find((m) => m.id === this.matchId);
-    if (!match) return 'missing';
-    return getBalls(this.matchId, Math.max(0, match.lastSeq - HISTORY_BALLS));
-  }
-
-  /** A nice extra, so the match carries on without it when it fails. */
-  private fetchHighlights(): void {
-    getHighlights(this.matchId).then(
-      (finished) => {
-        for (const { instance, innings, highlights } of finished) {
-          this.store.getState().addHighlights(inningsKey(instance, innings), highlights);
-        }
-      },
-      () => {},
-    );
-  }
-
   private connect(): void {
     const { lastSeq } = this.store.getState();
-    const ws = new WebSocket(`${WS_URL}?matchId=${this.matchId}&since=${lastSeq}`);
+    const list = this.watching ? '' : '&watch=0';
+    const ws = new WebSocket(`${WS_URL}?matchId=${this.matchId}&since=${lastSeq}${list}`);
     this.ws = ws;
     this.heard();
     ws.onopen = () => {
       this.ping();
+      for (const wait of EARLY_PINGS_MS) setTimeout(() => this.ping(), wait);
       this.pingTimer = setInterval(() => this.ping(), PING_EVERY_MS);
     };
     ws.onmessage = (event: MessageEvent<string>) => {
@@ -145,7 +134,12 @@ export class MatchSocket {
     switch (message.type) {
       case 'hello': {
         this.replay = [];
-        const missed = Math.max(0, message.lastSeq - lastSeq);
+        const missed = message.lastSeq - lastSeq;
+        // below zero, the server has started counting again: it is not the match we know
+        if (missed > TOO_FAR_BEHIND || missed < 0) {
+          startOver();
+          return void this.open();
+        }
         if (missed > 0) this.setConnection({ phase: 'catching-up', missed });
         return;
       }
@@ -158,9 +152,6 @@ export class MatchSocket {
         if (message.seq > lastSeq + 1) return void this.open();
         this.timeDelivery(message.sentAt);
         return addBalls([message], { live: true });
-      case 'resync':
-        // we were away for longer than the server remembers, so it sends the current match whole
-        return startOver();
       case 'replay_done':
         // a single missed ball still animates: it is the newest thing on screen
         addBalls(this.replay ?? [], { live: this.replay?.length === 1 });
@@ -180,7 +171,7 @@ export class MatchSocket {
       case 'over_result':
         return state.settleOver(message, message.runs);
       case 'leaderboard':
-        return state.setLeaderboard(message.top);
+        return this.updateLeaderboard(message.top);
       case 'chat':
         return state.addChat([message]);
       case 'innings_summary':
@@ -191,7 +182,19 @@ export class MatchSocket {
       case 'innings_end':
       case 'match_end':
         return; // the feed works these out from the balls
+      case 'resync':
+        return; // only for somebody hours behind, and by then we have loaded the match again
     }
+  }
+
+  /** Everybody gets the same ten rows. A fan who has points but is not in them asks for the rest. */
+  private updateLeaderboard(top: LeaderboardRow[]): void {
+    const { mine, setLeaderboard } = this.store.getState();
+    const me = useSession.getState().session?.user.id;
+    if (!me || mine.length === 0 || top.some((row) => row.userId === me)) {
+      return setLeaderboard(top);
+    }
+    getLeaderboard(this.matchId).then(setLeaderboard, () => setLeaderboard(top));
   }
 
   private settle(): void {
@@ -219,12 +222,16 @@ export class MatchSocket {
     }
   }
 
-  /** The fastest round trip pins the server's clock down best, so only a faster one replaces it. */
+  /**
+   * The fastest round trip pins the server's clock down best, so only a faster one replaces it.
+   * Whatever was timed with the worse clock is thrown away.
+   */
   private setClock(sentAt: number, serverTime: number): void {
     const now = Date.now();
     const roundTrip = now - sentAt;
     if (roundTrip >= this.clock.roundTrip) return;
     this.clock = { roundTrip, offset: serverTime - (sentAt + now) / 2 };
+    this.delays = [];
   }
 
   private timeDelivery(sentAt: number): void {
@@ -255,7 +262,12 @@ export class MatchSocket {
 
   /** Phones freeze background tabs. Coming back should not wait for a timer. */
   private readonly onVisible = (): void => {
-    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    clearTimeout(this.hiddenTimer);
+    if (document.visibilityState !== 'visible') {
+      this.hiddenTimer = setTimeout(() => this.hangUp(), HIDDEN_FOR_MS);
+      return;
+    }
+    if (!navigator.onLine) return;
     const quiet = Date.now() - this.lastHeardAt > SILENCE_MS;
     if (quiet || this.ws?.readyState !== WebSocket.OPEN) this.wake();
   };

@@ -13,6 +13,7 @@ import {
   type Scorecard,
 } from '@krikbuzz/shared';
 import { createStore } from 'zustand/vanilla';
+import type { Snapshot } from './api';
 
 /** Two matches' worth. Older balls drop off so a tab left open all day stays small. */
 const MAX_BALLS = 600;
@@ -56,11 +57,14 @@ export interface MatchState {
   /** Three highlights for each finished innings, by inningsKey. */
   highlights: Record<string, string[]>;
   addBalls: (incoming: Ball[], options?: { live?: boolean }) => void;
+  /** Puts a whole match in place of whatever was here. */
+  load: (snapshot: Snapshot) => void;
   startOver: () => void;
   setViewers: (viewers: number) => void;
   addCommentary: (seq: number, text: string, source: CommentarySource) => void;
   setLeaderboard: (rows: LeaderboardRow[]) => void;
   setMine: (mine: Prediction[]) => void;
+  addMine: (call: Prediction) => void;
   settleOver: (over: OverId, runs: number) => void;
   addChat: (messages: ChatMessage[]) => void;
   addHighlights: (key: string, lines: string[]) => void;
@@ -69,14 +73,35 @@ export interface MatchState {
 
 export type MatchStore = ReturnType<typeof createMatchStore>;
 
-export function createMatchStore(summary: MatchSummary | null) {
-  return createStore<MatchState>((set) => ({
-    summary,
-    balls: [],
-    cards: [],
-    lastSeq: 0,
-    lastBallAt: null,
+/** The part of the state that comes out of a snapshot. */
+function matchFrom({ match, balls, highlights }: Snapshot) {
+  const last = balls.at(-1);
+  return {
+    summary: match,
+    balls,
+    cards: balls.reduce<Scorecard[]>(addToCards, []),
+    lastSeq: last?.seq ?? 0,
+    lastBallAt: last?.sentAt ?? null,
     animate: false,
+    highlights: Object.fromEntries(
+      highlights.map((done) => [inningsKey(done.instance, done.innings), done.highlights]),
+    ),
+  };
+}
+const NOTHING_YET = {
+  summary: null,
+  balls: [],
+  cards: [],
+  lastSeq: 0,
+  lastBallAt: null,
+  animate: false,
+  highlights: {},
+};
+
+/** With a snapshot, the first thing drawn is the whole match. */
+export function createMatchStore(first: Snapshot | null) {
+  return createStore<MatchState>((set) => ({
+    ...(first ? matchFrom(first) : NOTHING_YET),
     viewers: null,
     connection: {
       phase: 'connecting',
@@ -88,7 +113,6 @@ export function createMatchStore(summary: MatchSummary | null) {
     leaderboard: null,
     mine: [],
     chat: null,
-    highlights: {},
 
     /** Anything already seen is skipped, so a ball can never count twice. */
     addBalls: (incoming, { live = false } = {}) =>
@@ -105,6 +129,7 @@ export function createMatchStore(summary: MatchSummary | null) {
         };
       }),
 
+    load: (snapshot) => set(matchFrom(snapshot)),
     startOver: () => set({ balls: [], cards: [], lastSeq: 0 }),
     setViewers: (viewers) => set({ viewers }),
 
@@ -117,6 +142,8 @@ export function createMatchStore(summary: MatchSummary | null) {
 
     setLeaderboard: (leaderboard) => set({ leaderboard }),
     setMine: (mine) => set({ mine }),
+    addMine: (call) =>
+      set(({ mine }) => ({ mine: [call, ...mine.filter(({ id }) => id !== call.id)] })),
     settleOver: ({ instance, innings, over }, runs) =>
       set(({ mine }) => ({
         mine: mine.map((p) =>

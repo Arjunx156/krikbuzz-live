@@ -1,6 +1,6 @@
 'use client';
 
-import type { Ball, MatchSummary } from '@krikbuzz/shared';
+import type { Ball } from '@krikbuzz/shared';
 import {
   createContext,
   useContext,
@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useStore } from 'zustand';
+import type { Snapshot } from './api';
 import { createMatchStore, type MatchState, type MatchStore } from './store';
 import { MatchSocket } from './ws';
 
@@ -24,12 +25,12 @@ const Context = createContext<MatchContext | null>(null);
 /** One store and one connection for everything on the match page. */
 export function MatchProvider(props: {
   matchId: string;
-  summary: MatchSummary | null;
+  snapshot: Snapshot | null;
   children: ReactNode;
 }) {
-  const { matchId, summary, children } = props;
+  const { matchId, snapshot, children } = props;
   const [context] = useState<MatchContext>(() => {
-    const store = createMatchStore(summary);
+    const store = createMatchStore(snapshot);
     return { matchId, store, socket: new MatchSocket(matchId, store) };
   });
 

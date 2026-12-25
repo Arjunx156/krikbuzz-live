@@ -53,7 +53,7 @@ describe('match store', () => {
       innings: 1,
       score: { runs: 99 },
     } as MatchSummary;
-    const store = createMatchStore(summary);
+    const store = createMatchStore({ match: summary, balls: [], highlights: [] });
     expect(scorelineOf(store.getState())).toMatchObject({
       batting: 'HAW',
       bowling: 'PAN',
