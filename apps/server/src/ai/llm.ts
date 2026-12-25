@@ -6,8 +6,11 @@ import { Reservoir } from '../metrics/metrics';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-/** How much of a provider's allowance commentary may use. The rest is kept for people. */
-const COMMENTARY_SHARE = 0.7;
+/**
+ * How much of its allowance a provider may give to commentary. The rest is kept for people: we have
+ * phrases of our own for a ball, but none for a question. Groq is the quick one, so it keeps more.
+ */
+const COMMENTARY_SHARE = { groq: 0.3, gemini: 0.7 };
 /** The part of a day's commentary that can be used in one go. See `Pot`. */
 const POT = 0.3;
 /** Below this only the big moments are sent to a model. */
@@ -52,12 +55,14 @@ export interface LlmReply {
 }
 
 export interface ProviderConfig {
-  name: string;
+  name: keyof typeof COMMENTARY_SHARE;
   url: string;
   key: string;
   model: string;
   perMinute: number;
   perDay: number;
+  /** How long the model may think before it answers. */
+  thinking: 'none' | 'low';
 }
 
 /**
@@ -113,14 +118,14 @@ export class Provider {
   hasRoom(purpose: Purpose, now = Date.now()): boolean {
     if (now < this.restingUntil) return false;
     const lastMinute = this.spent.filter((at) => now - at < MINUTE).length;
-    const share = purpose === 'commentary' ? COMMENTARY_SHARE : 1;
+    const share = purpose === 'commentary' ? COMMENTARY_SHARE[this.config.name] : 1;
     return (
       lastMinute < this.config.perMinute * share && this.leftToday(now) > this.perDay * (1 - share)
     );
   }
 
   async call(request: LlmRequest, timeoutMs: number): Promise<LlmReply | null> {
-    const { name, url, key, model } = this.config;
+    const { name, url, key, model, thinking } = this.config;
     const startedAt = Date.now();
     this.spent.push(startedAt);
     this.calls += 1;
@@ -133,7 +138,7 @@ export class Provider {
           messages: request.messages,
           tools: request.tools,
           temperature: request.temperature,
-          reasoning_effort: 'low',
+          reasoning_effort: thinking,
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -217,8 +222,11 @@ export class Llm {
 
   /** How much of the commentary allowance is there right now, from 0 to 1. */
   commentaryLeft(): number {
-    const perDay = this.providers.reduce((sum, provider) => sum + provider.perDay, 0);
-    return perDay === 0 ? 0 : this.pot.level(perDay * COMMENTARY_SHARE);
+    const perDay = this.providers.reduce(
+      (sum, provider) => sum + provider.perDay * COMMENTARY_SHARE[provider.config.name],
+      0,
+    );
+    return perDay === 0 ? 0 : this.pot.level(perDay);
   }
 
   /** Ordinary balls get a model's line while there is plenty, big moments as long as there is any. */
@@ -261,6 +269,8 @@ export function createLlm(env: Env, log: FastifyBaseLogger): Llm {
         model,
         perMinute: env.GROQ_RPM,
         perDay: env.GROQ_RPD,
+        // Qwen writes its thoughts into the answer, and is quick and good enough without them
+        thinking: model.startsWith('qwen') ? 'none' : 'low',
       }),
     );
   }
@@ -273,6 +283,7 @@ export function createLlm(env: Env, log: FastifyBaseLogger): Llm {
         model: env.GEMINI_MODEL,
         perMinute: env.GEMINI_RPM,
         perDay: env.GEMINI_RPD,
+        thinking: 'low',
       }),
     );
   }

@@ -22,14 +22,14 @@ interface Canned {
 
 /** A small HTTP server that answers like Groq and Gemini do. */
 class FakeProvider {
-  readonly bodies: { model: string }[] = [];
+  readonly bodies: { model: string; reasoning_effort: string }[] = [];
   readonly keys: (string | undefined)[] = [];
   next: Canned[] = [];
   private readonly http: Server = createServer((request, response) => {
     let body = '';
     request.on('data', (chunk: Buffer) => (body += chunk.toString()));
     request.on('end', () => {
-      this.bodies.push(JSON.parse(body) as { model: string });
+      this.bodies.push(JSON.parse(body) as { model: string; reasoning_effort: string });
       this.keys.push(request.headers.authorization);
       const { status = 200, headers = {}, text = 'hi', delayMs = 0 } = this.next.shift() ?? {};
       setTimeout(() => {
@@ -74,6 +74,7 @@ beforeEach(async () => {
         model: `${name}-model`,
         perMinute: 10,
         perDay: 100,
+        thinking: 'low',
         ...limits,
       });
     return new Llm([provider('groq'), provider('gemini')], Fastify({ logger: false }).log);
@@ -120,6 +121,19 @@ describe('choosing a provider', () => {
     expect(providers.map((provider) => provider.leftToday())).toEqual([100, 100, 500]);
   });
 
+  it('has Qwen answer without thinking first, which would end up in the answer', async () => {
+    const env = loadEnv({
+      DATABASE_URL: 'postgres://x',
+      JWT_SECRET: 'x'.repeat(32),
+      GROQ_API_KEY: 'k',
+      GROQ_MODEL: 'openai/gpt-oss-20b,qwen/qwen3.8-27b',
+    });
+    const configs = createLlm(env, Fastify({ logger: false }).log).providers.map((p) => p.config);
+    expect(configs.map(({ thinking }) => thinking)).toEqual(['low', 'none']);
+    await make({ thinking: 'none' }).complete(request('ask'));
+    expect(groq.bodies[0]!.reasoning_effort).toBe('none');
+  });
+
   it('leaves a model that does not exist any more alone', async () => {
     const [provider] = make().providers;
     groq.next = [{ status: 404 }];
@@ -159,9 +173,10 @@ describe('budgets', () => {
     expect([groq.bodies.length, gemini.bodies.length]).toEqual([2, 2]);
   });
 
-  it('keeps some calls back from commentary, for people', async () => {
+  it('keeps some calls back from commentary, for people, and most of the quick ones', async () => {
     const llm = make({ perMinute: 10 });
     for (let i = 0; i < 14; i++) await llm.complete(request('commentary'));
+    expect([groq.bodies.length, gemini.bodies.length]).toEqual([3, 7]);
     expect(llm.canComment(true)).toBe(false);
     expect(await llm.complete(request('ask'))).not.toBeNull();
   });
@@ -175,7 +190,7 @@ describe('budgets', () => {
     await provider!.call(request('ask'), 500);
     expect([provider!.perDay, provider!.leftToday()]).toEqual([1000, 640]);
     await provider!.call(request('ask'), 500);
-    // under the 30% that is kept for people
+    // under the 70% that is kept for people
     expect([provider!.hasRoom('commentary'), provider!.hasRoom('ask')]).toEqual([false, true]);
     await provider!.call(request('ask'), 500);
     expect(provider!.hasRoom('ask')).toBe(false);
@@ -222,9 +237,9 @@ describe('the pot of calls for commentary', () => {
   });
 
   it('is kept for big moments once it runs low', async () => {
-    const llm = make({ perMinute: 1000, perDay: 100 }); // the pot holds 42
+    const llm = make({ perMinute: 1000, perDay: 100 }); // the pot holds 30
     expect(llm.canComment(false)).toBe(true);
-    await Promise.all(Array.from({ length: 28 }, () => llm.complete(request('commentary'))));
+    await Promise.all(Array.from({ length: 20 }, () => llm.complete(request('commentary'))));
     expect([llm.canComment(false), llm.canComment(true)]).toEqual([false, true]);
   });
 });

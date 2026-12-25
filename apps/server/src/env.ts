@@ -19,7 +19,10 @@ const schema = z.object({
   RETAIN_INSTANCES: z.coerce.number().int().min(2).default(50),
   // both keys are optional: without them the app answers from its own code and phrases
   GROQ_API_KEY: z.string().optional(),
-  GROQ_MODEL: z.string().default('openai/gpt-oss-120b,openai/gpt-oss-20b').transform(list),
+  GROQ_MODEL: z
+    .string()
+    .default('openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b')
+    .transform(list),
   GROQ_RPM: z.coerce.number().int().min(1).default(10),
   GROQ_RPD: z.coerce.number().int().min(1).default(100),
   GEMINI_API_KEY: z.string().optional(),

@@ -197,7 +197,7 @@ flowchart LR
 
 **Highlights.** Code picks the three facts of an innings. The model may only phrase them.
 
-**Spending.** Groq goes first for people waiting (Ask, chat), Gemini goes first for commentary, and each stands in for the other. The server keeps its own count per minute and per day. Commentary may use 70% of it. A provider that says `429` is left alone for as long as it asks.
+**Spending.** Groq goes first for people waiting (Ask, chat), Gemini goes first for commentary, and each stands in for the other. The server keeps its own count per minute and per day. Commentary may use 30% of Groq's calls and 70% of Gemini's: we have phrases of our own for a ball but none for a question, and Groq is the quicker one. Groq counts each model by itself, so there are three of them, asked in turn. A provider that says `429` is left alone for as long as it asks.
 
 `grounding.ts` is the check, `tools.ts` the lookups, `llm.ts` the spending.
 
