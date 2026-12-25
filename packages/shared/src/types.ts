@@ -98,8 +98,13 @@ export interface MatchSummary {
   battingTeam: string;
   innings: 1 | 2;
   score: Score;
+  /** What the side batting second is chasing. Null while the first innings is on. */
+  firstInnings: Score | null;
   target: number | null;
   lastSeq: number;
+  /** How often a ball is bowled, and whether an admin has stopped it for a moment. */
+  ballMs: number;
+  paused: boolean;
   result: string | null;
   /** The over that can be predicted now, so nobody has to guess which one is open. */
   predictionWindow: { innings: 1 | 2; over: number; locksWhen: string };

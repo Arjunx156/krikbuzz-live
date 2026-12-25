@@ -130,6 +130,18 @@ describe('over 200 full matches', () => {
     }
   });
 
+  it('remembers the first innings all through the chase', () => {
+    const rng = createRng(3);
+    let state = newMatch('test', 1);
+    while (!state.inningsOver) state = next(state, rng).state;
+    const first = state.score;
+    expect(state.firstInnings).toBeNull();
+    while (state.result === null) {
+      state = next(state, rng).state;
+      expect(state.firstInnings).toEqual(first);
+    }
+  });
+
   it('never lets a bowler bowl consecutive overs or more than four', () => {
     for (const innings of allInnings) {
       const bowlerByOver = new Map<number, string>();

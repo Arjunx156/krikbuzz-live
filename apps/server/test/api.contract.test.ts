@@ -160,7 +160,10 @@ describe('GET /api/matches', () => {
         runRate: expect.any(Number),
       },
       lastSeq: expect.any(Number),
+      ballMs: expect.any(Number),
+      paused: false,
     });
+    expect(match.firstInnings === null).toBe(match.innings === 1);
   });
 });
 
@@ -269,6 +272,8 @@ describe('POST /api/matches/:id/simulate', () => {
 
   it('pauses and resumes', async () => {
     expect((await simulate(admin, { action: 'pause' })).body.state.paused).toBe(true);
+    // the admin page asks here, so it still knows after a reload
+    expect((await demo()).paused).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 100)); // let a ball in flight land
     const before = (await demo()).lastSeq;
     await new Promise((resolve) => setTimeout(resolve, 200));

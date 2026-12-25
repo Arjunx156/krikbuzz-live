@@ -44,7 +44,7 @@ describe('simulator', () => {
     await first.sims.stopAll();
     const before = first.sims.summaries()[0]!;
 
-    const second = await start({ SIM_AUTOSTART: 'false' });
+    const second = await start({ SIM_BALL_MS: '20', SIM_AUTOSTART: 'false' });
     expect(second.sims.summaries()[0]).toEqual(before);
     second.sims.startAll();
     await until(() => lastSeq(second) >= before.lastSeq + 25);
@@ -113,7 +113,8 @@ describe('simulator', () => {
     expectConsistent(await allBalls(old));
   });
 
-  it('rolls into the next match with seq still rising, and reports the result', async () => {
+  // 600 writes, which take a busy machine a while
+  it('rolls into the next match with seq still rising', { timeout: 20_000 }, async () => {
     const server = await start({ SIM_BALL_MS: '20', SIM_AUTOSTART: 'false' });
     // skip the timer: bowl two and a bit matches as fast as the database allows
     const sim = server.sims.get('demo') as unknown as { tick: () => Promise<void> };

@@ -30,6 +30,8 @@ export interface EngineState {
   batting: Team;
   bowling: Team;
   score: Score;
+  /** What the side batting second is chasing. Null while the first innings is on. */
+  firstInnings: Score | null;
   striker: string;
   nonStriker: string;
   /** Index into the batting order of the next player in. */
@@ -47,18 +49,18 @@ export interface EngineState {
 function startInnings(
   matchId: string,
   instance: number,
-  innings: 1 | 2,
   batting: Team,
   bowling: Team,
-  target: number | null,
+  firstInnings: Score | null,
 ): EngineState {
   return {
     matchId,
     instance,
-    innings,
+    innings: firstInnings ? 2 : 1,
     batting,
     bowling,
-    score: buildScore(0, 0, 0, target),
+    score: buildScore(0, 0, 0, firstInnings && firstInnings.runs + 1),
+    firstInnings,
     striker: batting.players[0]!.name,
     nonStriker: batting.players[1]!.name,
     nextBatter: 2,
@@ -73,13 +75,11 @@ function startInnings(
 
 export function newMatch(matchId: string, instance: number): EngineState {
   const { batFirst, bowlFirst } = fixture(instance);
-  return startInnings(matchId, instance, 1, batFirst, bowlFirst, null);
+  return startInnings(matchId, instance, batFirst, bowlFirst, null);
 }
 
-function startChase(first: EngineState): EngineState {
-  const target = first.score.runs + 1;
-  return startInnings(first.matchId, first.instance, 2, first.bowling, first.batting, target);
-}
+const startChase = ({ matchId, instance, batting, bowling, score }: EngineState): EngineState =>
+  startInnings(matchId, instance, bowling, batting, score);
 
 /** Bowls one ball. `forced` lets an admin choose the outcome. */
 export function next(

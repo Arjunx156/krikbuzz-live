@@ -319,7 +319,7 @@ export class Simulator {
   }
 
   summary(): MatchSummary {
-    const { instance, innings, score, batting, result } = this.state;
+    const { instance, innings, score, firstInnings, batting, result } = this.state;
     const { title, teamA, teamB } = headerFor(instance, 'live');
     const { innings: nextInnings, over } = this.openWindow();
     return {
@@ -331,8 +331,11 @@ export class Simulator {
       battingTeam: batting.code,
       innings,
       score,
+      firstInnings,
       target: score.target,
       lastSeq: this.lastSeq,
+      ballMs: this.ballMs,
+      paused: this.paused,
       result,
       predictionWindow: { innings: nextInnings, over, locksWhen: 'first ball of this over' },
     };
