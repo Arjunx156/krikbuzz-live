@@ -22,10 +22,11 @@ test('a new fan can predict, chat and ask without a form', async ({ page, isMobi
   await open('Chat');
   const message = page.getByLabel('Message', { exact: true });
   // no two runs may say the same, and on the live site other fans read this
-  const line = `Hello from seat ${Date.now() % 1000}`;
+  const line = `Hello from seat ${Date.now() % 100_000}`;
   await message.fill(line);
   await message.press('Enter');
-  await expect(page.getByRole('log', { name: 'Messages' }).getByText(line)).toBeVisible();
+  const messages = page.getByRole('log', { name: 'Messages' });
+  await expect(messages.getByText(line, { exact: true })).toBeVisible();
   await message.fill('Tickets at www.example.com');
   await message.press('Enter');
   await expect(page.getByText("Not sent: links aren't allowed in chat.")).toBeVisible();
