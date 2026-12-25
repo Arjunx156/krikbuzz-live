@@ -45,6 +45,7 @@
   --on-accent: #fff;
   --out: #bf1920;
   --good: #1f7a2e;
+  --four: #2f8a3a;
   --six: #f7c325;
   --ball: #d3202b;
 }
@@ -1010,7 +1011,7 @@
   transition: opacity 150ms;
 }
 :is(.brick, .key)[data-kind='four'] {
-  background-color: var(--cloth);
+  background-color: var(--four);
 }
 :is(.brick, .key)[data-kind='six'] {
   background-color: var(--six);

@@ -57,8 +57,11 @@ export function InningsChart() {
   const shown = over !== null && over <= bowled ? { over: over - 1 } : focus;
   const most = Math.max(AT_LEAST, ...columns.map(({ runs, rival }) => Math.max(runs, rival ?? 0)));
   return (
-    <section aria-label="The innings, over by over">
-      <div className="mb-3 flex min-h-8 items-center text-[0.9375rem]">
+    <section aria-labelledby="chart-title">
+      <h2 id="chart-title" className="title text-xl">
+        Runs in each over
+      </h2>
+      <div className="mt-1 mb-3 flex min-h-8 items-center text-[0.9375rem]">
         {shown && card ? (
           <p className="font-semibold tabular-nums">{describeFocus(shown, card)}</p>
         ) : (
