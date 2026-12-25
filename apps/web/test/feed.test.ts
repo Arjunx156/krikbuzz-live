@@ -130,8 +130,8 @@ it.each([
   ['too early to guess', buildScore(12, 0, 11, null), '6.55 an over'],
   ['after two overs', buildScore(18, 0, 12, null), '9.00 an over, on course for 180'],
   ['once a first innings is over', buildScore(180, 4, 120, null), '9.00 an over'],
-  ['in a chase', buildScore(60, 2, 60, 151), 'Chasing 151 at 6.00 an over, needing 9.10'],
-  ['once it is won', buildScore(151, 2, 90, 151), 'Chased 151 at 10.07 an over'],
+  ['in a chase', buildScore(60, 2, 60, 151), '6.00 an over, needing 9.10'],
+  ['once it is won', buildScore(151, 2, 90, 151), '10.07 an over'],
 ])('tells how fast the runs come %s', (_, score, words) => {
   expect(pace(score)).toBe(words);
 });

@@ -5,6 +5,7 @@ import { useMemo, useState, type CSSProperties, type KeyboardEvent, type MouseEv
 import { columnsOf } from '@/lib/chart';
 import { describeFocus, inFocus } from '@/lib/focus';
 import { useMatch } from '@/lib/match';
+import { nameOf } from '@/lib/teams';
 import { kindOf } from './BallTile';
 
 /** A quiet innings is drawn on this scale too, so that its bars do not look like a big one's. */
@@ -31,6 +32,7 @@ export function InningsChart() {
   const [over, setOver] = useState<number | null>(null);
   const card = cards.at(-1);
   const rival = cards.length > 1 ? cards[0] : undefined;
+  const rivals = rival?.battingTeam;
   const columns = useMemo(() => columnsOf(balls, rival?.overs ?? []), [balls, rival]);
 
   const bowled = card?.overs.length ?? 0;
@@ -60,7 +62,7 @@ export function InningsChart() {
         {shown && card ? (
           <p className="font-semibold tabular-nums">{describeFocus(shown, card)}</p>
         ) : (
-          <Legend rival={rival?.battingTeam} />
+          <Legend rival={rivals} />
         )}
         {focus && (
           <button type="button" onClick={() => setFocus(null)} className="link ml-auto min-h-8">
@@ -97,7 +99,13 @@ export function InningsChart() {
             {Array.from({ length: wickets }, (_, n) => (
               <i key={n} className="brick" data-kind="wicket" />
             ))}
-            {rival !== null && <i className="rival" style={{ '--runs': rival } as CSSProperties} />}
+            {rival !== null && (
+              <i
+                className="rival"
+                data-team={rivals}
+                style={{ '--runs': rival } as CSSProperties}
+              />
+            )}
           </div>
         ))}
       </div>
@@ -110,7 +118,7 @@ export function InningsChart() {
   );
 }
 
-/** What the colours mean, here and on the ground. */
+/** What the colours mean. */
 const Legend = ({ rival }: { rival: string | undefined }) => (
   <ul aria-hidden className="flex flex-wrap items-center gap-x-4 gap-y-1 text-soft">
     {KEYS.map(([label, kind]) => (
@@ -121,8 +129,8 @@ const Legend = ({ rival }: { rival: string | undefined }) => (
     ))}
     {rival && (
       <li className="flex items-center gap-1.5">
-        <i className="h-0.75 w-3.5 rounded-xs bg-white" />
-        {rival}
+        <i className="rival-key" data-team={rival} />
+        {nameOf(rival)}
       </li>
     )}
   </ul>

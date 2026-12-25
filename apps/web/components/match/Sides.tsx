@@ -1,4 +1,4 @@
-import { Flag } from '@/components/Flag';
+import { Badge } from '@/components/Badge';
 import type { Side } from '@/lib/feed';
 import { nameOf } from '@/lib/teams';
 import { Digits } from './Scoreboard';
@@ -11,7 +11,7 @@ export const Sides = ({ sides, live = false }: { sides: Side[]; live?: boolean }
         key={team}
         className={`flex min-h-12 items-center gap-3 text-lg whitespace-nowrap xl:min-h-14 xl:text-2xl ${batting ? '' : 'text-soft'}`}
       >
-        <Flag team={team} className="h-[0.9em]" />
+        <Badge team={team} className="w-10" sizes="2.5rem" />
         <span className="title">{nameOf(team)}</span>
         {total ? (
           <>

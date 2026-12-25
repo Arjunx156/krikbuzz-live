@@ -64,27 +64,18 @@ function Match() {
   const on = (...ids: Section[]) => (ids.includes(section) ? '' : 'max-lg:hidden');
 
   return (
-    <div className="min-h-svh">
+    // the whole page wears the colours of the side that is batting
+    <div className="min-h-svh" data-team={batting}>
       <a href="#live" className="skip-link">
         Skip to live feed
       </a>
       <Announcer />
       <div className="first-screen">
         <Scoreboard small={section !== 'live'} links={links} />
-        <div ref={underScore} aria-hidden className="lg:[grid-area:3/1]" />
-        <div className={`lg:contents ${on('live')}`}>
-          <section aria-label="In the middle" className="lg:[grid-area:3/1]">
-            <Strip />
-          </section>
-          {/* under the strip on a phone, and on the grass on a wide screen */}
-          <div className="on-grass max-lg:shade lg:relative lg:[grid-area:2/1]">
-            <div className="wrap py-5 lg:pt-2 lg:pb-[min(1.75rem,3svh)]">
-              <div className="chart-place lg:max-w-xl">
-                <InningsChart />
-              </div>
-            </div>
-          </div>
-        </div>
+        <div ref={underScore} aria-hidden />
+        <section aria-label="In the middle" className={`strip ${on('live')}`}>
+          <Strip />
+        </section>
       </div>
       <div
         className="score-bar"
@@ -98,6 +89,9 @@ function Match() {
           {nameOf(batting)} v {nameOf(bowling)}
         </h1>
         <div className={on('live', 'card')}>
+          <div className={`pt-3 pb-6 lg:pb-10 ${on('live')}`}>
+            <InningsChart />
+          </div>
           <div
             role="group"
             aria-label="Show"

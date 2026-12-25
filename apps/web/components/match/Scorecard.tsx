@@ -10,7 +10,7 @@ import {
   type Scorecard as Card,
 } from '@krikbuzz/shared';
 import { useState, type CSSProperties } from 'react';
-import { Flag } from '@/components/Flag';
+import { Badge } from '@/components/Badge';
 import { surname } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { nameOf } from '@/lib/teams';
@@ -43,7 +43,7 @@ export function Scorecard({ onShots }: { onShots: OnShots }) {
               onClick={() => setPicked(c.battingTeam)}
               className="press flex min-h-16 items-center gap-3 rounded-lg bg-tint px-4 text-left hover:bg-line aria-pressed:bg-accent aria-pressed:text-on-accent"
             >
-              <Flag team={c.battingTeam} className="h-6" />
+              <Badge team={c.battingTeam} className="w-9" sizes="2.25rem" />
               <span className="leading-tight font-semibold max-sm:sr-only">
                 {nameOf(c.battingTeam)}
               </span>

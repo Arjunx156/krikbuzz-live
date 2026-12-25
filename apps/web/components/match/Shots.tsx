@@ -9,7 +9,9 @@ import { kindOf } from './BallTile';
 
 const BAT = `${FROM.x} ${FROM.y.toFixed(1)}`;
 
-/** Every shot of this innings, drawn on the grass from the bat to where it went. */
+const THREAD = ['under', 'thread', 'twist'];
+
+/** Every shot of this innings, sewn onto the grass from the bat to where it went. */
 export function Shots() {
   const balls = useMatch((state) => state.balls);
   const focus = useMatch((state) => state.focus);
@@ -28,21 +30,23 @@ export function Shots() {
         data-faded={!inFocus(ball, focus) || undefined}
         style={{ '--bat': `0 ${FROM.y}px`, '--i': ball.seq <= opening ? i : 0 } as CSSProperties}
       >
-        <path d={`M${BAT}L${x} ${y}`} />
-        {(kind === 'wicket' || ball.seq === newest) && <circle cx={x} cy={y} r={2.4} />}
+        {/* a thread: its shadow on the grass, the thread, and the twist in it */}
+        {THREAD.map((part) => (
+          <path key={part} className={part} d={`M${BAT}L${x} ${y}`} />
+        ))}
+        {(kind === 'wicket' || ball.seq === newest) && <circle cx={x} cy={y} r={2.6} />}
       </g>
     );
   });
 }
 
-/** Where one ball went, on a ground the size of a coin. */
+/** Where one ball went, on a ground the size of a button. */
 export function ShotMap({ ball, className }: { ball: Ball; className: string }) {
   if (!ball.shot) return null;
   const { x, y } = landing(ball.shot, ball.runsBat);
   return (
-    <svg aria-hidden viewBox="-100 -100 200 200" className={`coin ${className}`}>
+    <svg aria-hidden viewBox="-112 -112 224 224" className={`button-ground ${className}`}>
       <g transform="rotate(24)" data-kind={kindOf(ball)}>
-        <path className="pitch" d="M-6-17h12v34h-12z" />
         <path d={`M${BAT}L${x} ${y}`} />
         <circle cx={x} cy={y} r="13" />
       </g>

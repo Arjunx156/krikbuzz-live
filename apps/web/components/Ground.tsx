@@ -1,23 +1,28 @@
 import type { ReactNode } from 'react';
-import tallPicture from '@/ground/tall.webp';
-import widePicture from '@/ground/wide.webp';
+import large from '@/kit/ground.webp';
+import small from '@/kit/ground-small.webp';
 
 /**
- * The ground from above, inside a header with the class `grounds`. scripts/draw-ground.py draws the
- * pictures, and .plate in globals.css puts them in place. Phones get the tall one, and so does
- * everybody else with `tall`. Children are drawn on the grass, where the rope is 100 from the middle.
+ * The ground from above as a tufted patch, sewn onto the cloth of a header with the class `hero`.
+ * scripts/draw-patch.py draws it. Children are sewn onto the grass, where the rope is 100 from the
+ * middle.
  */
-export function Ground({ tall, children }: { tall?: boolean; children?: ReactNode }) {
+export function Ground({ className = '', children }: { className?: string; children?: ReactNode }) {
   return (
-    <div aria-hidden className="ground" data-tall={tall}>
-      <div className="plate">
+    <div aria-hidden className={`layer ${className}`}>
+      <div className="patch">
         <picture>
-          {!tall && <source media="(min-width: 64rem)" srcSet={widePicture.src} />}
-          <img src={tallPicture.src} alt="" fetchPriority="high" />
+          <source media="(max-width: 63.99rem)" srcSet={small.src} />
+          <img
+            src={small.src}
+            srcSet={`${small.src} ${small.width}w, ${large.src} ${large.width}w`}
+            sizes="34vw"
+            alt=""
+          />
         </picture>
         {children && (
-          <svg viewBox="-100 -100 200 200">
-            {/* the pitch does not run straight up and down in the pictures */}
+          <svg viewBox="-112 -112 224 224">
+            {/* the pitch does not run straight up and down in the picture */}
             <g transform="rotate(24)">{children}</g>
           </svg>
         )}

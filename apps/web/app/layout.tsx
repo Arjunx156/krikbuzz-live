@@ -1,15 +1,15 @@
 import type { Metadata, Viewport } from 'next';
-import { Special_Gothic, Special_Gothic_Condensed_One } from 'next/font/google';
+import { Saira_Extra_Condensed, Special_Gothic } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { LoadSaved } from '@/components/LoadSaved';
 import { SITE_URL } from '@/lib/config';
 import './globals.css';
 
 const text = Special_Gothic({ subsets: ['latin'], variable: '--font-text' });
-// its narrow cut, for scores and for what is painted on the grass
-const numbers = Special_Gothic_Condensed_One({
+// as narrow as the numbers on a shirt: 800 is sewn on, and 600 is for every other number
+const numbers = Saira_Extra_Condensed({
   subsets: ['latin'],
-  weight: '400',
+  weight: ['600', '800'],
   variable: '--font-numbers',
 });
 
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
 };
 
-export const viewport: Viewport = { themeColor: '#2c4520', viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#1d3fb5', viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

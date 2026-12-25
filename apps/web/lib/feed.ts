@@ -182,15 +182,12 @@ const ENOUGH_TO_PROJECT = 12;
 
 /** How fast the runs are coming, and what that leads to. Null before the first ball. */
 export function pace(score: Score): string | null {
-  const { runs, legalBalls, runRate, target, requiredRate } = score;
+  const { runs, legalBalls, runRate, requiredRate } = score;
   if (legalBalls === 0) return null;
   const rate = `${runRate.toFixed(2)} an over`;
-  if (target !== null) {
-    return inningsIsOver(score) || requiredRate === null
-      ? `Chased ${target} at ${rate}`
-      : `Chasing ${target} at ${rate}, needing ${requiredRate.toFixed(2)}`;
-  }
-  if (inningsIsOver(score) || legalBalls < ENOUGH_TO_PROJECT) return rate;
+  if (inningsIsOver(score)) return rate;
+  if (requiredRate !== null) return `${rate}, needing ${requiredRate.toFixed(2)}`;
+  if (legalBalls < ENOUGH_TO_PROJECT) return rate;
   return `${rate}, on course for ${projectedScore(runs, legalBalls)}`;
 }
 

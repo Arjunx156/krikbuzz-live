@@ -3,7 +3,8 @@
 import { plural, type Ball } from '@krikbuzz/shared';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { useMemo, useState } from 'react';
-import { Flag } from '@/components/Flag';
+import { Badge } from '@/components/Badge';
+import { Sewn } from '@/components/Sewn';
 import { dismissal, groupOvers, type FeedOver } from '@/lib/feed';
 import { describeFocus, inFocus } from '@/lib/focus';
 import { useMatch, useRetry } from '@/lib/match';
@@ -48,7 +49,7 @@ export function Feed() {
       <ol>
         {overs.slice(0, count).map((over, i) => (
           <li key={over.key}>
-            {over.ending && <Ending over={over} />}
+            {over.ending && <Ending last={over.last} text={over.ending} />}
             <Over over={over} startsOpen={i < OPEN || focus !== null} />
           </li>
         ))}
@@ -131,19 +132,16 @@ function BallRow({ ball }: { ball: Ball }) {
   );
 }
 
-/** A six gets its colour, and a map of where it went. */
-function Six({ ball }: { ball: Ball }) {
-  return (
-    <li className="arrive moment flex items-start gap-4 p-4" data-kind="six">
-      <Commentary ball={ball} className="flex-1">
-        <p className="mt-1.5 mb-2 num text-5xl">Six</p>
-      </Commentary>
-      <ShotMap ball={ball} className="size-20 sm:size-24" />
-    </li>
-  );
-}
+/** A six is a piece of the batting side's cloth, with the number sewn on and a map of where it went. */
+const Six = ({ ball }: { ball: Ball }) => (
+  <li className="arrive on-cloth folds moment" data-team={ball.battingTeam}>
+    <Sewn text="6" className="text-[5.25rem]" />
+    <Commentary ball={ball} />
+    <ShotMap ball={ball} className="size-19 self-center" />
+  </li>
+);
 
-/** A wicket gets its colour, and what the batter had made of the day. */
+/** A wicket is a piece of the ball, with the word stamped on it in gold like the maker's name. */
 function Out({ ball }: { ball: Ball }) {
   const batter = useMatch((state) =>
     state.cards
@@ -151,40 +149,46 @@ function Out({ ball }: { ball: Ball }) {
       ?.batting.find(({ name }) => name === ball.wicket!.playerOut),
   );
   return (
-    <li className="arrive moment flex items-start gap-4 p-4" data-kind="wicket">
-      <Commentary ball={ball} className="flex-1">
-        <p className="mt-1.5 flex items-baseline gap-3">
-          <span className="num text-5xl">Out</span>
+    <li className="arrive on-cloth leather">
+      <Commentary ball={ball}>
+        <p className="mt-2 flex items-baseline gap-3">
+          <span className="stamped num text-[3.25rem]">Out</span>
           {batter && (
             <span className="tabular-nums">
               {batter.runs} from {plural(batter.balls, 'ball')}
-              {batter.fours > 0 && `, ${plural(batter.fours, 'four')}`}
-              {batter.sixes > 0 && `, ${plural(batter.sixes, 'six')}`}
             </span>
           )}
         </p>
         <p className="mt-2 mb-1 font-bold">{dismissal(ball)}</p>
       </Commentary>
-      <ShotMap ball={ball} className="size-20 sm:size-24" />
     </li>
   );
 }
 
 /** Between innings and between matches: who needs what, or who won, with three highlights. */
-function Ending({ over: { last, ending } }: { over: FeedOver }) {
-  const { battingTeam, score, instance, innings } = last;
+function Ending({ last, text }: { last: Ball; text: string }) {
+  const { battingTeam, bowlingTeam, score, instance, innings } = last;
   const highlights = useMatch((state) => state.highlights[inningsKey(instance, innings)]);
+  // on the cloth of the side it is about
+  const team = text.startsWith(nameOf(bowlingTeam)) ? bowlingTeam : battingTeam;
   return (
-    <div className="on-grass shade my-5 rounded-lg p-5 pt-6 lg:p-7">
-      <p className="painted text-[3.25rem] lg:text-6xl">{ending}</p>
-      <p className="mt-4 flex items-start gap-2.5">
-        <Flag team={battingTeam} className="mt-1 h-4" />
-        <span className="text-balance">
+    <div
+      className="on-cloth folds my-5 grid grid-cols-[1fr_auto] gap-x-5 gap-y-3 rounded-lg p-5 lg:p-7"
+      data-team={team}
+    >
+      <div>
+        <p className="title text-[1.75rem] lg:text-4xl">{text}</p>
+        <p className="mt-3 text-balance">
           {nameOf(battingTeam)} made {score.runs}/{score.wickets} in {score.overs} overs.
-        </span>
-      </p>
+        </p>
+      </div>
+      <Badge
+        team={team}
+        className="w-22 lg:row-span-2 lg:w-36"
+        sizes="(min-width: 64rem) 9rem, 5.5rem"
+      />
       {highlights && (
-        <ul className="mt-3 grid gap-1.5 text-pretty text-soft">
+        <ul className="grid content-start gap-1.5 text-pretty max-lg:col-span-2">
           {highlights.map((line) => (
             <li key={line}>{line}</li>
           ))}
