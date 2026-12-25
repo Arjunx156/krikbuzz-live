@@ -108,10 +108,12 @@ const strikers: Team = {
 
 export const TEAMS = [hawks, panthers, drifters, strikers] as const;
 
-const leftHanders = new Set(
-  TEAMS.flatMap((team) => team.players.filter((p) => p.leftHanded).map((p) => p.name)),
-);
+const namesOf = (matches: (player: Player) => boolean) =>
+  new Set<string | null>(TEAMS.flatMap((team) => team.players.filter(matches).map((p) => p.name)));
+const leftHanders = namesOf((player) => player.leftHanded);
+const keepers = namesOf((player) => player.keeper);
 export const isLeftHanded = (name: string): boolean => leftHanders.has(name);
+export const isKeeper = (name: string | null): boolean => keepers.has(name);
 
 /**
  * Who plays instance n, batting side first. Fixtures alternate, and each pair swaps who bats

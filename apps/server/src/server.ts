@@ -57,9 +57,11 @@ export async function startServer(env: Env) {
     snapshots.forget(matchId);
   }
 
+  const lineFor = (ball: Ball) => commentator.lineFor(ball);
+
   const { SIM_SEED: seed, RING_BUFFER_SIZE: ringSize } = env;
   const sims = new SimulatorManager(
-    { store, hub, metrics, log: app.log, seed, ringSize, afterBall, afterRemoval },
+    { store, hub, metrics, log: app.log, seed, ringSize, lineFor, afterBall, afterRemoval },
     env.SIM_BALL_MS,
   );
   await sims.load();

@@ -33,9 +33,13 @@ export function viewOf(recent: Ball[]): MatchView | null {
   const last = recent.at(-1);
   if (!last) return null;
   const balls = recent.filter((ball) => ball.instance === last.instance);
-  const { batFirst, bowlFirst } = fixture(last.instance);
-  const squads = [...batFirst.players, ...bowlFirst.players].map((player) => player.name);
+  const squads = squadsOf(last.instance);
   return { balls, cards: balls.reduce<Scorecard[]>(addToCards, []), last, squads };
+}
+
+export function squadsOf(instance: number): string[] {
+  const { batFirst, bowlFirst } = fixture(instance);
+  return [...batFirst.players, ...bowlFirst.players].map((player) => player.name);
 }
 
 const teamName = (code: string) => TEAM_NAMES[code] ?? code;

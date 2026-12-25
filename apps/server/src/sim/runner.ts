@@ -27,6 +27,8 @@ export interface SimulatorDeps {
   log: FastifyBaseLogger;
   seed: number;
   ringSize: number;
+  /** Our own line of commentary, if one goes out with the ball. Instant, because no model writes it. */
+  lineFor?: (ball: Ball) => string | null;
   /** Scoring, commentary and so on. Called once a ball is out, so it cannot slow one down. */
   afterBall?: (ball: Ball) => void;
   afterRemoval?: (matchId: string) => void;
@@ -166,14 +168,10 @@ export class Simulator {
     if (seq === null) return this.catchUp();
 
     // stored first, sent second: no fan ever sees a ball that a reload would lose
-    const stored: Ball = {
-      type: 'ball',
-      seq,
-      ...ball,
-      commentary: null,
-      commentarySource: null,
-      sentAt: 0,
-    };
+    const bare = { commentary: null, commentarySource: null, sentAt: 0 };
+    const stored: Ball = { type: 'ball', seq, ...ball, ...bare };
+    const line = this.deps.lineFor?.(stored);
+    if (line) Object.assign(stored, { commentary: line, commentarySource: 'template' });
     hub.publish(stored);
     metrics.tickToSendMs.add(performance.now() - startedAt);
     this.advance(stored, state);
