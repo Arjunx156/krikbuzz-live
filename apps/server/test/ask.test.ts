@@ -303,6 +303,12 @@ describe('questions for a model', () => {
     expect(llm.asked[1]!.messages[1]!.content).toContain(JSON.stringify(sources));
   });
 
+  it('leaves some time for the second call, however slow the first one is', async () => {
+    llm.willSay(REFUSAL);
+    await ask(question);
+    expect(llm.asked[0]!.timeoutMs).toBeLessThanOrEqual(6_000);
+  });
+
   it.each([
     ['a number', `${top.name} has 999.`],
     ['a player', () => `${view.squads.find((name) => name !== top.name)} has ${top.runs}.`],

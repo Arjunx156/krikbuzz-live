@@ -191,7 +191,7 @@ flowchart LR
   check -->|no| refuse[I can only answer from<br/>this match's data]
 ```
 
-**Ask.** Two calls, not a conversation. The first sees the question and a list of lookups, no scores. The second sees only what the lookups returned. Most questions never get that far: code answers the common ones in a few milliseconds, and it only does so when it understands every word of the question.
+**Ask.** Two calls, not a conversation. The first sees the question and a list of lookups, no scores. The second sees only what the lookups returned. Together they get ten seconds, because a free model can have a slow evening and a late answer is better than none. Most questions never get that far: code answers the common ones in a few milliseconds, and it only does so when it understands every word of the question.
 
 **Commentary.** The free limits allow about one call for every three balls, so three balls go in one call. A six, a wicket, a milestone or the end of an over sends the batch at once. Each line is checked on its own, and a bad one is replaced by our own phrase. When the day's calls run low, only the big moments go to a model, and every other ball has our own phrase inside it. With nobody watching, no calls are made.
 

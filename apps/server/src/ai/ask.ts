@@ -21,8 +21,10 @@ const A_FAN = 30;
 const AN_ADDRESS = 90;
 const DAY_MS = 24 * 60 * 60_000;
 const MAX_LOOKUPS = 3;
-/** For both calls together. The page gives up after 8 seconds. */
-const BUDGET_MS = 6_000;
+/** For both calls together. Usually they take one, but a free model can have a slow evening. */
+const BUDGET_MS = 10_000;
+/** The most the first call may use of that, so the second one is not left without. */
+const FIRST_CALL_MS = 6_000;
 
 const NOT_STARTED = 'No ball has been bowled in this match yet.';
 const NO_MODEL = "I can't answer that one right now. Try the score, a player, a bowler or an over.";
@@ -102,7 +104,7 @@ export class Asker {
       return refuse(NO_MODEL);
 
     const deadline = Date.now() + BUDGET_MS;
-    const sources = await this.lookUp(question, view, deadline);
+    const sources = await this.lookUp(question, view);
     if (sources === null) return refuse(NO_MODEL);
     // it asked for nothing, so whatever it says next would not come from this match
     if (sources.length === 0) return refuse();
@@ -110,17 +112,13 @@ export class Asker {
   }
 
   /** First call: the model reads the question and picks lookups. It does not see any scores. */
-  private async lookUp(
-    question: string,
-    view: MatchView,
-    deadline: number,
-  ): Promise<Source[] | null> {
+  private async lookUp(question: string, view: MatchView): Promise<Source[] | null> {
     const { innings, battingTeam, bowlingTeam } = view.last;
     const now = `Innings ${innings} is being played: ${teamName(battingTeam)} are batting and ${teamName(bowlingTeam)} are bowling.`;
     const reply = await this.llm.complete({
       purpose: 'ask',
       temperature: 0,
-      timeoutMs: deadline - Date.now(),
+      timeoutMs: FIRST_CALL_MS,
       tools: toolSpecs,
       messages: [
         { role: 'system', content: ASK },

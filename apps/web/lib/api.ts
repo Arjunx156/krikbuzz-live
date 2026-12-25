@@ -11,8 +11,10 @@ import type {
 import { API_URL } from './config';
 import { useSession } from './session';
 
-/** Longer than any answer should take, and short enough that nobody stares at a dead page. */
+/** Longer than any request should take, and short enough that nobody stares at a dead page. */
 const TIMEOUT_MS = 10_000;
+/** A model on a slow evening takes longer, and the server gives it up to ten seconds. */
+const ASK_TIMEOUT_MS = 14_000;
 
 /** An error the server explained. `message` is written for people. */
 export class ApiError extends Error {
@@ -133,7 +135,12 @@ export interface Answer {
 }
 
 export const ask = (matchId: string, question: string, token: string) =>
-  api<Answer>(matchPath(matchId, 'ask'), { method: 'POST', body: { question }, token });
+  api<Answer>(matchPath(matchId, 'ask'), {
+    method: 'POST',
+    body: { question },
+    token,
+    signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
+  });
 
 /** What the browser needs to ask its push service for an address. */
 export const getPushKey = () => api<{ key: string }>('/api/push/key').then((r) => r.key);

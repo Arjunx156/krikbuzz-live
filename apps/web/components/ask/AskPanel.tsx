@@ -1,7 +1,7 @@
 'use client';
 
 import { MicrophoneIcon } from '@phosphor-icons/react/dist/csr/Microphone';
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { ApiError, ask, type Answer } from '@/lib/api';
 import { useMatch, useMatchId } from '@/lib/match';
@@ -86,9 +86,7 @@ export function AskPanel() {
             {exchanges.map(({ question, answer, problem }, i) => (
               <li key={i}>
                 <p className="text-soft">{question}</p>
-                {!answer && !problem && (
-                  <p className="wait mt-1 text-xl font-semibold">Checking the scorecard</p>
-                )}
+                {!answer && !problem && <Waiting />}
                 {answer && (
                   <p className="arrive mt-1 text-xl leading-snug font-bold text-pretty">
                     {answer.answer}
@@ -159,5 +157,21 @@ export function AskPanel() {
         </form>
       </div>
     </section>
+  );
+}
+
+const LONG_MS = 3_500;
+
+/** Most answers are there at once. One that needs a model can take a few seconds. */
+function Waiting() {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p className="wait mt-1 text-xl font-semibold">
+      {long ? 'Still checking, this one takes longer' : 'Checking the scorecard'}
+    </p>
   );
 }
