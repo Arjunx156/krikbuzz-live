@@ -45,10 +45,13 @@ export function statusRoutes(
         commentary: metrics.commentary,
         ask: metrics.ask,
         moderation: metrics.moderation,
+        commentaryLeft: Math.round(llm.commentaryLeft() * 100),
         providers: llm.providers.map((provider) => ({
           name: provider.config.name,
           model: provider.config.model,
           calls: provider.calls,
+          perDay: provider.perDay,
+          leftToday: provider.leftToday(),
           rateLimited: provider.rateLimited,
           failures: provider.failures,
           latencyMs: percentiles(provider.latencyMs),

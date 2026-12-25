@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { jsonIn, Llm, Provider, type LlmRequest, type ProviderConfig } from '../src/ai/llm';
+import { jsonIn, Llm, Pot, Provider, type LlmRequest, type ProviderConfig } from '../src/ai/llm';
 
 interface Canned {
   status?: number;
@@ -132,8 +132,30 @@ describe('budgets', () => {
   it('keeps some calls back from commentary, for people', async () => {
     const llm = make({ perMinute: 10 });
     for (let i = 0; i < 14; i++) await llm.complete(request('commentary'));
-    expect(llm.canTry('commentary')).toBe(false);
-    expect(llm.canTry('ask')).toBe(true);
+    expect(llm.canComment(true)).toBe(false);
+    expect(await llm.complete(request('ask'))).not.toBeNull();
+  });
+
+  it('believes a provider that says how many calls are left', async () => {
+    const [provider] = make().providers;
+    const said = (left: string) => ({
+      headers: { 'x-ratelimit-limit-requests': '1000', 'x-ratelimit-remaining-requests': left },
+    });
+    groq.next = [said('640'), said('200'), said('0')];
+    await provider!.call(request('ask'), 500);
+    expect([provider!.perDay, provider!.leftToday()]).toEqual([1000, 640]);
+    await provider!.call(request('ask'), 500);
+    // under the 30% that is kept for people
+    expect([provider!.hasRoom('commentary'), provider!.hasRoom('ask')]).toEqual([false, true]);
+    await provider!.call(request('ask'), 500);
+    expect(provider!.hasRoom('ask')).toBe(false);
+    // what it said an hour ago says nothing about now
+    expect(provider!.hasRoom('ask', Date.now() + 61 * 60_000)).toBe(true);
+  });
+
+  it('gives a slow first provider only part of the time', async () => {
+    groq.next = [{ delayMs: 2_000 }];
+    expect((await make().complete(request('ask', 2_000)))!.provider).toBe('gemini');
   });
 
   it('gets the calls back as the minute and the day pass', async () => {
@@ -144,6 +166,27 @@ describe('budgets', () => {
     await provider!.call(request('ask'), 500);
     expect(provider!.hasRoom('ask', Date.now() + 61_000)).toBe(false);
     expect(provider!.hasRoom('ask', Date.now() + 25 * 60 * 60_000)).toBe(true);
+  });
+});
+
+describe('the pot of calls for commentary', () => {
+  const HOUR = 60 * 60_000;
+
+  it('empties when it is used and fills up again through the day', () => {
+    const pot = new Pot();
+    const start = Date.now();
+    expect(pot.level(240, start)).toBe(1);
+    for (let i = 0; i < 72; i += 1) pot.take(); // 30% of the day's calls
+    expect(pot.level(240, start)).toBeLessThan(0.01);
+    expect(pot.level(240, start + 3.6 * HOUR)).toBeCloseTo(0.5, 1);
+    expect(pot.level(240, start + 24 * HOUR)).toBe(1);
+  });
+
+  it('is kept for big moments once it runs low', async () => {
+    const llm = make({ perMinute: 1000, perDay: 100 }); // the pot holds 42
+    expect(llm.canComment(false)).toBe(true);
+    await Promise.all(Array.from({ length: 28 }, () => llm.complete(request('commentary'))));
+    expect([llm.canComment(false), llm.canComment(true)]).toEqual([false, true]);
   });
 });
 

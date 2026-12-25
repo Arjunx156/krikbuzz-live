@@ -12,7 +12,7 @@ export class FakeLlm {
     this.answers.push(...answers);
   }
 
-  canTry(): boolean {
+  canComment(): boolean {
     return this.hasRoom;
   }
 

@@ -8,6 +8,13 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 /** How much of a provider's allowance commentary may use. The rest is kept for people. */
 const COMMENTARY_SHARE = 0.7;
+/** The part of a day's commentary that can be used in one go. See `Pot`. */
+const POT = 0.3;
+/** Below this only the big moments are sent to a model. */
+const RUNNING_LOW = 0.4;
+/** The first provider gets this much of the time, if that leaves enough for a second one. */
+const FIRST_GO = 0.6;
+const ENOUGH_FOR_TWO_MS = 2_000;
 const COOL_OFF_MS = 60_000;
 const BAD_KEY_MS = 10 * MINUTE;
 
@@ -53,6 +60,26 @@ export interface ProviderConfig {
   perDay: number;
 }
 
+/**
+ * Calls for commentary, topped up a little all day long. Without it a busy morning would use up the
+ * day's free calls, and whoever opened the page in the evening would find no AI at all.
+ */
+export class Pot {
+  private spent = 0;
+  private at = Date.now();
+
+  /** How full it is, from 0 to 1. `perDay` is what the pot gets in 24 hours. */
+  level(perDay: number, now = Date.now()): number {
+    this.spent = Math.max(0, this.spent - ((now - this.at) / DAY) * perDay);
+    this.at = now;
+    return Math.max(0, 1 - this.spent / (perDay * POT));
+  }
+
+  take(): void {
+    this.spent += 1;
+  }
+}
+
 /** One provider: its key, what we have spent, and whether it is resting. */
 export class Provider {
   calls = 0;
@@ -63,17 +90,31 @@ export class Provider {
   private spent: number[] = [];
   private restingUntil = 0;
   private failuresInARow = 0;
+  /** What the provider itself last said. Ours starts from nothing whenever the server restarts. */
+  private told: { perDay: number; left: number; at: number } | null = null;
 
   constructor(readonly config: ProviderConfig) {}
+
+  get perDay(): number {
+    return this.told?.perDay ?? this.config.perDay;
+  }
+
+  /** Calls left today, going by our own count and by theirs, whichever is less. */
+  leftToday(now = Date.now()): number {
+    this.spent = this.spent.filter((at) => now - at < DAY);
+    const ours = this.perDay - this.spent.length;
+    const isFresh = this.told !== null && now - this.told.at < 60 * MINUTE;
+    return Math.max(0, isFresh ? Math.min(ours, this.told!.left) : ours);
+  }
 
   /** Staying under the limit ourselves beats finding out from a 429. */
   hasRoom(purpose: Purpose, now = Date.now()): boolean {
     if (now < this.restingUntil) return false;
-    this.spent = this.spent.filter((at) => now - at < DAY);
     const lastMinute = this.spent.filter((at) => now - at < MINUTE).length;
     const share = purpose === 'commentary' ? COMMENTARY_SHARE : 1;
-    const { perMinute, perDay } = this.config;
-    return lastMinute < perMinute * share && this.spent.length < perDay * share;
+    return (
+      lastMinute < this.config.perMinute * share && this.leftToday(now) > this.perDay * (1 - share)
+    );
   }
 
   async call(request: LlmRequest, timeoutMs: number): Promise<LlmReply | null> {
@@ -94,6 +135,7 @@ export class Provider {
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
+      this.listen(response.headers);
       if (!response.ok) throw new Refused(response);
       const body = (await response.json()) as {
         choices?: { message?: { content?: string | null; tool_calls?: ToolCall[] } }[];
@@ -119,6 +161,13 @@ export class Provider {
       throw err;
     }
   }
+
+  /** Groq says with every answer how many calls a day the key is good for and how many are left. */
+  private listen(headers: Headers): void {
+    const perDay = Number(headers.get('x-ratelimit-limit-requests'));
+    const left = Number(headers.get('x-ratelimit-remaining-requests'));
+    if (perDay > 0) this.told = { perDay, left, at: Date.now() };
+  }
 }
 
 /** The provider answered, but not with a completion. Never carries the key or the prompt. */
@@ -140,6 +189,8 @@ class Refused extends Error {
  * every caller has something sensible to do then.
  */
 export class Llm {
+  private readonly pot = new Pot();
+
   constructor(
     readonly providers: Provider[],
     private readonly log: FastifyBaseLogger,
@@ -150,18 +201,30 @@ export class Llm {
     return purpose === 'commentary' ? this.providers.toReversed() : this.providers;
   }
 
-  canTry(purpose: Purpose): boolean {
-    return this.providers.some((provider) => provider.hasRoom(purpose));
+  /** How much of the commentary allowance is there right now, from 0 to 1. */
+  commentaryLeft(): number {
+    const perDay = this.providers.reduce((sum, provider) => sum + provider.perDay, 0);
+    return perDay === 0 ? 0 : this.pot.level(perDay * COMMENTARY_SHARE);
+  }
+
+  /** Ordinary balls get a model's line while there is plenty, big moments as long as there is any. */
+  canComment(isBig: boolean): boolean {
+    return (
+      this.commentaryLeft() > (isBig ? 0 : RUNNING_LOW) &&
+      this.providers.some((provider) => provider.hasRoom('commentary'))
+    );
   }
 
   async complete(request: LlmRequest): Promise<LlmReply | null> {
     const deadline = Date.now() + request.timeoutMs;
-    for (const provider of this.inOrder(request.purpose)) {
+    if (request.purpose === 'commentary') this.pot.take();
+    const able = this.inOrder(request.purpose).filter((p) => p.hasRoom(request.purpose));
+    for (const [i, provider] of able.entries()) {
       const left = deadline - Date.now();
       if (left < 200) break;
-      if (!provider.hasRoom(request.purpose)) continue;
+      const hasBackup = i < able.length - 1 && left >= ENOUGH_FOR_TWO_MS;
       try {
-        return await provider.call(request, left);
+        return await provider.call(request, hasBackup ? left * FIRST_GO : left);
       } catch (err) {
         const { purpose } = request;
         const why = err instanceof Error ? err.message : 'unknown';
