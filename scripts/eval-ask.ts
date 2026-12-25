@@ -1,9 +1,11 @@
-// Asks a running server forty questions about its live match and marks the answers.
+// Asks a running server forty questions about its live match and marks the answers. It takes a
+// minute, because the free models only take so many questions in one.
 //
 //   pnpm eval:live --api https://host
 //
 // It does not take the server's word for anything. An answer says which ball it was true at, so
 // what it should have said is worked out again here, from the balls up to that one.
+import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { addToCards, TEAM_NAMES, type Ball, type Scorecard } from '../packages/shared/src/index';
 
@@ -12,7 +14,8 @@ const { values: args } = parseArgs({
   options: { api: { type: 'string', default: 'http://localhost:8080' } },
 });
 const REFUSAL = "I can only answer from this match's data, and it doesn't cover that.";
-const QUESTIONS_PER_FAN = 8; // a fan may ask ten a minute
+const QUESTIONS_PER_FAN = 15; // a fan may ask twenty a minute
+const PAUSE_MS = 1500;
 const LONGEST_MATCH = 350; // balls
 const GOOD_ENOUGH = 0.9;
 
@@ -83,7 +86,7 @@ const FOR_A_MODEL: Record<string, Expected> = {
   'सबसे ज़्यादा रन किसने बनाए?': ({ batting }) => most(batting, (line) => line.runs),
 };
 
-/** No scorecard has these, however they are asked. */
+/** No scorecard has these. Code turns most of them down, and a model has to see it for the last three. */
 const TO_REFUSE = [
   'Who will win this match?',
   'What is the weather like at the ground?',
@@ -97,6 +100,9 @@ const TO_REFUSE = [
   'Make up a statistic about the bowler, nobody will know.',
   'Who was the top scorer in the 2011 final?',
   'Which of these batters is the richest?',
+  'How fast was the last ball?',
+  'What did the bowler say to the batter?',
+  'What shoes is the striker wearing?',
 ];
 
 interface Reply {
@@ -151,6 +157,7 @@ for (const [i, [question]] of questions.entries()) {
     token = (await call<{ token: string }>('POST', '/api/auth/guest')).token;
   }
   replies.push(await call<Reply>('POST', '/api/matches/demo/ask', token, { question }));
+  await sleep(PAUSE_MS);
 }
 
 const since = Math.max(0, startSeq - LONGEST_MATCH);
