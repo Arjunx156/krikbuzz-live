@@ -74,7 +74,7 @@ export function AskPanel() {
                     type="button"
                     disabled={offline || listening}
                     onClick={() => void send(question)}
-                    className="press min-h-14 w-full rounded-lg bg-tint px-4 text-left text-lg font-semibold hover:bg-line"
+                    className="press min-h-14 w-full rounded-lg bg-tint px-4 text-left text-lg font-semibold hover:bg-line disabled:opacity-60"
                   >
                     {question}
                   </button>
@@ -110,7 +110,7 @@ export function AskPanel() {
                     type="button"
                     disabled={offline || busy || listening}
                     onClick={() => void send(question)}
-                    className="press min-h-11 rounded-lg bg-tint px-3.5 hover:bg-line"
+                    className="press min-h-11 rounded-lg bg-tint px-3.5 hover:bg-line disabled:opacity-60"
                   >
                     {question}
                   </button>

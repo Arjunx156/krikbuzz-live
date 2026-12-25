@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from '@krikbuzz/shared';
 import { useEffect, useState } from 'react';
 import { Panel } from '@/components/Panel';
 import { useMatch } from '@/lib/match';
@@ -19,25 +20,31 @@ function useQuiet(): boolean {
   return quietSince === lastSeq;
 }
 
-function words(connection: Connection, quiet: boolean, now: number, lastBallAt: number | null) {
+/** What the connection is doing, and a detail when there is one. */
+function words(
+  connection: Connection,
+  quiet: boolean,
+  now: number,
+  lastBallAt: number | null,
+): [string, string?] {
   const { phase, missed, retryAt, latencyMs } = connection;
   switch (phase) {
     case 'connecting':
-      return 'Connecting';
+      return ['Connecting'];
     case 'live':
-      if (quiet) return 'Waiting for next ball';
-      return latencyMs === null ? 'Live' : `Live · ${latencyMs} ms`;
+      if (quiet) return ['Waiting', 'for next ball'];
+      return latencyMs === null ? ['Live'] : ['Live', `${latencyMs} ms`];
     case 'catching-up':
-      return `Catching up · ${missed} ball${missed === 1 ? '' : 's'}`;
+      return ['Catching up', plural(missed, 'ball')];
     case 'reconnecting': {
       const seconds = retryAt === null ? 0 : Math.ceil((retryAt - now) / 1000);
-      return seconds > 0 ? `Reconnecting in ${seconds} s` : 'Reconnecting';
+      return seconds > 0 ? ['Reconnecting', `in ${seconds} s`] : ['Reconnecting'];
     }
     case 'offline':
-      if (lastBallAt === null) return 'Offline';
-      return `Offline · last ball ${duration(now - lastBallAt)} ago`;
+      if (lastBallAt === null) return ['Offline'];
+      return ['Offline', `last ball ${duration(now - lastBallAt)} ago`];
     case 'missing':
-      return 'No such match';
+      return ['No such match'];
   }
 }
 
@@ -48,6 +55,7 @@ export function ConnectionButton() {
   const { phase } = connection;
   const now = useNow(phase === 'reconnecting' || phase === 'offline' ? 500 : null);
   const live = phase === 'live' && !quiet;
+  const [state, detail] = words(connection, quiet, now, lastBallAt);
 
   return (
     <Panel
@@ -60,7 +68,18 @@ export function ConnectionButton() {
             aria-hidden
             className={`size-2 rounded-full ${live ? 'bg-six' : 'wait bg-current'}`}
           />
-          {words(connection, quiet, now, lastBallAt)}
+          {/* one line, or two short ones on a phone */}
+          <span className="flex text-left max-sm:flex-col max-sm:text-sm/4.5">
+            {state}
+            {detail && (
+              <span>
+                <span aria-hidden className="mx-1.5 max-sm:hidden">
+                  ·
+                </span>
+                {detail}
+              </span>
+            )}
+          </span>
         </>
       }
     >
