@@ -1,6 +1,7 @@
 import { BALLS_PER_OVER } from '@krikbuzz/shared';
 import {
   allBatters,
+  allBowlers,
   ballsOf,
   bowlerFacts,
   cardsOf,
@@ -33,6 +34,15 @@ export const RECORDS = {
 
   fours: (view: MatchView, innings?: number) =>
     leaders(allBatters(view, innings), (batter) => batter.fours),
+
+  boundaries: (view: MatchView, innings?: number) =>
+    leaders(
+      allBatters(view, innings).map((b) => ({ ...b, boundaries: b.fours + b.sixes })),
+      (batter) => batter.boundaries,
+    ),
+
+  ballsFaced: (view: MatchView, innings?: number) =>
+    leaders(allBatters(view, innings), (batter) => batter.balls),
 
   strikeRate: (view: MatchView, innings?: number) =>
     leaders(
@@ -68,6 +78,13 @@ export const RECORDS = {
     );
     return leaders(stands, (stand) => stand.runs);
   },
+
+  // these two are not a contest, so everybody who has one is in the list
+  maidens: (view: MatchView, innings?: number) =>
+    allBowlers(view, innings).filter((bowler) => bowler.maidens > 0),
+
+  ducks: (view: MatchView, innings?: number) =>
+    allBatters(view, innings).filter((batter) => batter.runs === 0 && batter.howOut !== 'not out'),
 };
 
 export type RecordOf = keyof typeof RECORDS;

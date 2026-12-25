@@ -34,15 +34,19 @@ export function viewOf(recent: Ball[]): MatchView | null {
   return { balls, cards: balls.reduce<Scorecard[]>(addToCards, []), last, squads };
 }
 
-export function squadsOf(instance: number): string[] {
+export function teamsOf(instance: number) {
   const { batFirst, bowlFirst } = fixture(instance);
-  return [...batFirst.players, ...bowlFirst.players].map((player) => player.name);
+  return [batFirst, bowlFirst].map(({ name, players }) => ({
+    team: name,
+    players: players.map((player) => player.name),
+  }));
 }
 
-export function teamOf(instance: number, player: string): string {
-  const { batFirst, bowlFirst } = fixture(instance);
-  return batFirst.players.some(({ name }) => name === player) ? batFirst.name : bowlFirst.name;
-}
+export const squadsOf = (instance: number): string[] =>
+  teamsOf(instance).flatMap(({ players }) => players);
+
+export const teamOf = (instance: number, player: string): string =>
+  teamsOf(instance).find(({ players }) => players.includes(player))!.team;
 
 export const teamName = (code: string) => TEAM_NAMES[code] ?? code;
 

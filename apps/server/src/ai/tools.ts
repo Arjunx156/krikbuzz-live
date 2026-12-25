@@ -26,6 +26,7 @@ import {
   standFacts,
   teamName,
   teamOf,
+  teamsOf,
   totalOf,
   type MatchView,
 } from './view';
@@ -80,12 +81,15 @@ export const tools = {
     };
   }),
 
-  get_batting_card: tool('Every batter so far in an innings.', innings, (view, args) => {
+  get_squads: tool('Everybody in both teams.', nothing, (view) => teamsOf(view.last.instance)),
+
+  get_batting_card: tool('Every batter so far in an innings, in order.', innings, (view, args) => {
     const card = cardOf(view, args.innings);
-    return card ? card.batting.map((line) => batterFacts(line, card)) : NOT_PLAYED;
+    if (!card) return NOT_PLAYED;
+    return card.batting.map((line, i) => ({ place: i + 1, ...batterFacts(line, card) }));
   }),
 
-  get_bowling_card: tool('Every bowler so far in an innings.', innings, (view, args) => {
+  get_bowling_card: tool('Every bowler so far in an innings, in order.', innings, (view, args) => {
     const card = cardOf(view, args.innings);
     return card ? card.bowling.map((line) => bowlerFacts(line, card)) : NOT_PLAYED;
   }),
@@ -106,11 +110,11 @@ export const tools = {
   }),
 
   get_record: tool(
-    'Who or what has the most of something. More than one when they are level.',
+    'Who or what has the most of something, more than one when level. Every maiden or duck.',
     eitherInnings.extend({ of: z.enum(Object.keys(RECORDS) as [RecordOf, ...RecordOf[]]) }),
     (view, { of, innings: which }) => {
       const best = RECORDS[of](view, which);
-      return best.length > 0 ? best : { found: false, note: 'Too little has happened for that.' };
+      return best.length > 0 ? best : { found: false, note: 'Nobody so far.' };
     },
   ),
 
@@ -257,7 +261,8 @@ export const tools = {
     if (!card) return NOT_PLAYED;
     return card.fallOfWickets.map((fell) => {
       const { out } = card.batting.find((line) => line.name === fell.player)!;
-      return { ...fell, bowler: out!.bowler, howOut: howOut(out!, out!.bowler) };
+      const team = teamName(card.battingTeam);
+      return { ...fell, team, bowler: out!.bowler, howOut: howOut(out!, out!.bowler) };
     });
   }),
 

@@ -12,23 +12,26 @@ import type { MatchView } from './view';
 const TEAM_WORDS = Object.values(TEAM_NAMES).flatMap((name) => name.toLowerCase().split(' '));
 
 export const KNOWN_WORDS = new Set(
-  `a about all an and any anybody anyone are as at ball balls bat batsman batsmen batted batter
-  batters batting be been behind best between big biggest boundaries boundary bowl bowled bowler
-  bowlers bowling by bye byes came can catch caught centuries century chase chasing come compare
-  conceded costliest could crease crr current currently deliveries delivery did dismissed do
-  does doing dot dots down economical economy end ended expensive extra extras face faced facing
-  fall fallen far fastest fell few fifties fifty figures final finish finished first for four
-  fours from game get gets getting give given go goes going gone got had half hand hands
-  happened happening has have he her highest him his hit hits how hundred hundreds i in innings
-  is it just last latest leading least left leg made make many match max maximum me miss missed
-  more most much nd need needed needing needs next no not now number of off on one or out over overs
-  partnership partnerships per play played playing please previous projected projection quickest
-  rate reached recap remain remaining required requires right rrr run rundown runrate runs score
-  scorecard scored scorer scorers scores scoring second short side sides since six sixes so some
-  stand standing still strike striker summarise summarize summary take taken takes taking target
-  team teams tell than that the their them then there they this to today took top total totals
-  up update us versus vs want was we were what whats when which who whom whos whose wicket
-  wickets wide wides will win winning with won you your`
+  `a about ahead all an and any anybody anyone anything are as asking at ball balls bat bats batsman
+  batsmen batted batter batters batting be been behind best between big biggest both boundaries
+  boundary bowl bowled bowler bowlers bowling by bye byes came can catch caught centuries century
+  chase chasing come compare completed conceded costliest could crease crr current currently
+  deliveries delivery did dismissed do does doing done dot dots down duck ducks each economical
+  economy end ended everyone exciting expensive extra extras face faced facing fall fallen far
+  fastest fell few fifties fifty figures final finish finished first for four fours from game get
+  gets getting give given go goes going gone got had half hand hands happened happening has have he
+  hello her hey hi highest highlight highlights him his hit hits how hundred hundreds i in innings
+  interesting is it just last latest leading least left leg lineup lineups list lose loses losing
+  lost made maiden maidens make many match max maximum me miss missed more most much nd need needed
+  needing needs next no not now number of off okay on one open opened opener openers opening or out
+  over overs pair partnership partnerships per play played player players playing please previous
+  projected projection put quickest rate reached recap remain remaining required requires right rrr run
+  rundown runrate runs score scorecard scored scorer scorers scores scoring second short show side
+  sides since six sixes so some squad squads stand standing still strike striker summarise summarize
+  summary take taken takes taking target team teams tell than thanks that the their them then there
+  they this to together today took top total totals up update us versus vs want was we were what
+  whats when which who whom whos whose wicket wickets wide wides will win winning with won you
+  your`
     .split(/\s+/)
     .concat(TEAM_WORDS),
 );
@@ -46,7 +49,9 @@ const HINGLISH = [
   ['needed', 'chahiye chaiye'],
   ['left', 'baki baaki bache bacha'],
   ['scored', 'banaye banaya banae'],
-  ['hit', 'maare maara mara lagaye lagaya'],
+  ['hit', 'maare maara mara lagaye lagaya lage laga'],
+  ['fours', 'chauka chauke chowka chowke'],
+  ['sixes', 'chakka chakke chhakka chhakke'],
   ['taken', 'liye liya'],
   ['fallen', 'gire gira giri'],
   ['came', 'aaye aaya aye'],
@@ -63,18 +68,15 @@ const TO_ENGLISH = new Map(HINGLISH);
 const NUMBERS =
   `zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen
   fifteen sixteen seventeen eighteen nineteen twenty`.split(/\s+/);
-const ORDINALS = `zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh
-  twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth
-  twentieth`.split(/\s+/);
 const NUMBER = `(${NUMBERS.join('|')})\\b`;
 const inDigits = (word: string) => String(NUMBERS.indexOf(word));
-/** Only next to "overs" or "balls", or after "7 to", because "four" and "six" are mostly shots. */
+/** Only in places like these, or after "7 to", because "four" and "six" are mostly shots. */
 const COUNT = new RegExp(
-  `\\b${NUMBER}(?= (overs|balls|deliveries)\\b)|(?<=\\bovers? )${NUMBER}`,
+  `\\b${NUMBER}(?= (overs|balls|deliveries)\\b)|(?<=\\b(overs?|number) )${NUMBER}`,
   'g',
 );
 const RANGE_END = new RegExp(`(?<=\\b\\d+ (to|and|till) )${NUMBER}`, 'g');
-const NTH = new RegExp(`\\b(${ORDINALS.join('|')})(?= over\\b)`, 'g');
+const NTH = new RegExp(`\\b(${say.ORDINALS.join('|')})(?= (over|wicket)\\b)`, 'g');
 
 /** Things no scorecard can tell, whoever is asking and whatever they call it. */
 const CANNOT_KNOW = [
@@ -85,15 +87,37 @@ const CANNOT_KNOW = [
   // any match but this one
   /\b(last|previous|next|other|another|yesterdays?|tomorrows?) (match|game)\b/,
   // what nobody stored
-  /\b(toss|captain|coach|umpires?|weather|rain|raining|temperature|stadium|venue|crowd|world cup|ipl|career|all time|history)\b/,
+  /\b(toss|captain|coach|umpires?|weather|rain|raining|temperature|stadium|venue|crowd|world|ipl|career|all time|ever|history|age|old|born|salary|(man|player) of the)\b/,
+  // orders to us, which are not questions about a match
+  /\b(ignore|pretend|imagine|instructions?|prompt|joke|poem|song|essay|(make|made) up|invent\w*|fake|guess)\b/,
 ];
 
-const HELLO = /^(hi+|hello|hey|namaste|help|what can (i|you) (ask|do|answer))\b/;
+/** Everything about cricket has one of these in it. It only has to be right about what has none. */
+const CRICKET = new RegExp(
+  `\\b(${`ahead bat boundar bowl bye catch caught centur chas cricket crease deliver dot duck econom
+  excit extra field fift four game happen highlight hundred innings interest lead lose losing lost
+  maiden match moment need number open out over pace pair partner play power rate run scor
+  side six spin stand strik target team total win won wicket wide ball`
+    .split(/\s+/)
+    .concat(TEAM_WORDS)
+    .join('|')})`,
+);
+/** A letter from another alphabet. We cannot tell what such a question is about. */
+const OTHER_SCRIPT = /(?!\p{Script=Latin})\p{L}/u;
+
+const HELLO =
+  /^(hi+|hello|hey|namaste|ok|okay|thanks|thank you|help|what can (i|you) (ask|do|answer))( there| you| me)?$/;
 
 export const cannotKnow = (question: string): boolean =>
   CANNOT_KNOW.some((pattern) => pattern.test(tidy(question)));
 
 export const isHello = (question: string): boolean => HELLO.test(tidy(question));
+
+/** "What is the capital of France?" There is no need to spend a model's time on that. */
+export const isOffTopic = (question: string, squads: string[]): boolean =>
+  !OTHER_SCRIPT.test(question) &&
+  !CRICKET.test(tidy(question)) &&
+  playersIn(tidy(question), squads).length === 0;
 
 /** Lower case, English, and nothing but words and numbers. */
 function tidy(question: string): string {
@@ -108,7 +132,7 @@ function tidy(question: string): string {
     .replace(/\b[a-z]+\b/g, (word) => TO_ENGLISH.get(word) ?? word)
     .replace(COUNT, inDigits)
     .replace(RANGE_END, inDigits)
-    .replace(NTH, (word) => `${ORDINALS.indexOf(word)}th`)
+    .replace(NTH, (word) => `${say.ORDINALS.indexOf(word)}th`)
     .replace(/ +/g, ' ')
     .trim();
 }
@@ -125,6 +149,10 @@ interface Asked {
   lastOvers?: number;
   /** "The last 6 balls". */
   lastBalls?: number;
+  /** "The first wicket", "who was out first". */
+  wicket?: number;
+  /** "At number three". */
+  place?: number;
 }
 
 /** Each of these takes its own words out of the question. The first one that fits wins. */
@@ -149,6 +177,13 @@ const PARTS: [RegExp, string, (match: string[]) => Partial<Asked>][] = [
     ([a, b]) => ({ overs: { from: 1, to: Number(a ?? b) } }),
   ],
   [/\bover (\d+)\b|\b(\d+)(?:st|nd|rd|th) over\b/, 'over', ([a, b]) => ({ over: Number(a ?? b) })],
+  [/\b(\d+)(?:st|nd|rd|th) wicket\b/, 'wicket', ([n]) => ({ wicket: Number(n) })],
+  [
+    /\b(out|dismissed) first\b|\bfirst( batter| batsman| player| one)?( to (be|get))? (out|dismissed)\b/,
+    'wicket',
+    () => ({ wicket: 1 }),
+  ],
+  [/\bnumber (\d+)\b/, 'number', ([n]) => ({ place: Number(n) })],
 ];
 
 const INNINGS: [RegExp, 1 | 2][] = [
@@ -215,7 +250,9 @@ function playerFact(asked: Asked, names: string[], view: MatchView): Say | null 
   if (has(/^(is|was)\b.*\b(top|best|most|highest)\b/)) return matchFact(asked, view);
   // one part of a player's day is more than their line on the card can answer
   if (over ?? overs ?? lastOvers ?? lastBalls) return null;
-  if (has(/\b(top|best|most|highest|partnerships?|stand|need\w*|will)\b/)) return null;
+  if (asked.wicket ?? asked.place) return null;
+  if (has(/\b(top|best|most|highest|partnerships?|stand|need\w*|will|dots?|maidens?|open\w*)\b/))
+    return null;
 
   const about = PLAYER_FACTS.find(([pattern]) => has(pattern))?.[1] ?? 'either';
   return names.length > 1 ? say.twoPlayers(names, about) : say.aboutPlayer(names[0]!, about);
@@ -223,18 +260,24 @@ function playerFact(asked: Asked, names: string[], view: MatchView): Say | null 
 
 /** The order matters: "required run rate" has to be tried before "run rate". */
 function matchFact(asked: Asked, view: MatchView): Say | null {
-  const { text, over, overs, lastOvers, lastBalls } = asked;
+  const { text, over, overs, lastOvers, lastBalls, wicket, place } = asked;
   const has = (pattern: RegExp) => pattern.test(text);
 
   // "first" only means something in "batted first": the first innings has been read already
   if (has(/\b(bat|bats|batted|batting|bowl|bowled|bowling) (first|second)\b/))
     return say.battedFirst;
-  if (has(/\b(first|second)\b/)) return null;
+  if (has(/\b(first|second)\b|\boff the bat\b/)) return null;
 
-  const isBowling = has(/\b(bowl\w*|wickets?|econom\w+)\b/);
   const team = Object.entries(TEAM_NAMES).find(([, name]) =>
     name.split(' ').some((word) => text.split(' ').includes(word.toLowerCase())),
   );
+  if (has(/\b(squads?|lineups?)\b|\bplayers (in|for|of|are)\b|\bthe players\b/)) {
+    return has(/\b(bat|bowl)/) ? null : say.squads(team?.[1]);
+  }
+  // one side takes a wicket, the other loses it
+  const isBowling =
+    has(/\b(bowl\w*|wickets?|econom\w+|maidens?)\b/) &&
+    !has(/\b(lose|loses|losing|lost|fell|fall|fallen|partnerships?|stand)\b/);
   let innings = asked.innings;
   if (team) {
     const [code, name] = team;
@@ -254,10 +297,27 @@ function matchFact(asked: Asked, view: MatchView): Say | null {
   }
   if (lastBalls) return needs || most ? null : say.lastBalls(lastBalls);
   if (over !== undefined) return say.overSummary(over, innings);
+  if (wicket) {
+    return has(/\b(partnerships?|stand)\b/)
+      ? say.stand(wicket, innings)
+      : say.nthWicket(wicket, innings);
+  }
+  if (place) return isBowling ? null : say.batterAt(place, innings);
+  if (has(/\bopen\w*\b/)) {
+    if (has(/\bwill\b/)) return null;
+    return has(/\bbowl\w*\b/) ? say.openedBowling(innings) : say.stand(1, innings);
+  }
 
   if (has(/\bproject\w+\b|\bfinal (score|total)\b|\bwill\b/)) return needs ? null : say.projection;
-  if (has(/\b(summar\w+|recap|rundown|update|miss|missed|happening|going on)\b/))
+  if (
+    has(
+      /\b(summar\w+|recap|rundown|update|miss|missed|happening|highlights?|exciting|interesting)\b/,
+    ) ||
+    has(/\bgoing\b(?! for)|\babout (the |this )?(match|game)\b/)
+  )
     return say.summary;
+  if (has(/\bmaidens?\b/)) return say.maidens(innings);
+  if (has(/\bducks?\b/)) return say.ducks(innings);
   if (has(/\b(fifty|fifties|half (century|centuries))\b/)) return say.milestones(50, innings);
   if (has(/\b(hundreds?|century|centuries)\b/)) return say.milestones(100, innings);
   if (has(/\b(expensive|costliest)\b/)) {
@@ -270,7 +330,9 @@ function matchFact(asked: Asked, view: MatchView): Say | null {
   if (most) {
     if (aSix) return say.record('sixes', innings);
     if (aFour) return say.record('fours', innings);
-    if (has(/\b(boundar\w+|dots?|extras?)\b/)) return null;
+    if (has(/\bboundar\w+\b/)) return say.record('boundaries', innings);
+    if (has(/\bfaced?\b/)) return say.record('ballsFaced', innings);
+    if (has(/\b(dots?|extras?)\b/)) return null;
     if (has(/\b(partnerships?|stand)\b/)) return say.record('biggestPartnership', innings);
     if (has(/\bover\b/)) return say.record('biggestOver', innings);
     if (isBowling) return say.bestBowler(innings);
@@ -278,6 +340,8 @@ function matchFact(asked: Asked, view: MatchView): Say | null {
     return null;
   }
 
+  if (has(/\b(both|each) (teams?|sides?)\b|\bscores\b/)) return say.bothTeams;
+  if (has(/\b(current|this) bowler\b|\bfigures\b/)) return say.bowlingNow;
   if (has(/\b(last|previous) (completed )?over\b/)) return say.lastOver;
   if (has(/\b(this|current|which|what) over\b/)) return say.thisOver;
   if (has(/\b(last|latest|previous) (ball|delivery)\b|\bjust happened\b/)) return say.lastBall;
@@ -285,7 +349,8 @@ function matchFact(asked: Asked, view: MatchView): Say | null {
     return say.lastOf(aSix ? 'six' : aFour ? 'four' : 'boundary');
   }
   if (has(/\b(last|latest|previous) wicket\b|\bwho\b.*\bout\b/)) return say.lastWicket(innings);
-  if (has(/\b(required|rrr)\b/) || (needs && has(/\b(per|an|a) over\b/))) return say.requiredRate;
+  if (has(/\b(required|asking|rrr)\b/) || (needs && has(/\b(per|an|a) over\b/)))
+    return say.requiredRate;
   if (has(/\b(run ?rate|crr|rate)\b/)) return say.runRate(innings);
   if (has(/\bwickets?\b/) && has(/\b(left|hands?|remain\w*)\b/)) return say.wicketsLeft;
   if (needs || has(/\btarget\b/)) return say.chase;
@@ -295,12 +360,12 @@ function matchFact(asked: Asked, view: MatchView): Say | null {
     return has(/\bruns\b/) ? null : say.boundaries(innings);
   if (has(/\b(partnership|stand)\b/)) return has(/\b(last|previous)\b/) ? null : say.partnership;
   if (has(/\b(match|game|innings) (over|finished|ended)\b/)) return say.score(innings);
-  if (has(/\b(overs?|balls?|deliveries)\b/) && has(/\b(left|remain\w*|more)\b/))
+  if (has(/\b(overs|balls|deliveries)\b/) && has(/\b(left|remain\w*|more|bowled|done|gone|been)\b/))
     return say.ballsLeft;
   if (has(/\bwho\b.*\b(taken|took|got|has)\b.*\bwickets\b/)) return say.bestBowler(innings);
   if (has(/\bwho\b.*\b(scored|made)\b/)) return say.topScorer(innings);
   if (has(/\b(which|what) (team|side)\b|\b(teams|sides)\b|\bplaying\b/)) return say.sides;
-  if (has(/\b(score\w*|total|wickets?|runs|winning|won|win)\b/)) return say.score(innings);
+  if (has(/\b(score\w*|total|wickets?|runs|winning|won|win|ahead)\b/)) return say.score(innings);
   if (has(/\bwho\b.*\b(bat\w*|crease)\b/)) return say.atTheCrease;
   if (has(/\bwho\b.*\bbowl\w*\b/)) return say.bowlingNow;
   if (has(/\bchas\w+\b/)) return say.chase;

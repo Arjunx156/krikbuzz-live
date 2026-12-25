@@ -7,7 +7,7 @@ import { SlidingWindow } from '../chat/rateLimit';
 import { isGrounded } from './grounding';
 import type { Llm } from './llm';
 import { ASK, ASK_WITH_RESULTS, REFUSAL } from './prompts';
-import { cannotKnow, isHello, quickAnswer } from './quick';
+import { cannotKnow, isHello, isOffTopic, quickAnswer } from './quick';
 import { runTool, toolSpecs, type Source } from './tools';
 import { viewOf, type MatchView } from './view';
 
@@ -97,6 +97,7 @@ export class Asker {
     if (cannotKnow(question)) return refuse();
     const quick = quickAnswer(question, view);
     if (quick) return this.check(quick.answer, quick.sources, view);
+    if (isOffTopic(question, view.squads)) return refuse();
     if (this.byFan.take(asker.userId) || this.byAddress.take(asker.address))
       return refuse(NO_MODEL);
 

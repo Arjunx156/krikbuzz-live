@@ -1,7 +1,7 @@
 import { plural, WICKETS_PER_INNINGS } from '@krikbuzz/shared';
 import type { RecordOf } from './records';
 import { tools, type Source, type ToolName } from './tools';
-import type { MatchView } from './view';
+import { cardsOf, type MatchView } from './view';
 
 // The sentences code answers with. Each one is built from lookups only, and is checked the same way
 // as a sentence from a model before anybody sees it.
@@ -44,6 +44,20 @@ const foursAndSixes = ({ fours, sixes }: { fours: number; sixes: number }) =>
 const listOf = (names: string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
+export const ORDINALS = `zeroth first second third fourth fifth sixth seventh eighth ninth tenth
+  eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth
+  twentieth`.split(/\s+/);
+
+/** One sentence for the innings asked about, or for each one there has been. */
+const eachInnings = (
+  { view }: Lookup,
+  innings: Which,
+  line: (innings: 1 | 2) => string | null | undefined,
+) =>
+  cardsOf(view, innings)
+    .flatMap((card) => line(card.innings) ?? [])
+    .join(' ');
+
 // --- the score and the chase ----------------------------------------------------------------
 
 export const score =
@@ -60,6 +74,13 @@ export const score =
     if (now.runsNeeded === null) return line;
     return `${line} They need ${plural(now.runsNeeded, 'run')} from ${plural(now.ballsLeft, 'ball')}.`;
   };
+
+export const bothTeams: Say = (lookup) => {
+  const { firstInnings } = lookup.use('get_scoreboard', {});
+  const now = score(undefined)(lookup);
+  if (!firstInnings) return now;
+  return `${firstInnings.team} made ${total(firstInnings)} in ${inOvers(firstInnings.overs)}. ${now}`;
+};
 
 /** What somebody who has just opened the page would want to hear. */
 export const summary: Say = (lookup) => {
@@ -81,6 +102,15 @@ export const battedFirst: Say = (lookup) => {
   if (!now.firstInnings) return `${now.battingTeam} are batting first.`;
   return `${now.firstInnings.team} batted first and made ${total(now.firstInnings)}.`;
 };
+
+export const squads =
+  (only?: string): Say =>
+  (lookup) =>
+    lookup
+      .use('get_squads', {})
+      .filter(({ team }) => !only || team === only)
+      .map(({ team, players }) => `${team}: ${listOf(players)}.`)
+      .join(' ') || `${only} are not playing in this match.`;
 
 export const notYet =
   (team: string, what: 'batted' | 'bowled'): Say =>
@@ -173,7 +203,11 @@ export const record =
     if (of === 'strikeRate') {
       return `${best.name} has the best strike rate, ${best.strikeRate}, with ${best.runs} from ${plural(best.balls, 'ball')}.`;
     }
-    const count = of === 'sixes' ? best.sixes : best.fours;
+    if (of === 'ballsFaced') {
+      return `${best.name} has faced the most balls, ${best.balls}, for ${plural(best.runs, 'run')}.`;
+    }
+    const { fours, sixes } = best;
+    const count = of === 'sixes' ? sixes : of === 'fours' ? fours : fours + sixes;
     const names = found.flatMap((line) => ('name' in line ? line.name : []));
     return names.length === 1
       ? `${best.name} has hit the most ${of}, with ${count}.`
@@ -191,6 +225,58 @@ export const milestones =
     if (!highest) return 'That innings has not been played yet.';
     return `Nobody has reached ${runs} yet. ${highest.name} has the most, with ${highest.runs}.`;
   };
+
+export const maidens =
+  (innings: Which): Say =>
+  (lookup) => {
+    const found = lookup.use('get_record', { of: 'maidens', innings });
+    if (!Array.isArray(found)) return 'Nobody has bowled a maiden yet.';
+    const each = found.flatMap((line) => ('maidens' in line ? `${line.name} ${line.maidens}` : []));
+    return `Maidens bowled: ${listOf(each)}.`;
+  };
+
+export const ducks =
+  (innings: Which): Say =>
+  (lookup) => {
+    const found = lookup.use('get_record', { of: 'ducks', innings });
+    if (!Array.isArray(found)) return 'Nobody has been out for a duck yet.';
+    return `Out for a duck: ${listOf(found.flatMap((line) => ('name' in line ? line.name : [])))}.`;
+  };
+
+/** The partnership for one wicket. The first is the openers. */
+export const stand =
+  (wicket: number, innings: Which): Say =>
+  (lookup) =>
+    eachInnings(lookup, innings, (which) => {
+      const stands = lookup.use('get_partnerships', { innings: which });
+      const found = Array.isArray(stands) && stands[wicket - 1];
+      if (!found) return null;
+      const added = `${plural(found.runs, 'run')} from ${plural(found.balls, 'ball')}`;
+      return wicket === 1
+        ? `${listOf(found.batters)} opened for ${found.team} and put on ${added}.`
+        : `${listOf(found.batters)} of ${found.team} put on ${added} for the ${ORDINALS[wicket]} wicket.`;
+    }) || 'There has been no such partnership yet.';
+
+export const batterAt =
+  (place: number, innings: Which): Say =>
+  (lookup) =>
+    eachInnings(lookup, innings, (which) => {
+      const card = lookup.use('get_batting_card', { innings: which });
+      const found = Array.isArray(card) && card[place - 1];
+      if (!found) return null;
+      const made = `${found.runs} from ${plural(found.balls, 'ball')}`;
+      return `${found.name} is number ${place} for ${found.team}: ${made}, ${found.howOut}.`;
+    }) || 'Nobody has batted that low yet.';
+
+export const openedBowling =
+  (innings: Which): Say =>
+  (lookup) =>
+    eachInnings(lookup, innings, (which) => {
+      const card = lookup.use('get_bowling_card', { innings: which });
+      if (!Array.isArray(card)) return null;
+      const { name, team, wickets, runs, overs } = card[0]!;
+      return `${name} opened the bowling for ${team}, with ${wicketsIn(wickets)} for ${runs} in ${inOvers(overs)}.`;
+    });
 
 // --- overs and balls --------------------------------------------------------------------------
 
@@ -333,6 +419,7 @@ export const extras =
     const found = lookup.use('get_extras', { innings });
     if (!('total' in found)) return found.note;
     const { total, wides, noballs, byes, legbyes } = found;
+    if (total === 0) return '0 extras so far.';
     return `${plural(total, 'extra')}: ${plural(wides, 'wide')}, ${plural(noballs, 'no-ball')}, ${plural(byes, 'bye')} and ${plural(legbyes, 'leg bye')}.`;
   };
 
@@ -365,6 +452,16 @@ export const lastWicket =
     if (!last) return 'No wicket has fallen in this innings yet.';
     return `The last wicket was ${last.player}, ${last.howOut}, at ${last.runs}/${last.wicket} after ${inOvers(last.overs)}.`;
   };
+
+export const nthWicket =
+  (n: number, innings: Which): Say =>
+  (lookup) =>
+    eachInnings(lookup, innings, (which) => {
+      const all = lookup.use('get_fall_of_wickets', { innings: which });
+      const fell = Array.isArray(all) && all[n - 1];
+      if (!fell) return null;
+      return `${fell.player} was the ${ORDINALS[n]} ${fell.team} wicket, ${fell.howOut}, at ${fell.runs}/${fell.wicket} after ${inOvers(fell.overs)}.`;
+    }) || 'That wicket has not fallen yet.';
 
 // --- one player -------------------------------------------------------------------------------------
 
