@@ -52,13 +52,13 @@ export function ConnectionButton() {
   return (
     <Panel
       title="Connection"
-      buttonClass="press inline-flex min-h-11 items-center gap-2.5 px-2 text-[0.9375rem] font-semibold whitespace-nowrap tabular-nums"
+      buttonClass="press inline-flex min-h-11 items-center gap-2.5 px-2 font-medium whitespace-nowrap tabular-nums"
       button={
         <>
           {/* steady while balls arrive on time; it only moves when something is wrong */}
           <span
             aria-hidden
-            className={`size-2.5 rounded-full ${live ? 'bg-accent' : 'wait bg-current'}`}
+            className={`size-2 rounded-full ${live ? 'bg-six' : 'wait bg-current'}`}
           />
           {words(connection, quiet, now, lastBallAt)}
         </>
@@ -86,11 +86,11 @@ function Details() {
         This is how long each ball takes to get from our server to your screen. If you drop off,
         every ball you missed is sent when you come back, in order.
       </p>
-      <dl className="grid gap-2">
+      <dl className="grid">
         {rows.map(([label, value]) => (
           <div
             key={label}
-            className="flex items-baseline justify-between gap-4 rounded-xl bg-raised px-4 py-3"
+            className="flex items-baseline justify-between gap-4 border-t border-line py-3"
           >
             <dt>{label}</dt>
             <dd className="num text-2xl">{value}</dd>

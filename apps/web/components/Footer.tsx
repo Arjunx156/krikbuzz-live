@@ -4,7 +4,7 @@ import { REPO_URL } from '@/lib/config';
 export function Footer() {
   const link = 'link inline-flex min-h-11 items-center';
   return (
-    <footer className="mt-12 border-t border-line max-lg:pb-20">
+    <footer className="mt-16 bg-tint max-lg:pb-20">
       <div className="wrap flex flex-wrap items-end justify-between gap-x-10 gap-y-3 py-8">
         <div>
           <p className="font-semibold">Engineered by Arjun Krishnan</p>

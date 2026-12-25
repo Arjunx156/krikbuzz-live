@@ -1,5 +1,5 @@
-/** Dark enough for white letters, quiet enough not to compete with the team's colour. */
-const COLOURS = ['#47536b', '#5b4a72', '#2f6560', '#7a4a3c', '#3d5a80', '#6b5a2e'];
+/** Dark enough for white letters, quiet enough not to look like a four or a wicket. */
+const COLOURS = ['#3f5f7f', '#6d4a63', '#2f6560', '#82502f', '#4f5f2c', '#5a5570'];
 
 const hash = (text: string) => [...text].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7);
 

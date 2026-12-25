@@ -9,9 +9,10 @@ import { Leaderboard } from '@/components/predict/Leaderboard';
 import { PredictPanel } from '@/components/predict/PredictPanel';
 import { MatchProvider, useMatch } from '@/lib/match';
 import { scorelineOf } from '@/lib/store';
-import { nameOf, worldOf } from '@/lib/teams';
+import { nameOf } from '@/lib/teams';
 import { Announcer } from './Announcer';
 import { Feed } from './Feed';
+import { NowCard } from './NowCard';
 import { ScoreBar } from './ScoreBar';
 import { Scoreboard } from './Scoreboard';
 import { Scorecard } from './Scorecard';
@@ -48,7 +49,7 @@ function Match() {
   const on = (...ids: Section[]) => (ids.includes(section) ? '' : 'max-lg:hidden');
 
   return (
-    <div className="world" style={worldOf(batting, bowling)}>
+    <div className="min-h-svh">
       <a href="#feed-title" className="skip-link">
         Skip to live feed
       </a>
@@ -63,14 +64,17 @@ function Match() {
         </div>
       </div>
       <div ref={underScore} aria-hidden />
-      <main className="relative wrap mt-5 grid grid-cols-1 gap-x-8 gap-y-10 lg:mt-8 lg:grid-cols-[1.25fr_1fr_1fr]">
+      <main className="wrap grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-[1.3fr_1fr_1fr] lg:gap-y-14">
         <h1 className="sr-only">
           {nameOf(batting)} v {nameOf(bowling)}
         </h1>
+        <div className={`border-b border-line lg:col-span-3 ${on('live')}`}>
+          <NowCard />
+        </div>
         <div className={on('live')}>
           <Feed />
         </div>
-        <div className={`grid content-start gap-10 ${on('predict', 'chat')}`}>
+        <div className={`grid content-start gap-14 ${on('predict', 'chat')}`}>
           <div className={on('predict')}>
             <PredictPanel />
           </div>
@@ -78,7 +82,7 @@ function Match() {
             <ChatPanel />
           </div>
         </div>
-        <div className={`grid content-start gap-10 ${on('ask', 'predict')}`}>
+        <div className={`grid content-start gap-14 ${on('ask', 'predict')}`}>
           <div className={on('ask')}>
             <AskPanel />
           </div>

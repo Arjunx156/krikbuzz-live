@@ -1,12 +1,17 @@
 import type { Metadata, Viewport } from 'next';
-import { Archivo } from 'next/font/google';
+import { Special_Gothic, Special_Gothic_Condensed_One } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { LoadSaved } from '@/components/LoadSaved';
 import { SITE_URL } from '@/lib/config';
 import './globals.css';
 
-// one family for everything: its width axis goes from narrow score digits to wide headlines
-const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo' });
+const text = Special_Gothic({ subsets: ['latin'], variable: '--font-text' });
+// its narrow cut, for scores and for what is painted on the grass
+const numbers = Special_Gothic_Condensed_One({
+  subsets: ['latin'],
+  weight: '400',
+  variable: '--font-numbers',
+});
 
 const description =
   'Follow live cricket, ball by ball. Every delivery reaches every fan in under a second, and nobody misses one after a dropped connection.';
@@ -21,11 +26,11 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
 };
 
-export const viewport: Viewport = { themeColor: '#04060a', viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#2c4520', viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={archivo.variable}>
+    <html lang="en" className={`${text.variable} ${numbers.variable}`}>
       <body className="antialiased">
         <LoadSaved />
         {children}

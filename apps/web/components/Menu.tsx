@@ -32,7 +32,7 @@ export function Menu() {
     <Panel
       title="Settings"
       buttonLabel="Settings and account"
-      buttonClass="press -mr-2 grid size-11 place-items-center"
+      buttonClass="press -mr-2.5 grid size-11 place-items-center"
       button={<ListIcon size={26} weight="bold" aria-hidden />}
     >
       <ul className="space-y-5">
@@ -54,7 +54,7 @@ export function Menu() {
           </li>
         ))}
       </ul>
-      <div className="mt-8 flex flex-wrap items-center gap-x-6 rounded-xl bg-raised px-4 py-2">
+      <div className="mt-8 flex flex-wrap items-center gap-x-6 border-t border-line pt-3">
         {session ? (
           <>
             <p className="basis-full pt-2">

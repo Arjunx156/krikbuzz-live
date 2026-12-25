@@ -1,6 +1,6 @@
 'use client';
 
-import { BALLS_PER_OVER, formatOvers, plural, totalRuns } from '@krikbuzz/shared';
+import { BALLS_PER_OVER, formatOvers, totalRuns } from '@krikbuzz/shared';
 import { CricketIcon } from '@phosphor-icons/react/dist/csr/Cricket';
 import type { ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -8,10 +8,7 @@ import { currentOver, onStrike, outcome, surname, whoToWhom } from '@/lib/feed';
 import { useMatch } from '@/lib/match';
 import { BallTile } from './BallTile';
 
-/**
- * What is happening this minute, on one bar like a broadcast has: the two batters, the balls of
- * this over, and the bowler. On a phone the over goes on top and the three people under it.
- */
+/** What is happening this minute: the two batters, the balls of this over, and the bowler. */
 export function NowCard() {
   const last = useMatch((state) => state.balls.at(-1));
   const card = useMatch((state) => state.cards.at(-1));
@@ -22,46 +19,42 @@ export function NowCard() {
   );
   const bowler = card?.bowling.find((line) => line.name === last?.bowler);
   return (
-    <div className="strap grid grid-cols-3 gap-x-3 p-4 lg:grid-cols-[1fr_1fr_auto_1fr] lg:items-center lg:gap-x-8 lg:px-8 lg:py-5">
+    <div className="grid gap-x-16 gap-y-6 py-6 lg:grid-cols-[1fr_auto] lg:py-8">
       <ThisOver />
-      {batters ? (
-        [0, 1].map((i) => {
-          const batter = batters[i];
-          if (!batter) {
+      <div className="grid grid-cols-3 content-start gap-x-4 lg:order-first lg:gap-x-10">
+        {batters ? (
+          [0, 1].map((i) => {
+            const batter = batters[i];
+            if (!batter) {
+              return (
+                <p key={i} className="text-soft">
+                  New batter coming in
+                </p>
+              );
+            }
+            const { name, runs, balls } = batter;
             return (
-              <p key={i} className="text-sm text-soft lg:order-1">
-                New batter coming in
-              </p>
+              <Person key={i} name={name} figure={runs} small={`off ${balls}`}>
+                {name === facing && (
+                  <>
+                    <CricketIcon size={18} weight="fill" aria-hidden className="flex-none" />
+                    <span className="sr-only">, on strike</span>
+                  </>
+                )}
+              </Person>
             );
-          }
-          const { name, runs, balls } = batter;
-          return (
-            <Person key={i} name={name} figure={runs} small={plural(balls, 'ball')}>
-              {name === facing && (
-                <>
-                  <CricketIcon
-                    size={16}
-                    weight="fill"
-                    aria-hidden
-                    className="flex-none text-accent"
-                  />
-                  <span className="sr-only">, on strike</span>
-                </>
-              )}
-            </Person>
-          );
-        })
-      ) : (
-        <div aria-hidden className="wait col-span-3 h-19 rounded-xl bg-raised lg:col-span-1" />
-      )}
-      {bowler && (
-        <Person
-          last
-          name={bowler.name}
-          figure={`${bowler.wickets}-${bowler.runs}`}
-          small={`${formatOvers(bowler.legalBalls)} overs`}
-        />
-      )}
+          })
+        ) : (
+          <div aria-hidden className="wait col-span-3 h-22 rounded-lg bg-tint" />
+        )}
+        {bowler && (
+          <Person
+            name={bowler.name}
+            figure={`${bowler.wickets}/${bowler.runs}`}
+            small={`in ${formatOvers(bowler.legalBalls)}`}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -72,22 +65,20 @@ function ThisOver() {
   const last = balls.at(-1);
   const runs = balls.reduce((sum, ball) => sum + totalRuns(ball), 0);
   const left = Math.max(0, BALLS_PER_OVER - balls.filter((ball) => ball.isLegal).length);
-  const size = 'aspect-square w-full text-2xl lg:text-[1.75rem]';
-  const big = last && (last.wicket || last.runsBat >= 4);
+  const size = 'aspect-square w-full text-[1.375rem] lg:text-2xl';
   return (
-    <section
-      aria-labelledby="over-title"
-      className="col-span-3 mb-3 border-b border-line pb-3 lg:order-2 lg:col-span-1 lg:mb-0 lg:w-112 lg:border-x lg:border-b-0 lg:px-8 lg:pb-0 xl:w-136"
-    >
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 id="over-title" className="font-bold">
-          This over
-        </h2>
-        <span className="text-soft tabular-nums">{last ? plural(runs, 'run') : ''}</span>
-      </div>
-      {/* wides and no-balls make an over longer; the balls get smaller so the bar never grows */}
+    <section aria-labelledby="over-title" className="lg:w-104">
+      <h2 id="over-title" className="flex items-baseline gap-2 font-semibold">
+        This over
+        {last && (
+          <span className="font-normal text-soft">
+            {runs} from {balls.length}
+          </span>
+        )}
+      </h2>
+      {/* wides and no-balls make an over longer; the balls get smaller so the row never grows */}
       <ol
-        className="mt-2 grid h-14 items-center gap-1.5 [--ball:3.5rem] lg:h-16 lg:gap-2.5 lg:[--ball:4rem]"
+        className="mt-2.5 grid h-13 items-center gap-2 [--ball:3.25rem] lg:h-14 lg:gap-3 lg:[--ball:3.5rem]"
         style={{ gridTemplateColumns: `repeat(${balls.length + left}, minmax(0, var(--ball)))` }}
       >
         {balls.map((ball) => (
@@ -105,17 +96,10 @@ function ThisOver() {
           />
         ))}
       </ol>
-      <p className="mt-2 flex h-7 items-baseline gap-2 truncate">
+      <p className="mt-2 h-6 truncate">
         {last && (
           <>
-            <span className="text-soft">{whoToWhom(last)}</span>
-            <span
-              className={
-                big ? `title text-xl ${last.wicket ? 'text-out' : 'text-accent'}` : 'font-bold'
-              }
-            >
-              {outcome(last)}
-            </span>
+            {whoToWhom(last)}, <b className="font-bold">{outcome(last)}</b>
           </>
         )}
       </p>
@@ -127,17 +111,18 @@ function Person(props: {
   name: string;
   figure: string | number;
   small: string;
-  last?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div className={`min-w-0 ${props.last ? 'lg:order-3' : 'lg:order-1'}`}>
+    <div className="min-w-0">
       <p className="flex items-center gap-1.5 font-semibold lg:text-lg">
         <span className="truncate">{surname(props.name)}</span>
         {props.children}
       </p>
-      <p className="mt-1 num text-[2.1rem] lg:text-5xl">{props.figure}</p>
-      <p className="mt-0.5 text-sm text-soft tabular-nums lg:text-base">{props.small}</p>
+      <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
+        <span className="num text-[2.75rem] lg:text-[4.25rem]">{props.figure}</span>
+        <span className="text-soft lg:text-lg">{props.small}</span>
+      </p>
     </div>
   );
 }
