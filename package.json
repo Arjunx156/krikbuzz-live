@@ -17,6 +17,7 @@
     "db:migrate": "pnpm -F server db:migrate",
     "db:seed": "pnpm -F server db:seed",
     "test": "vitest run",
+    "test:e2e": "pnpm -F web exec playwright test",
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p scripts",
     "lint": "eslint . && prettier --check .",
     "format": "eslint --fix . && prettier --write .",
