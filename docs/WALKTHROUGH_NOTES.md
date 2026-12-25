@@ -109,7 +109,7 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 
 - **Symptom.** The match page drew every ball as an animation, with players, a crowd and replays. It worked. It was also the wrong product.
 - **Cause.** The first design looked like any dashboard, and the answer to that was more spectacle. Nobody checked it against the brief, which asks for a score, a feed, predictions, chat and answers. Anyone who wants to watch cricket has the video.
-- **Fix.** All of it was removed, about 4,000 lines, before predictions, chat and AI were built. The look now comes from team colours, crests, type and one picture of a ground at night.
+- **Fix.** All of it was removed, about 4,000 lines, before predictions, chat and AI were built. The look now comes from type and one picture of a ground.
 - **Lesson.** Four features worth 43 points were not started while the drawing got better.
 
 ### 16. The fact checker would have refused true answers (Dec 23)
@@ -146,6 +146,20 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Cause.** The picture behind the top of the page had a 16:9 shape and a minimum height of 736 px. When the minimum height wins, the browser keeps the shape by making the picture wider: 736 x 16 / 9 is 1308.
 - **Fix.** It now has a height, the larger of the two, and no fixed shape. Seven pages were then measured at ten screen sizes, and none is too wide.
 - **Where.** `.ground` in `apps/web/app/globals.css`.
+
+### 21. The newest shot was drawn with a hole in it (Dec 25)
+
+- **Symptom.** Found in the share picture: the last scoring shot was a broken line. The match page had the same fault.
+- **Cause.** The line drew itself with one dash as long as the line. It also keeps the same thickness at every screen size (`non-scaling-stroke`), and with that on, the browser measures dashes in screen pixels, so the dash came out too short.
+- **Fix.** The line grows from the bat with a scale instead, which has no lengths to get wrong. Measured frame by frame: 0 to 175 px in about half a second.
+- **Where.** `.shot[data-new]` in `apps/web/app/globals.css`, `Shots.tsx`.
+
+### 22. Settings nobody could read (Dec 25)
+
+- **Symptom.** The help text in the settings drawer was pale green on white.
+- **Cause.** Anything on the grass swaps its colours for light ones. The menu button is on the grass, so the drawer it opens took the light colours along to a white panel.
+- **Fix.** The drawer sets the normal colours again.
+- **Where.** `:root, .drawer` in `apps/web/app/globals.css`.
 
 ## Where the answers live
 
