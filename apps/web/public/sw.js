@@ -4,6 +4,8 @@
 // with the time of its last ball, so an old score can never be taken for a live one.
 
 const CACHE = 'krikbuzz-1';
+/** Where the brand name leads without a connection, because the list of matches needs one. */
+const MATCH = '/match/demo';
 /** Next puts a hash of the contents in these names, so a file that is kept is never out of date. */
 const FILES = '/_next/static/';
 /** A phone in a tunnel can wait a minute for an answer that never comes. */
@@ -38,7 +40,12 @@ async function openPage(event, pathname) {
   event.waitUntil(fresh.then(save, () => undefined));
 
   const kept = await cache.match(pathname, { ignoreVary: true });
-  if (!kept) return fresh;
+  if (!kept) {
+    return fresh.catch(async (err) => {
+      if (pathname !== MATCH && (await cache.match(MATCH))) return Response.redirect(MATCH);
+      throw err;
+    });
+  }
   const tooSlow = new Promise((resolve) => setTimeout(resolve, SLOW_MS, kept));
   return Promise.race([fresh, tooSlow]).catch(() => kept);
 }
