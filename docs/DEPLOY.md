@@ -39,26 +39,34 @@ Render's 750 free hours are only just enough for one server, and only if it is a
    bash <(curl -fsSL https://raw.githubusercontent.com/Arjunx156/krikbuzz-live/main/deploy/azure.sh)
    ```
 
-It asks for the database address and password and the two AI keys, and prints the new server's address when the match is running there. It uses the container that `.github/workflows/image.yml` builds from `main`. A fork has to change the names at the top of both files.
+It asks for the database address and password, the two AI keys, the `JWT_SECRET` of an older server if there is one, and your email address. It prints the new server's address when the match is running there. It uses the container that `.github/workflows/image.yml` builds from `main`. A fork has to change the names at the top of both files.
 
-Two servers can share the database while you move. Each ball is stored once, under one number, so the second server passes on what the first one bowled, about 0.3 seconds later, and takes over when the first one stops. So start the new one, point the website and `uptime.yml` at it, and only then stop the old one.
+**A new version** goes live when you run the same command again and press Enter at every question, which keeps the values as they are. A push to `main` only builds the container. Render put every push live by itself, but nothing should change under the judges because of one. To go back, put the version in front of the command, as in `VERSION=v12-1a2b3c4 bash <(curl ...)`. The [package page](https://github.com/Arjunx156/krikbuzz-live/pkgs/container/krikbuzz-server) lists them. The container applies new migrations when it starts.
+
+**When it breaks**, Azure starts the server again. Once a minute it asks `/api/health/deep`, which fails if the database is down or the match has stopped, and three failures in a row send you an email. What the server printed is in `az webapp log tail --name krikbuzz-live-api --resource-group <group>`.
+
+The two test logins are in the database, so a server that takes over has them. A new database gets them from `pnpm db:seed`.
+
+Two servers can share the database while you move. Each ball is stored once, under one number, so the second server passes on what the first one bowled, about 0.3 seconds later, and takes over when the first one stops. So start the new one, point the website and `uptime.yml` at it, and only then stop the old one. If that one is on Render, also stop the job in Supabase that keeps it awake (chapter 5). Give both the same `JWT_SECRET`. It signs the logins and the wicket alerts, so with a new one everybody is logged out and has to turn their alerts on again.
+
+Do not leave two running for longer than the move takes. Without `REDIS_URL` they do not hear each other, so a chat message reaches only the fans on the same server, and the admin's buttons only work on the one that bowls.
 
 ## 3. Website: Vercel
 
 1. Import this repository and set the root directory to `apps/web`. `vercel.json` there keeps the pages in Singapore, next to the server.
 2. Add two environment variables: `NEXT_PUBLIC_API_URL`, the server's address, and `NEXT_PUBLIC_SITE_URL`, the website's own. They are built into the pages, so a change needs a new deploy.
-3. Put the website's address in `CORS_ORIGINS` in `render.yaml`, or browsers will refuse to talk to the server.
+3. Put the website's address in `CORS_ORIGINS`, which is `SITE` in `deploy/azure.sh`, or browsers will refuse to talk to the server.
 
 ## 4. Check it
 
 ```sh
-pnpm smoke --api https://<name>.onrender.com
-pnpm load --url wss://<name>.onrender.com/ws --clients 100 --seconds 60
+pnpm smoke --api https://<server>
+pnpm load --url wss://<server>/ws --clients 100 --seconds 60
 ```
 
 ## 5. Keep it awake
 
-A free Render service sleeps after 15 minutes without traffic and takes about a minute to wake. The database can visit it every 5 minutes instead of a separate monitoring service. Run this once in Supabase's **SQL Editor**, with your own address:
+Only Render needs this. A free service there sleeps after 15 minutes without traffic and takes about a minute to wake. The database can visit it every 5 minutes instead of a separate monitoring service. Run this once in Supabase's **SQL Editor**, with your own address:
 
 ```sql
 create extension if not exists pg_cron;
@@ -77,4 +85,4 @@ This keeps the server up but tells nobody when it is down. `.github/workflows/up
 After January 31 nobody needs to be woken for it.
 
 1. Turn off **uptime** in the repository's **Actions** tab, or the emails start.
-2. Run `select cron.unschedule('keep-krikbuzz-awake');` in Supabase, so that the server may sleep.
+2. On Azure, delete the server with `az group delete --name <group>`, or the plan keeps using the credit. On Render, run `select cron.unschedule('keep-krikbuzz-awake');` in Supabase, so that the server may sleep.

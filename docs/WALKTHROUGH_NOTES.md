@@ -259,14 +259,23 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Lesson.** A test that fails once and then passes has still failed once. Its error said more than running it again did.
 - **Where.** `api()` in `apps/web/lib/api.ts`, and `apps/web/test/api.test.ts`.
 
-## 36. The free host was about to switch us off (Dec 26)
+### 36. The free host was about to switch us off (Dec 26)
 
 - **Symptom.** None yet. Render's billing page said 646 of the month's 750 free hours were used, with 139 still to go until New Year. When they run out, Render stops every free server until the first of the month. That would have been on Dec 28, in the middle of the judging.
 - **Cause.** The hours belong to the account, not to a server. An old project of mine was being visited by a monitor every five minutes, so it never slept and used as many hours as the match did.
 - **Fix.** The server moved to Azure, on student credit, where the smallest plan stays on. For a while both servers ran on one database. That was already safe, because each ball is stored under one number and only one server can take it. The second one passes on what the first one bowled. In a rehearsal with 40 fans the first server was stopped, and the longest wait for a ball was 2.8 seconds.
 - **What the move broke.** The limit on logins counts per address, and behind a proxy the address is in a header. On Azure we first read `x-client-ip`, and 34 wrong passwords with 34 made-up addresses all got through. Azure passes that header on as it came. `client-ip` is the one it always overwrites. It also has the port in it, which is different every time and has to be cut off.
-- **Lesson.** Read the small print of a free plan for the whole time it has to last. And try to break the limits again after every move, because the code had not changed and still stopped working.
-- **Where.** `clientIp()` in `apps/server/src/net.ts`, `deploy/azure.sh`, and `dueAfterOthers()` in `apps/server/src/sim/runner.ts`.
+- **What the old host had done for us.** We compared the two servers one answer at a time and found four more things. Render's proxy zipped big answers and Azure's does not, so 300 balls went from 15 KB to 177 KB: now we zip them. A body that is too big got a 502 from Azure instead of our 413, because we hung up while it was still coming in. Fans on the second server never saw the points for an over, because the first one had scored it: now a server that finds the board changed says so. And each server had its own `JWT_SECRET`, which also makes the key for wicket alerts, so moving would have quietly ended everybody's.
+- **Lesson.** Read the small print of a free plan for the whole time it has to last. And check everything again after a move, because the code had not changed and still stopped working.
+- **Where.** `clientIp()` in `apps/server/src/net.ts`, `apps/server/src/zip.ts`, `settle()` in `apps/server/src/predictions/service.ts`, `deploy/azure.sh`, and `dueAfterOthers()` in `apps/server/src/sim/runner.ts`.
+
+### 37. Points for an over that had only begun (Dec 26)
+
+- **Symptom.** None that anybody reported. Before the old server was switched off, two agents checked everything the two servers do, and then each checked the other's findings. One of them held a server still for a few seconds around the end of an over. After that, 49 of 84 predictions had the wrong points, and they stayed wrong.
+- **Cause.** When an over ends, we score every over that has balls and no points yet. The query counted all stored balls. A server that was a ball or two late found the first balls of the next over, which the other server had already stored, and scored that one as well: "over 9 went for 1 run". Later nobody corrected it, because it had points.
+- **Fix.** The query only counts balls up to the one that ended the over. The test stores two balls of the next over first. It gives 3 points too early with the old query, and none with the new one.
+- **Lesson.** Every other check ran with both servers on time, and passed. The bug needed one of them to be slow, so a test has to make it slow.
+- **Where.** `oversToScore()` in `apps/server/src/db/fans.ts`.
 
 ## Where the build differs from the plan
 
