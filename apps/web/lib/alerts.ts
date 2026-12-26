@@ -62,11 +62,17 @@ export const useAlerts = create<AlertsStore>((set) => ({
 
 /** Has the browser ask its push service for an address that our server can send to. */
 async function askBrowser(): Promise<PushSubscription> {
-  const worker = await navigator.serviceWorker.ready;
-  return worker.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: await getPushKey(),
-  });
+  const { pushManager } = await navigator.serviceWorker.ready;
+  const options = { userVisibleOnly: true, applicationServerKey: await getPushKey() };
+  try {
+    return await pushManager.subscribe(options);
+  } catch (error) {
+    // it refuses while it holds an address for another key, which is what our server had before
+    const old = await pushManager.getSubscription();
+    if (!old) throw error;
+    await old.unsubscribe();
+    return pushManager.subscribe(options);
+  }
 }
 
 /** A browser that cannot reach its push service does not say so, it just never answers. */
