@@ -54,7 +54,11 @@ export class Highlights {
     const { matchId, instance, innings } = ball;
     const view = viewOf(this.hub.recentBalls(matchId));
     if (!view) return;
-    const highlights = await this.write(factsAbout(view), view.squads);
+    const facts = factsAbout(view);
+    // with nobody watching, the calls are better kept for when somebody is
+    const highlights = this.hub.isWatched(matchId)
+      ? await this.write(facts, view.squads)
+      : facts.map(ourWords);
     this.keep(matchId, { instance, innings, highlights });
     this.hub.broadcast(matchId, { type: 'innings_summary', instance, innings, highlights });
   }

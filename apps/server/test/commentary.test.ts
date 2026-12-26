@@ -277,6 +277,17 @@ describe('innings highlights', () => {
     });
   });
 
+  it('are in our own words while nobody is watching', async () => {
+    bowled = MATCH.slice(0, end + 1);
+    watched = false;
+    const highlights = new Highlights(llm.asLlm, hub, log);
+    await highlights.afterBall(MATCH[end]!);
+    expect(highlights.of('demo')[0]!.highlights[0]).toMatch(
+      / top scored with \d+ from \d+ balls\.$/,
+    );
+    expect(llm.asked).toHaveLength(0);
+  });
+
   it('come back after a restart without using a model', () => {
     bowled = MATCH;
     const highlights = new Highlights(llm.asLlm, hub, log);
