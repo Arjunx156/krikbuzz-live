@@ -92,7 +92,7 @@ The AI needs no key to run. Without one, commentary comes from a set of phrases,
 
 | Command                                  | What it does                                                                         |
 | ---------------------------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm test`                              | All 693 tests. The contract tests start real servers on fresh Postgres databases     |
+| `pnpm test`                              | All 696 tests. The contract tests start real servers on fresh Postgres databases     |
 | `pnpm test:e2e`                          | Uses the site in a real Chrome, as a phone and as a laptop. Needs `pnpm build` first |
 | `pnpm typecheck`, `pnpm lint`            | Strict types, lint and formatting                                                    |
 | `pnpm smoke --api <url>`                 | Calls every endpoint on a running server                                             |
