@@ -28,6 +28,21 @@ Every deploy builds, applies new migrations and resets the two test logins. The 
 
 One server is enough here. For more than one, give them all the same `REDIS_URL`. [ARCHITECTURE.md](../ARCHITECTURE.md#two-servers-one-match) says how they share a match.
 
+### Or on Azure, which never sleeps
+
+Render's 750 free hours are only just enough for one server, and only if it is alone. Azure for Students gives $100 of credit for a college email address, without a card. The smallest plan that stays on, B1, takes about $13 of it a month.
+
+1. Sign up at [azure.microsoft.com/free/students](https://azure.microsoft.com/free/students).
+2. Open [shell.azure.com](https://shell.azure.com), choose **Bash**, and run:
+
+   ```sh
+   bash <(curl -fsSL https://raw.githubusercontent.com/Arjunx156/krikbuzz-live/main/deploy/azure.sh)
+   ```
+
+It asks for the database address and password and the two AI keys, and prints the new server's address when the match is running there. It uses the container that `.github/workflows/image.yml` builds from `main`. A fork has to change the names at the top of both files.
+
+Two servers can share the database while you move. Each ball is stored once, under one number, so the second server passes on what the first one bowled, about 0.3 seconds later, and takes over when the first one stops. So start the new one, point the website and `uptime.yml` at it, and only then stop the old one.
+
 ## 3. Website: Vercel
 
 1. Import this repository and set the root directory to `apps/web`. `vercel.json` there keeps the pages in Singapore, next to the server.
