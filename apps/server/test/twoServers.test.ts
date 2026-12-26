@@ -1,4 +1,4 @@
-import type { ServerEvent } from '@krikbuzz/shared';
+import { totalRuns, type ServerEvent } from '@krikbuzz/shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createTestDb,
@@ -140,6 +140,28 @@ describe('what fans do on one server and see on the other', () => {
     const [here, there] = await boards();
     expect(there).toEqual(here);
     for (const fan of fans) expect(eventsOf(fan, 'over_result')).toHaveLength(1);
+  });
+
+  it('the result of an over that the other server has scored, also without Redis', async () => {
+    const [first, second] = await startTwo(NO_REDIS);
+    const [, there] = await fansOnBoth([first, second]);
+    const { token } = await first.signupFan();
+    await until(async () => {
+      const { innings, over } = first.sims.get('demo').openWindow();
+      const body = { innings, over, bucket: '6-10' };
+      const res = await first.call('POST', '/api/matches/demo/predictions', { token, body });
+      return res.status === 201;
+    });
+    await there!.until(() => eventsOf(there!, 'leaderboard').length > 0);
+    const board = async (server: TestServer) =>
+      JSON.stringify((await server.call('GET', '/api/matches/demo/leaderboard')).body);
+    await until(async () => (await board(second)) === (await board(first)));
+
+    const results = eventsOf(there!, 'over_result');
+    expect(results).toHaveLength(1);
+    const { innings, over, runs } = results[0]!;
+    const bowled = there!.balls.filter((ball) => ball.innings === innings && ball.over === over);
+    expect(runs).toBe(bowled.reduce((sum, ball) => sum + totalRuns(ball), 0));
   });
 
   it('the number of people watching, added up', async () => {

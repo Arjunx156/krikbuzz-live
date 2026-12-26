@@ -1,13 +1,16 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   bucketOf,
   BUCKETS,
   endsOver,
   pointsFor,
+  totalRuns,
   type Ball,
   type Bucket,
   type LeaderboardRow,
   type OverId,
   type Prediction,
+  type ServerEvent,
 } from '@krikbuzz/shared';
 import type { FanStore } from '../db/fans';
 import { HttpError } from '../errors';
@@ -84,24 +87,34 @@ export class Predictions {
    * is stored, not from memory, means a restart in the middle of an over loses nobody's points.
    */
   async settle(matchId: string, last: Ball | undefined): Promise<void> {
-    if (last) {
-      const overs = await this.store.oversToScore(matchId, last.instance - 1, last.seq);
-      for (const { runs, ...over } of overs) {
-        if (sameOver(over, last) && !endsOver(last)) continue; // still being bowled
-        const actual = bucketOf(runs);
-        const points = Object.fromEntries(BUCKETS.map((pick) => [pick, pointsFor(pick, actual)]));
-        await this.store.scoreOver(matchId, over, points as Record<Bucket, number>);
-        this.hub.broadcast(matchId, { type: 'over_result', ...over, runs, bucket: actual });
-      }
-      if (overs.length === 0 && this.boards.has(matchId)) return; // nobody's points changed
+    const before = this.boards.get(matchId);
+    const overs = last ? await this.store.oversToScore(matchId, last.instance - 1, last.seq) : [];
+    for (const { runs, ...over } of overs) {
+      if (sameOver(over, last!) && !endsOver(last!)) continue; // still being bowled
+      const actual = bucketOf(runs);
+      const points = Object.fromEntries(BUCKETS.map((pick) => [pick, pointsFor(pick, actual)]));
+      await this.store.scoreOver(matchId, over, points as Record<Bucket, number>);
+      this.hub.broadcast(matchId, { type: 'over_result', ...over, runs, bucket: actual });
     }
     const board = await this.refresh(matchId);
+    if (last && before && overs.length === 0) {
+      if (isDeepStrictEqual(board, before)) return; // nobody's points changed
+      // another server scored this over and told its own fans, so we tell ours
+      this.hub.deliver(matchId, this.resultOf(last));
+    }
     if (board.instance === null) return;
     this.hub.broadcast(matchId, {
       type: 'leaderboard',
       instance: board.instance,
       top: board.rows.slice(0, TOP),
     });
+  }
+
+  private resultOf(last: Ball): ServerEvent {
+    const bowled = this.hub.recentBalls(last.matchId).filter((ball) => sameOver(ball, last));
+    const runs = bowled.reduce((sum, ball) => sum + totalRuns(ball), 0);
+    const { instance, innings, over } = last;
+    return { type: 'over_result', instance, innings, over, runs, bucket: bucketOf(runs) };
   }
 }
 
