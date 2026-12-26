@@ -65,18 +65,18 @@ The ball is stored before it is sent. That costs a few milliseconds and means no
 
 ### Where the time goes
 
-Measured on the live site on Dec 25, with 100 fans connected.
+Measured on the live site on Dec 26, with 100 fans connected.
 
-| Step                                                       | Half of the balls | 95% of the balls |
-| ---------------------------------------------------------- | ----------------- | ---------------- |
-| Work the ball out, store it, and hand it to every socket   | 7 ms              | 20 ms            |
-| Of that, storing it, from Render to Supabase in one region | 4 ms              | 12 ms            |
-| Of that, handing the same string to 100 sockets            | 2 ms              | 6 ms             |
-| From Singapore to a laptop in India                        | 71 ms             | 80 ms            |
-| From Singapore to GitHub's network                         | 124 ms            | 130 ms           |
-| From the phone's socket to its screen                      | 1 ms              | 2 ms             |
+| Step                                                     | Half of the balls | 95% of the balls |
+| -------------------------------------------------------- | ----------------- | ---------------- |
+| Work the ball out, store it, and hand it to every socket | 15 ms             | 46 ms            |
+| Of that, storing it, from Malaysia to Singapore          | 10 ms             | 15 ms            |
+| Of that, handing the same string to 100 sockets          | 2 ms              | 26 ms            |
+| From Malaysia to a laptop in India                       | 69 ms             | 117 ms           |
+| From Malaysia to GitHub's network                        | 92 ms             | 125 ms           |
+| From the phone's socket to its screen                    | 1 ms              | 2 ms             |
 
-Nearly all of it is distance. Singapore is the nearest place to India where Render has servers, and the database sits next to it, because every ball goes there first.
+Nearly all of it is distance. The database is in Singapore. Azure refused that region to this student account, so the server is in Malaysia, right next to it. That matters because every ball goes to the database first.
 
 ## Opening the page
 

@@ -102,21 +102,21 @@ The AI needs no key to run. Without one, commentary comes from a set of phrases,
 
 ## How fast it is
 
-100 clients against the live server in Singapore for three minutes, with predictions, chat and AI all running. A third of the way in, 20 of them lose their connection for three balls and come back. Both runs are from Dec 25.
+100 clients against the live server in Malaysia for three minutes, with predictions, chat and AI all running. A third of the way in, 20 of them lose their connection for three balls and come back. Both runs are from Dec 26.
 
 |                                   | From a laptop in India | From GitHub's network | Limit            |
 | --------------------------------- | ---------------------- | --------------------- | ---------------- |
-| Balls delivered                   | 7,550                  | 7,655                 |                  |
+| Balls delivered                   | 7,750                  | 7,550                 |                  |
 | Missing, repeated or out of order | 0                      | 0                     | 0                |
-| Delivery time, p50 / p95 / p99    | 71 / 80 / 92 ms        | 124 / 130 / 133 ms    | p95 under 300 ms |
-| Slowest single delivery           | 370 ms                 | 348 ms                | 1000 ms          |
+| Delivery time, p50 / p95 / p99    | 69 / 117 / 159 ms      | 92 / 125 / 254 ms     | p95 under 300 ms |
+| Slowest single delivery           | 845 ms                 | 255 ms                | 1000 ms          |
 | Longest wait between two balls    | 2.5 s                  | 2.5 s                 | 3 s              |
-| Slowest catch-up after a drop     | 99 ms                  | 241 ms                | 1000 ms          |
-| 50 balls to someone arriving late | 175 ms                 | 479 ms                | 1000 ms          |
+| Slowest catch-up after a drop     | 34 ms                  | 21 ms                 | 1000 ms          |
+| 50 balls to someone arriving late | 106 ms                 | 175 ms                | 1000 ms          |
 
-The laptop is on Wi-Fi, so its numbers move around. Half an hour earlier its slowest delivery took 551 ms, and in the very first run, on Dec 21, one ball was 9.7 seconds late. [How we know that was the Wi-Fi](docs/WALKTHROUGH_NOTES.md#8-a-ball-took-97-seconds-to-arrive-dec-21).
+The laptop is on Wi-Fi, so its slowest delivery moves around. The day before it was 370 ms, and in the very first run, on Dec 21, one ball was 9.7 seconds late. [How we know that was the Wi-Fi](docs/WALKTHROUGH_NOTES.md#8-a-ball-took-97-seconds-to-arrive-dec-21).
 
-Checking a password is slow on purpose, so that a stolen list of them is worth little. When ten people log in to the live server at the same instant, the last of them waits 5 s, and the match goes on: the longest gap between two balls was 2.6 s.
+Checking a password is slow on purpose, so that a stolen list of them is worth little. When ten people log in to the live server at the same instant, the last of them waits 2.8 s, and the match goes on: the longest gap between two balls was 2.6 s.
 
 How big can the crowd get? In a container as small as the free plan, one server got every ball to 1,000 fans in about half a second, and two servers did it in 185 ms. [docs/SCALING.md](docs/SCALING.md) has the whole table, and what happened when servers were killed under 100 fans.
 
