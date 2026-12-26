@@ -32,5 +32,5 @@ jobs:
       - run: |
           docker build --build-arg GIT_COMMIT="$GITHUB_SHA" \
             --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
-            --tag "$IMAGE:latest" --tag "$IMAGE:${GITHUB_SHA::7}" .
+            --tag "$IMAGE:latest" --tag "$IMAGE:v$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}" .
           docker push --all-tags "$IMAGE"
