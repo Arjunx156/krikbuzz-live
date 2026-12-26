@@ -128,7 +128,7 @@ How big can the crowd get? In a container as small as the free plan, one server 
 - **The score never waits for it.** A ball goes out first. Its line of commentary follows when it is ready, and lines a model wrote are marked "AI".
 - **It stays inside free limits.** The server counts its own calls, writes three balls at a time, keeps part of the allowance for questions and chat, and moves to the second provider when the first is busy.
 
-`pnpm eval:live` puts that to the test. It asks the live server 40 questions about the match being played, one of them in Hindi, and works out the right answers itself, from the balls: 21 that code should answer, 4 that need a model and 15 that must be refused. The last run, on Dec 25, got 40 of 40. The one before it got 34, because testing had used up the day's free calls: six questions were told "I can't answer that one right now", and none got a wrong answer. Questions now have a bigger share of those calls, and a third model to go to.
+`pnpm eval:live` puts that to the test. It asks the live server 40 questions about the match being played, one of them in Hindi, and works out the right answers itself, from the balls: 21 that code should answer, 4 that need a model and 15 that must be refused. The last two runs, on Dec 25 and 26, got 40 of 40. The one before them got 34, because testing had used up the day's free calls: six questions were told "I can't answer that one right now", and none got a wrong answer. Questions now have a bigger share of those calls, and a third model to go to.
 
 ## How the brief was read
 
