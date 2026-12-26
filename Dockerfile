@@ -12,4 +12,5 @@ ENV GIT_COMMIT=$GIT_COMMIT
 USER node
 HEALTHCHECK --start-period=20s --start-interval=1s \
   CMD node -e "fetch('http://localhost:8080/api/health').catch(() => process.exit(1))"
-CMD ["node", "dist/index.js"]
+# New migrations first. One that fails or gets stuck changes nothing, and the match goes on without it.
+CMD timeout 30 node dist/migrate.js; exec node dist/index.js

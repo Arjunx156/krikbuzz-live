@@ -3,24 +3,21 @@ import { startServer } from './server';
 
 const SHUTDOWN_LIMIT_MS = 10_000;
 
-const server = await startServer(loadEnv());
+const starting = startServer(loadEnv());
 
 let closing = false;
-function shutdown(signal: string): void {
+async function shutdown(signal: string): Promise<void> {
   if (closing) return;
   closing = true;
   const startedAt = performance.now();
-  server.app.log.info({ signal }, 'shutting_down');
   setTimeout(() => process.exit(1), SHUTDOWN_LIMIT_MS).unref();
-  server.close().then(
-    () => {
-      server.app.log.info({ ms: Math.round(performance.now() - startedAt) }, 'shut_down');
-      process.exit(0);
-    },
-    () => process.exit(1),
-  );
+  const { app, close } = await starting; // a host can change its mind before we are up
+  app.log.info({ signal }, 'shutting_down');
+  await close();
+  app.log.info({ ms: Math.round(performance.now() - startedAt) }, 'shut_down');
+  process.exit(0);
 }
 
-// Render sends SIGTERM on every deploy
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+// every host sends this before a deploy or a restart
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
