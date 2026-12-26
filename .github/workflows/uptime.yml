@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  API: https://krikbuzz-api-pd23.onrender.com
+  API: https://krikbuzz-live-api.azurewebsites.net
   SITE: https://krikbuzz-match.vercel.app
   # a deploy or a nap takes about a minute, and only a longer silence is worth an email
   CURL: curl --fail-with-body --silent --show-error --max-time 60 --retry 5 --retry-delay 20 --retry-all-errors

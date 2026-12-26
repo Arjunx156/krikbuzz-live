@@ -8,8 +8,8 @@ The match is simulated. Every team and player is invented.
 
 **Watch it:** [krikbuzz-match.vercel.app](https://krikbuzz-match.vercel.app/match/demo). No login needed.
 
-**The server:** [krikbuzz-api-pd23.onrender.com](https://krikbuzz-api-pd23.onrender.com/api/matches), and [how it is doing right now](https://krikbuzz-match.vercel.app/status).
-The REST API also answers at the address of the site. The WebSocket is only on the server: `wss://krikbuzz-api-pd23.onrender.com/ws?matchId=demo`.
+**The server:** [krikbuzz-live-api.azurewebsites.net](https://krikbuzz-live-api.azurewebsites.net/api/matches), and [how it is doing right now](https://krikbuzz-match.vercel.app/status).
+The REST API also answers at the address of the site. The WebSocket is only on the server: `wss://krikbuzz-live-api.azurewebsites.net/ws?matchId=demo`.
 
 [![Tests](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/ci.yml/badge.svg)](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/ci.yml) [![Uptime](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/uptime.yml/badge.svg)](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/uptime.yml)
 
@@ -37,20 +37,20 @@ Admin, `admin@example.com`:
 
 "Live" means you can try it on the links above.
 
-|       | Feature                                                      | Status         | How to check on the live link                                                                                                                                                                                                   |
-| ----- | ------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1    | Sign up, log in, fan and admin roles                         | Live           | Log in with either account above. A fan gets `403` from `/simulate`, and nobody logged in gets `401`                                                                                                                            |
-| M2    | Ball-by-ball feed with a correct score                       | Live           | [The match](https://krikbuzz-match.vercel.app/match/demo). For the API, take `lastSeq` from [`/api/matches`](https://krikbuzz-api-pd23.onrender.com/api/matches) and ask `/api/matches/demo/balls?since=` a few balls before it |
-| M3    | Every ball to every fan within a second, replay on reconnect | Live           | Turn flight mode on for ten seconds and off again, or `pnpm load --url wss://krikbuzz-api-pd23.onrender.com/ws --clients 100 --seconds 180`                                                                                     |
-| M4    | Predictions and leaderboard                                  | Live           | Pick a box in Predict and wait for that over to finish                                                                                                                                                                          |
-| M5    | Fan chat with moderation                                     | Live           | Send six messages quickly for a `429`, or an insult for a `422`                                                                                                                                                                 |
-| M6    | AI commentary and Ask the match                              | Live           | Lines a model wrote are marked "AI". Ask "Who is the top scorer?", open the working, then ask "Who will win?"                                                                                                                   |
-| M7    | Web client for phones and laptops                            | Live           | [Open it](https://krikbuzz-match.vercel.app) on a phone                                                                                                                                                                         |
-| G1    | Two servers with Redis                                       | Done, not live | `docker compose --profile two up --build`, then kill one. The live site runs one server, because [one is enough and it is one thing less to fail](ARCHITECTURE.md#two-servers-one-match)                                        |
-| G2    | Three highlights after each innings                          | Live           | In the feed when an innings ends, or at [`GET /api/matches/demo/highlights`](https://krikbuzz-api-pd23.onrender.com/api/matches/demo/highlights)                                                                                |
-| Bonus | Push notifications for wickets                               | Live           | Press the bell at the top of the match, then close the tab. Not in a private window: browsers have no notifications there. On an iPhone, add the site to the home screen first                                                  |
-| Bonus | Offline scorecard                                            | Live           | Open the match, turn on flight mode and reload                                                                                                                                                                                  |
-| Bonus | Voice Ask                                                    | Live           | Press the microphone in Ask, in Chrome, Edge or Safari. The browser's own speech service does the listening                                                                                                                     |
+|       | Feature                                                      | Status         | How to check on the live link                                                                                                                                                                                                        |
+| ----- | ------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1    | Sign up, log in, fan and admin roles                         | Live           | Log in with either account above. A fan gets `403` from `/simulate`, and nobody logged in gets `401`                                                                                                                                 |
+| M2    | Ball-by-ball feed with a correct score                       | Live           | [The match](https://krikbuzz-match.vercel.app/match/demo). For the API, take `lastSeq` from [`/api/matches`](https://krikbuzz-live-api.azurewebsites.net/api/matches) and ask `/api/matches/demo/balls?since=` a few balls before it |
+| M3    | Every ball to every fan within a second, replay on reconnect | Live           | Turn flight mode on for ten seconds and off again, or `pnpm load --url wss://krikbuzz-live-api.azurewebsites.net/ws --clients 100 --seconds 180`                                                                                     |
+| M4    | Predictions and leaderboard                                  | Live           | Pick a box in Predict and wait for that over to finish                                                                                                                                                                               |
+| M5    | Fan chat with moderation                                     | Live           | Send six messages quickly for a `429`, or an insult for a `422`                                                                                                                                                                      |
+| M6    | AI commentary and Ask the match                              | Live           | Lines a model wrote are marked "AI". Ask "Who is the top scorer?", open the working, then ask "Who will win?"                                                                                                                        |
+| M7    | Web client for phones and laptops                            | Live           | [Open it](https://krikbuzz-match.vercel.app) on a phone                                                                                                                                                                              |
+| G1    | Two servers with Redis                                       | Done, not live | `docker compose --profile two up --build`, then kill one. The live site runs one server, because [one is enough and it is one thing less to fail](ARCHITECTURE.md#two-servers-one-match)                                             |
+| G2    | Three highlights after each innings                          | Live           | In the feed when an innings ends, or at [`GET /api/matches/demo/highlights`](https://krikbuzz-live-api.azurewebsites.net/api/matches/demo/highlights)                                                                                |
+| Bonus | Push notifications for wickets                               | Live           | Press the bell at the top of the match, then close the tab. Not in a private window: browsers have no notifications there. On an iPhone, add the site to the home screen first                                                       |
+| Bonus | Offline scorecard                                            | Live           | Open the match, turn on flight mode and reload                                                                                                                                                                                       |
+| Bonus | Voice Ask                                                    | Live           | Press the microphone in Ask, in Chrome, Edge or Safari. The browser's own speech service does the listening                                                                                                                          |
 
 ## The hard problems, and how they are solved
 
@@ -92,7 +92,7 @@ The AI needs no key to run. Without one, commentary comes from a set of phrases,
 
 | Command                                  | What it does                                                                         |
 | ---------------------------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm test`                              | All 696 tests. The contract tests start real servers on fresh Postgres databases     |
+| `pnpm test`                              | All 699 tests. The contract tests start real servers on fresh Postgres databases     |
 | `pnpm test:e2e`                          | Uses the site in a real Chrome, as a phone and as a laptop. Needs `pnpm build` first |
 | `pnpm typecheck`, `pnpm lint`            | Strict types, lint and formatting                                                    |
 | `pnpm smoke --api <url>`                 | Calls every endpoint on a running server                                             |
@@ -167,15 +167,16 @@ How big can the crowd get? In a container as small as the free plan, one server 
 | Dec 25       | Claude Code                         | Find out what breaks first, with crowds and killed servers     | `docs/SCALING.md`                                       | The first draft had guessed: connections and memory. Measured, memory hardly moves and sending is what breaks                                                                                                                                                                                     |
 | Dec 25       | Claude Code                         | Find out why Ask went quiet in the evening                     | `apps/server/src/ai/llm.ts`                             | Testing had used up the day's free calls, and commentary had taken most of them. Commentary has our own phrases to fall back on, a question has nothing, so questions now get most of the quick calls                                                                                             |
 | Dec 25       | Claude Code                         | Find out why one browser test failed once and then passed      | `apps/web/lib/api.ts`                                   | It was a real bug. When the time ran out halfway through an answer, the page took an empty object for a match and crashed. Half an answer now counts as none                                                                                                                                      |
+| Dec 26       | Claude Code                         | Move the live server to a host that will not switch it off     | `deploy/azure.sh`, `apps/server/src/net.ts`             | The login limit could be fooled on the new host with a made-up address, which only showed when it was tried there. It now reads the one header that the host always overwrites                                                                                                                    |
 
 ## Known limits
 
-- The free host puts the server to sleep after 15 minutes without a visitor, so the database visits it every 5 minutes. If it ever does sleep, it takes about a minute to wake and carries on from the last stored ball.
-- The free host has a tenth of a processor core. That is plenty for a few hundred fans, and [too little for a few thousand](docs/SCALING.md).
+- The server runs on the smallest Azure plan that never sleeps, paid for with student credit. Until Dec 26 it was on Render's free plan, whose hours would have [run out before New Year](docs/WALKTHROUGH_NOTES.md#36-the-free-host-was-about-to-switch-us-off-dec-26).
+- One core is plenty for a few hundred fans, and [too little for a hundred thousand](docs/SCALING.md).
 - After a deploy the people watching wait about 8 seconds for the next ball. The page then gets every ball it missed, so nothing is lost.
 - The AI runs on free calls, about 800 a day. When they run out, commentary uses our own phrases, Ask still answers the common questions, and the word filter guards the chat alone.
 - The match page loads 194 KB of JavaScript, over the target of 170. About 150 KB of that is React and Next.js.
 - Balls are kept for the newest 50 matches, a little over eight hours of play.
-- The live site runs one server. A second one is [built and tested](ARCHITECTURE.md#two-servers-one-match), and would need a second free host to live on.
+- The live site runs one server. A second one is [built and tested](ARCHITECTURE.md#two-servers-one-match), and is how the server moved from Render to Azure without missing a ball.
 
 Engineered by [Arjun Krishnan](https://github.com/Arjunx156)

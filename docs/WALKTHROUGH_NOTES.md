@@ -259,6 +259,15 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Lesson.** A test that fails once and then passes has still failed once. Its error said more than running it again did.
 - **Where.** `api()` in `apps/web/lib/api.ts`, and `apps/web/test/api.test.ts`.
 
+## 36. The free host was about to switch us off (Dec 26)
+
+- **Symptom.** None yet. Render's billing page said 646 of the month's 750 free hours were used, with 139 still to go until New Year. When they run out, Render stops every free server until the first of the month. That would have been on Dec 28, in the middle of the judging.
+- **Cause.** The hours belong to the account, not to a server. An old project of mine was being visited by a monitor every five minutes, so it never slept and used as many hours as the match did.
+- **Fix.** The server moved to Azure, on student credit, where the smallest plan stays on. For a while both servers ran on one database. That was already safe, because each ball is stored under one number and only one server can take it. The second one passes on what the first one bowled. In a rehearsal with 40 fans the first server was stopped, and the longest wait for a ball was 2.8 seconds.
+- **What the move broke.** The limit on logins counts per address, and behind a proxy the address is in a header. On Azure we first read `x-client-ip`, and 34 wrong passwords with 34 made-up addresses all got through. Azure passes that header on as it came. `client-ip` is the one it always overwrites. It also has the port in it, which is different every time and has to be cut off.
+- **Lesson.** Read the small print of a free plan for the whole time it has to last. And try to break the limits again after every move, because the code had not changed and still stopped working.
+- **Where.** `clientIp()` in `apps/server/src/net.ts`, `deploy/azure.sh`, and `dueAfterOthers()` in `apps/server/src/sim/runner.ts`.
+
 ## Where the build differs from the plan
 
 `CLAUDE.md` was written before the first line of code. These parts of it were changed on purpose.
@@ -266,6 +275,7 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 | The plan                                                             | What was built                                                        | Why                                                                                                                        |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Neon for the database                                                | Supabase                                                              | Neon's free hours run out in the middle of January                                                                         |
+| Render for the server                                                | Azure, after five days on Render                                      | the free hours would have run out during the judging (entry 36)                                                            |
 | `bcryptjs`                                                           | `bcrypt`                                                              | the first one hashes on the thread that bowls (entry 3)                                                                    |
 | A leader with a 10 second lock in Redis                              | the database decides who bowls                                        | when a leader dies, its lock takes up to 10 s to run out, and the contest wants a ball every 3 s                           |
 | Without a model, hold back a fan who was blocked in the last 24 h    | let the message through once the word filter has                      | a judge who tries an insult first and a normal message second would find the chat broken whenever a free limit has run out |
