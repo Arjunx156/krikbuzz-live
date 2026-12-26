@@ -1,6 +1,9 @@
 import { bucketOf, pointsFor, totalRuns, type Bucket } from '@krikbuzz/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Predictions } from '../src/predictions/service';
+import { headerFor } from '../src/sim/runner';
 import { createTestDb, startTestServer, until, type TestServer } from './helpers';
+import { bowlMatch } from './match';
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 let server: TestServer;
@@ -150,6 +153,34 @@ describe('scoring', () => {
     const points = leaderboard.map((row: { points: number }) => row.points);
     expect(points).toEqual([...points].sort((a, b) => b - a));
     await screen.close();
+  });
+
+  it('leaves an over alone that has only begun, when a slow server ends the one before it', async () => {
+    const { store, fans, users, hub } = server;
+    const header = headerFor(1, 'live');
+    await store.ensureMatch('late', 1, header);
+    const balls = bowlMatch(20261221, 30).map((ball) => ({ ...ball, matchId: 'late' }));
+    const [first, second] = [0, 1].map((over) => balls.filter((ball) => ball.over === over));
+    const bowl = async (some: typeof balls) => {
+      for (const ball of some) {
+        expect(await store.insertBall(ball, ball.seq - 1, header)).toBe(ball.seq);
+      }
+    };
+    const user = await users.create({ email: 'slow@test.dev', name: 'Slow', passwordHash: 'x' });
+    const points = async () => (await fans.predictionsOf('late', user!.id))[0]!.points;
+
+    await bowl(first!.slice(0, -1));
+    await fans.addPrediction('late', { instance: 1, innings: 1, over: 1 }, user!.id, '6-10');
+    // another server is already two balls ahead of us
+    await bowl([first!.at(-1)!, ...second!.slice(0, 2)]);
+    const predictions = new Predictions(fans, hub);
+    await predictions.settle('late', first!.at(-1));
+    expect(await points()).toBeNull();
+
+    await bowl(second!.slice(2));
+    await predictions.settle('late', second!.at(-1));
+    const runs = second!.reduce((sum, ball) => sum + totalRuns(ball), 0);
+    expect(await points()).toBe(pointsFor('6-10', bucketOf(runs)));
   });
 
   it('loses nobody a point when the server restarts in the middle of the over', async () => {

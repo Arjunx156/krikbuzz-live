@@ -86,10 +86,14 @@ export class FanStore {
     return rows.map(toPrediction);
   }
 
-  /** Overs that have balls and predictions without points, with the runs each has gone for. */
+  /**
+   * Overs that have balls and predictions without points, with the runs each has gone for. Only up
+   * to one ball, because another server may already have stored the start of the next over.
+   */
   async oversToScore(
     matchId: string,
     fromInstance: number,
+    upToSeq: number,
   ): Promise<(OverId & { runs: number })[]> {
     const { rows } = await this.pool.query<OverId & { runs: number }>(
       `select p.instance, p.innings, p.over_no as "over",
@@ -99,10 +103,10 @@ export class FanStore {
          where match_id = $1 and instance >= $2 and points is null
        ) p
        join balls b on b.match_id = $1 and b.instance = p.instance
-         and b.innings = p.innings and b.over_no = p.over_no
+         and b.innings = p.innings and b.over_no = p.over_no and b.seq <= $3
        group by p.instance, p.innings, p.over_no
        order by p.instance, p.innings, p.over_no`,
-      [matchId, fromInstance],
+      [matchId, fromInstance, upToSeq],
     );
     return rows;
   }

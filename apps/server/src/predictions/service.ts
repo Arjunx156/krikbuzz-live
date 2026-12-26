@@ -85,7 +85,7 @@ export class Predictions {
    */
   async settle(matchId: string, last: Ball | undefined): Promise<void> {
     if (last) {
-      const overs = await this.store.oversToScore(matchId, last.instance - 1);
+      const overs = await this.store.oversToScore(matchId, last.instance - 1, last.seq);
       for (const { runs, ...over } of overs) {
         if (sameOver(over, last) && !endsOver(last)) continue; // still being bowled
         const actual = bucketOf(runs);
