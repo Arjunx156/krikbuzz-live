@@ -215,6 +215,44 @@ describe('GET /api/matches/:id/balls', () => {
   });
 });
 
+describe('a body that is too big', () => {
+  it('is 413, and the connection stays open for the rest of it', async () => {
+    const response = await fetch(`http://127.0.0.1:${server.port}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'a'.repeat(300_000) }),
+    });
+    expect(response.status).toBe(413);
+    expect(response.headers.get('connection')).not.toBe('close');
+  });
+});
+
+describe('zipping', () => {
+  const get = (path: string, encoding: string) =>
+    fetch(`http://127.0.0.1:${server.port}${path}`, { headers: { 'accept-encoding': encoding } });
+
+  it('sends big answers at a fraction of their size, to those who can unzip them', async () => {
+    const path = '/api/matches/demo/balls?since=0';
+    const zipped = await get(path, 'gzip, br');
+    const plain = await get(path, 'identity');
+    expect(zipped.headers.get('content-encoding')).toBe('gzip');
+    expect(plain.headers.get('content-encoding')).toBeNull();
+    for (const { headers } of [zipped, plain]) {
+      expect(headers.get('vary')).toContain('Accept-Encoding');
+    }
+    const size = Number(zipped.headers.get('content-length'));
+    const [{ balls }, text] = [(await zipped.json()) as any, await plain.text()];
+    expect(balls[0]).toEqual(JSON.parse(text).balls[0]);
+    expect(size).toBeLessThan(text.length / 5);
+  });
+
+  it('leaves small ones alone', async () => {
+    const health = await get('/api/health', 'gzip');
+    expect(health.headers.get('content-encoding')).toBeNull();
+    expect(await health.json()).toEqual({ status: 'ok' });
+  });
+});
+
 describe('GET /api/matches/:id/snapshot', () => {
   it('has the match, all its balls and the highlights, zipped or not', async () => {
     const zipped = await server.call('GET', '/api/matches/demo/snapshot');

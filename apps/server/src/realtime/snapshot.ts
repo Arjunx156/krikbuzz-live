@@ -1,10 +1,8 @@
-import { promisify } from 'node:util';
-import { gzip } from 'node:zlib';
 import type { MatchSummary } from '@krikbuzz/shared';
 import { TEAMS } from '../sim/players';
+import { zip } from '../zip';
 import type { Hub } from './hub';
 
-const zip = promisify(gzip);
 /** The end of the match before, so a page opened early in a new one is not empty. */
 const FROM_LAST_MATCH = 12;
 /** Every side in batting order, so a scorecard can say who is still to come. */

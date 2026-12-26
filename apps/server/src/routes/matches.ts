@@ -5,6 +5,7 @@ import type { Highlights } from '../ai/highlights';
 import type { Hub } from '../realtime/hub';
 import type { Snapshots } from '../realtime/snapshot';
 import type { SimulatorManager } from '../sim/manager';
+import { canUnzip } from '../zip';
 
 const MAX_BALLS = 1000;
 
@@ -48,8 +49,7 @@ export function matchRoutes(
       .header('cache-control', 'no-store')
       .header('vary', 'Origin, Accept-Encoding')
       .type('application/json');
-    const canUnzip = /\bgzip\b/.test(String(request.headers['accept-encoding']));
-    return canUnzip
+    return canUnzip(request)
       ? reply.header('content-encoding', 'gzip').send(await zipped)
       : reply.send(json);
   });

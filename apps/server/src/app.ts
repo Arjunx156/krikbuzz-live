@@ -30,6 +30,7 @@ import { pushRoutes } from './routes/push';
 import { simulateRoutes } from './routes/simulate';
 import { statusRoutes } from './routes/status';
 import type { SimulatorManager } from './sim/manager';
+import { zipBigAnswers } from './zip';
 
 const FOREIGN_KEY_VIOLATION = '23503';
 
@@ -53,6 +54,7 @@ export function createServer(env: Env): FastifyInstance {
   return Fastify({
     logger: env.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 16 * 1024,
+    requestTimeout: 60_000, // or a body that never ends holds its connection for ever
     requestIdHeader: 'x-request-id',
     // the uptime pings would drown out everything else
     logController: new LogController({
@@ -71,6 +73,7 @@ export async function registerRoutes(app: FastifyInstance, deps: AppDeps): Promi
   });
   useErrorShape(app);
   acceptEmptyJson(app);
+  zipBigAnswers(app);
 
   await app.register(helmet, { crossOriginResourcePolicy: { policy: 'cross-origin' } });
   await app.register(cors, {
@@ -128,6 +131,10 @@ function useErrorShape(app: FastifyInstance): void {
     if (status === 429) {
       const message = 'Too many attempts. Wait a minute and try again.';
       return reply.code(429).send({ error: 'rate_limited', message });
+    }
+    if (status === 413) {
+      // hanging up while the body is still coming makes Azure's proxy answer 502 in our place
+      reply.removeHeader('connection');
     }
     if (status < 500) {
       return reply.code(status).send({ error: 'bad_request', message: err.message });
