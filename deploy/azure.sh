@@ -51,7 +51,7 @@ trap 'rm -f "$settings"' EXIT
 export DATABASE_URL PGPASSWORD GROQ_API_KEY GEMINI_API_KEY JWT_SECRET SITE region
 jq -n '{
   WEBSITES_PORT: "8080", PORT: "8080", NODE_ENV: "production", REGION: env.region,
-  CORS_ORIGINS: "\(env.SITE),http://localhost:3000", CLIENT_IP_HEADER: "x-client-ip",
+  CORS_ORIGINS: "\(env.SITE),http://localhost:3000", CLIENT_IP_HEADER: "client-ip",
   DATABASE_URL: env.DATABASE_URL, PGPASSWORD: env.PGPASSWORD, JWT_SECRET: env.JWT_SECRET,
   GROQ_API_KEY: env.GROQ_API_KEY, GEMINI_API_KEY: env.GEMINI_API_KEY
 } | with_entries(select(.value != ""))' >"$settings"

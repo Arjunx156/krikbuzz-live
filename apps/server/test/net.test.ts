@@ -12,9 +12,17 @@ describe('clientIp', () => {
   });
 
   it('takes the name of that header from the environment', () => {
-    vi.stubEnv('CLIENT_IP_HEADER', 'x-client-ip');
-    const headers = { 'cf-connecting-ip': '6.6.6.6', 'x-client-ip': '49.37.1.2' };
+    vi.stubEnv('CLIENT_IP_HEADER', 'client-ip');
+    const headers = { 'cf-connecting-ip': '6.6.6.6', 'client-ip': '49.37.1.2' };
     expect(clientIp(headers, PROXY)).toBe('49.37.1.2');
+  });
+
+  it.each([
+    ['49.37.1.2:51234', '49.37.1.2'],
+    ['[2a09:bac1::5]:51234', '2a09:bac1::5'],
+    ['2a09:bac1::5', '2a09:bac1::5'],
+  ])('is the same visitor on every connection: %s', (sent, address) => {
+    expect(clientIp({ 'cf-connecting-ip': sent }, PROXY)).toBe(address);
   });
 
   it('falls back to the first forwarded address, then to the socket', () => {
