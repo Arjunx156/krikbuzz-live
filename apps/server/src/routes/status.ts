@@ -19,7 +19,7 @@ export function statusRoutes(
       uptimeS: Math.round(process.uptime()),
       region: process.env.REGION ?? 'local',
       nodeVersion: process.version,
-      commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'dev',
+      commit: (process.env.RENDER_GIT_COMMIT ?? process.env.GIT_COMMIT)?.slice(0, 7) ?? 'dev',
       memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
       sim: sims.get(DEMO).status(),
       ws: {

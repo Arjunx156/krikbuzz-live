@@ -1,0 +1,36 @@
+name: image
+
+# The server as a container, for a host that runs one. deploy/azure.sh does. A host only picks up a
+# new image when it restarts the server, so this never interrupts a match.
+on:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - apps/server/**
+      - packages/shared/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/arjunx156/krikbuzz-server
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "${{ github.token }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+      - run: |
+          docker build --build-arg GIT_COMMIT="$GITHUB_SHA" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --tag "$IMAGE:latest" --tag "$IMAGE:${GITHUB_SHA::7}" .
+          docker push --all-tags "$IMAGE"
