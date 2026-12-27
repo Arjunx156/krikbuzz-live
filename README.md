@@ -9,7 +9,7 @@ The match is simulated. Every team and player is invented.
 **Watch it:** [krikbuzz-match.vercel.app](https://krikbuzz-match.vercel.app/match/demo). No login needed.
 
 **The server:** [krikbuzz-live-api.azurewebsites.net](https://krikbuzz-live-api.azurewebsites.net/api/matches), and [how it is doing right now](https://krikbuzz-match.vercel.app/status).
-The WebSocket is `wss://krikbuzz-live-api.azurewebsites.net/ws?matchId=demo`. The API and the WebSocket also answer at the address of the site, at `/api` and `/ws`, so either address is enough.
+The WebSocket is `wss://krikbuzz-live-api.azurewebsites.net/ws?matchId=demo`. The API and the WebSocket also answer at the address of the site, at `/api` and `/ws`. For more than five minutes at a time, take the server's own address: Vercel ends each socket at the site after that long, and `since` brings back what was missed.
 
 [![Tests](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/ci.yml/badge.svg)](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/ci.yml) [![Uptime](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/uptime.yml/badge.svg)](https://github.com/Arjunx156/krikbuzz-live/actions/workflows/uptime.yml)
 
