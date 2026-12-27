@@ -285,6 +285,14 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Lesson.** The same as in entry 35, the other way round: a test that fails once has a reason, even when the reason is in the test.
 - **Where.** `apps/server/test/twoServers.test.ts`.
 
+### 39. The live link had no WebSocket (Dec 27)
+
+- **Symptom.** `wss://krikbuzz-match.vercel.app/ws` answered 404. The match page never noticed, because it opens its socket on the server itself. A tester who puts `/ws` behind the link they were given would have found nothing.
+- **Cause.** The website and the server have two addresses. The site passed `/api` on with a rewrite, and a comment said that Vercel does not do that for a socket. That was true for rewrites, and still is: the server gets an ordinary request and says 404.
+- **Fix.** Vercel's own functions can hold a socket since October 2026. A route at `/ws` opens one to the server and hands every message through, both ways, with our close codes. It adds one hop, so the page still goes to the server directly. Vercel closes each of these after five minutes, and then `since` does what it is there for.
+- **Lesson.** Try the address you hand in, exactly as somebody else would use it, and not only the page behind it.
+- **Where.** `apps/web/app/ws/route.ts`, and the last test in `apps/web/e2e/watch.spec.ts`.
+
 ## Where the build differs from the plan
 
 `CLAUDE.md` was written before the first line of code. These parts of it were changed on purpose.
