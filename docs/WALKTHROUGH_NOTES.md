@@ -277,6 +277,14 @@ What broke, why, and how it was fixed. Newest last. Entries 11 to 13 are about d
 - **Lesson.** Every other check ran with both servers on time, and passed. The bug needed one of them to be slow, so a test has to make it slow.
 - **Where.** `oversToScore()` in `apps/server/src/db/fans.ts`.
 
+### 38. The last check before handing in was red (Dec 27, `09548da`)
+
+- **Symptom.** A commit that only changed the README failed one of 705 tests: "expected 14 to be 4". The same test had passed on the two commits before it.
+- **Cause.** The test puts a fan on the second server in the middle of an over, lets them predict the next one, and compares the result with the balls that fan saw. It took the first result that came. When an earlier test had left a prediction for the over still being bowled, that one came first: 14 runs, of which the fan had only seen the last 4. The server was right. Repeated with three copies at once, the old test failed 9 times out of 39.
+- **Fix.** It waits for the result of the over the fan predicted. The overs in it are also longer now, because at 50 ms a ball a whole over was as short as the second server's delay. Then it passed 30 out of 30, and it still fails when the line it is there for is taken out.
+- **Lesson.** The same as in entry 35, the other way round: a test that fails once has a reason, even when the reason is in the test.
+- **Where.** `apps/server/test/twoServers.test.ts`.
+
 ## Where the build differs from the plan
 
 `CLAUDE.md` was written before the first line of code. These parts of it were changed on purpose.
