@@ -24,7 +24,7 @@ const config: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   // The page talks to the API directly. This is for anybody who only has the address of the site.
-  // The socket is not in it, because Vercel does not pass one on.
+  // A rewrite does not pass a socket on, so that has a route of its own in app/ws.
   rewrites: () => Promise.resolve([{ source: '/api/:path*', destination: `${api}/api/:path*` }]),
   headers: () =>
     Promise.resolve([

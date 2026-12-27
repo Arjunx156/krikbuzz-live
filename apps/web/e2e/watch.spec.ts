@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { WebSocket } from 'ws';
 
 test('anyone can watch, and the score keeps moving', async ({ page }) => {
   await page.goto('/match/demo');
@@ -56,4 +57,21 @@ test('the API answers at the address of the site too', async ({ request }) => {
   expect(await health.json()).toEqual({ status: 'ok' });
   const wrong = await request.post('/api/auth/login', { data: {} });
   expect(wrong.status()).toBe(400);
+});
+
+test('the WebSocket answers at the address of the site too', async ({ request, baseURL }) => {
+  test.skip(!process.env.BASE_URL, 'only Vercel can open a socket for a Next.js route');
+  const answer = await request.get('/api/matches');
+  const { matches } = (await answer.json()) as { matches: { id: string; lastSeq: number }[] };
+  const since = matches.find(({ id }) => id === 'demo')!.lastSeq - 5;
+  const socket = new WebSocket(`${baseURL!.replace(/^http/, 'ws')}/ws?matchId=demo&since=${since}`);
+  const seqs: number[] = [];
+  socket.on('message', (data: Buffer) => {
+    const message = JSON.parse(data.toString()) as { type: string; seq: number };
+    if (message.type === 'ball') seqs.push(message.seq);
+  });
+  // five that were missed and two live ones
+  await expect.poll(() => seqs.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(7);
+  socket.close();
+  expect(seqs).toEqual(seqs.map((_, i) => since + 1 + i));
 });
