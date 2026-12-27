@@ -17,8 +17,8 @@ let db: Awaited<ReturnType<typeof createTestDb>>;
 const running: TestServer[] = [];
 
 /** Two servers for the same match. The first is already bowling when the second arrives. */
-async function startTwo(redisUrl = REDIS_URL): Promise<[TestServer, TestServer]> {
-  const overrides = { SIM_BALL_MS: '50', REDIS_URL: redisUrl };
+async function startTwo(redisUrl = REDIS_URL, ballMs = 50): Promise<[TestServer, TestServer]> {
+  const overrides = { SIM_BALL_MS: String(ballMs), REDIS_URL: redisUrl };
   const first = await startTestServer(db.url, overrides);
   running.push(first);
   const second = await startTestServer(db.url, overrides);
@@ -143,25 +143,29 @@ describe('what fans do on one server and see on the other', () => {
   });
 
   it('the result of an over that the other server has scored, also without Redis', async () => {
-    const [first, second] = await startTwo(NO_REDIS);
+    // without Redis the second server is 0.3 s behind, so an over has to last longer than that
+    const [first, second] = await startTwo(NO_REDIS, 200);
     const [, there] = await fansOnBoth([first, second]);
     const { token } = await first.signupFan();
+    let called = first.sims.get('demo').openWindow();
     await until(async () => {
-      const { innings, over } = first.sims.get('demo').openWindow();
-      const body = { innings, over, bucket: '6-10' };
+      called = first.sims.get('demo').openWindow();
+      const body = { innings: called.innings, over: called.over, bucket: '6-10' };
       const res = await first.call('POST', '/api/matches/demo/predictions', { token, body });
       return res.status === 201;
     });
-    await there!.until(() => eventsOf(there!, 'leaderboard').length > 0);
+    // the over being bowled now may get a result too, but this fan has not seen all of that one
+    const inCalledOver = (it: { innings: number; over: number }) =>
+      it.innings === called.innings && it.over === called.over;
+    const results = () => eventsOf(there!, 'over_result').filter(inCalledOver);
+    await there!.until(() => results().length > 0);
     const board = async (server: TestServer) =>
       JSON.stringify((await server.call('GET', '/api/matches/demo/leaderboard')).body);
     await until(async () => (await board(second)) === (await board(first)));
 
-    const results = eventsOf(there!, 'over_result');
-    expect(results).toHaveLength(1);
-    const { innings, over, runs } = results[0]!;
-    const bowled = there!.balls.filter((ball) => ball.innings === innings && ball.over === over);
-    expect(runs).toBe(bowled.reduce((sum, ball) => sum + totalRuns(ball), 0));
+    expect(results()).toHaveLength(1);
+    const bowled = there!.balls.filter(inCalledOver);
+    expect(results()[0]!.runs).toBe(bowled.reduce((sum, ball) => sum + totalRuns(ball), 0));
   });
 
   it('the number of people watching, added up', async () => {
